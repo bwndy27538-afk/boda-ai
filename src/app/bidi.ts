@@ -1,0 +1,28 @@
+// Bidi isolation for Arabic pages with Latin words inside a sentence.
+// Latin runs get wrapped in Unicode isolates (LRI ... PDI) so the browser lays them out
+// left-to-right inside the Arabic line instead of reordering the surrounding words.
+const LTR_RUN = /([A-Za-z0-9][A-Za-z0-9._:@/+#%&\-]*(?:'[A-Za-z]+)?)/g;
+const ARABIC = /[\u0600-\u06FF]/;
+
+export function iso(s: unknown): string {
+    const t = String(s == null ? '' : s);
+    const wrapped = t.replace(LTR_RUN, '\u2066$1\u2069');
+    // A string that mixes Arabic with Latin has to start as a right-to-left run, otherwise a
+    // cell that begins with a Latin word lays the whole line out left-to-right and the Arabic
+    // words come out in the wrong order.
+    return ARABIC.test(t) ? '\u200F' + wrapped : wrapped;
+}
+
+const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+
+export function ar(n: number): string {
+    return String(n).split('').map((d) => (/[0-9]/.test(d) ? AR_DIGITS[Number(d)] : d)).join('');
+}
+
+export function countLabel(n: number): string {
+    if (n <= 0) return 'مفيش حاجة محفوظة لسه';
+    if (n === 1) return 'سؤال واحد';
+    if (n === 2) return 'سؤالين';
+    if (n <= 10) return ar(n) + ' أسئلة';
+    return ar(n) + ' سؤال';
+}
