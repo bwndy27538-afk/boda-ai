@@ -359,8 +359,10 @@ export async function describeImage(image: string, question: string): Promise<An
         });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const json = await r.json();
-        const text = shorten(clean(String((json && json.text) || '')), 700);
-        if (!text) throw new Error('رد فاضي');
+        const raw = String((json && json.text) || '');
+        const text = shorten(clean(raw), 700);
+        // A reply that cleans down to nothing is a failure, not an empty bubble on screen.
+        if (!text || text.replace(/\s/g, '').length < 6) throw new Error('رد فاضي');
         windowCount += 1;
         return { text, provider: 'Boda', ms: Date.now() - t0, notes: [], route: 'image' };
     } catch (e) {
