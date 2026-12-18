@@ -124,12 +124,10 @@ export function isLookup(text: string): boolean {
 }
 
 const CACHE_MAX = 40;
-const HOURLY_CAP = 40;
 
 const cache = new Map<string, { at: number; value: Answer }>();
 const health = new Map<string, { at: number; ok: boolean }>();
-let windowStart = Date.now();
-let windowCount = 0;
+// No per-hour or per-day counter: a visitor can send as much as they like.
 
 export type Answer = {
     text: string;
@@ -160,13 +158,9 @@ function disabled(): string[] {
     }
 }
 
+// There is deliberately no limit here. If a route is busy the chain moves on to the next one.
 function capLeft(): number {
-    const now = Date.now();
-    if (now - windowStart > 60 * 60 * 1000) {
-        windowStart = now;
-        windowCount = 0;
-    }
-    return Math.max(0, HOURLY_CAP - windowCount);
+    return Number.POSITIVE_INFINITY;
 }
 
 function cacheKey(messages: Msg[]): string {
@@ -294,9 +288,6 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
     if (hit && Date.now() - hit.at < CACHE_TTL) {
         return Object.assign({}, hit.value, { cached: true });
     }
-    if (capLeft() <= 0) {
-        throw new Error('وصلت لحد الرسايل في الساعة. جرّب بعد شوية.');
-    }
     const off = disabled();
     const errors: string[] = [];
     let retried = false;
@@ -360,7 +351,6 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
                     const t2 = shorten(clean(bare));
                     if (t2 && t2.replace(/\s/g, '').length >= 12) {
                         const ms2 = Date.now() - t0;
-                        windowCount += 1;
                         health.set(p.id, { at: Date.now(), ok: true });
                         return { text: t2, provider: p.label, ms: ms2, notes: errors.slice(), retried: true, sources: [], route: 'direct' as Route };
                     }
@@ -376,7 +366,6 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
                 continue;
             }
             const ms = Date.now() - t0;
-            windowCount += 1;
             health.set(p.id, { at: Date.now(), ok: true });
             // Only show the sources the answer actually leaned on.
             const cited = new Set<number>();
@@ -401,9 +390,6 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
 }
 
 export async function describeImage(image: string, question: string): Promise<Answer> {
-    if (capLeft() <= 0) {
-        throw new Error('وصلت لحد الرسايل في الساعة. جرّب بعد شوية.');
-    }
     const errors: string[] = [];
     for (const p of VISION_PROVIDERS) {
         const t0 = Date.now();
@@ -437,7 +423,6 @@ export async function describeImage(image: string, question: string): Promise<An
             if (!text) throw new Error('رد فاضي');
             const fin = json && json.choices && json.choices[0] && json.choices[0].finish_reason;
             if (fin === 'length' && !/[.؟!،:]\s*$/.test(text)) throw new Error('رد مقطوع');
-            windowCount += 1;
             return { text, provider: p.label, ms: Date.now() - t0, notes: errors.slice(), route: 'image' };
         } catch (e) {
             errors.push(p.label + ': ' + ((e as Error).message || 'فشل'));
@@ -453,5 +438,5 @@ export function providersInfo() {
 }
 
 export function capState() {
-    return { left: capLeft(), cap: HOURLY_CAP };
+    return { left: capLeft(), cap: 0 };
 }
