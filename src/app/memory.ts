@@ -73,7 +73,7 @@ export function saveHistory(msgs: Msg[]): void {
         // Images are never written to disk: only the text of the turn is kept.
         // A reopened conversation already carries its own marker; strip it before adding one.
         const body = (m: any) => String(m.text || '').replace(/^\[(صورة|فيديو)\]\s*/, '');
-        const plain = msgs.slice(-MAX_TURNS).map((m) => ({ role: m.role, text: (m.image ? '[صورة] ' : '') + (m.video ? '[فيديو] ' : '') + body(m), vid: m.vid }));
+        const plain = msgs.slice(-MAX_TURNS).map((m) => ({ role: m.role, text: (m.image ? '[صورة] ' : '') + (m.video ? '[فيديو] ' : '') + body(m), vid: m.vid, imgId: m.imgId }));
         s.setItem(KEY, JSON.stringify(plain));
     } catch (e) { /* quota or refused: memory stays in the page */ }
 }

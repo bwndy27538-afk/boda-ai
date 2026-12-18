@@ -577,12 +577,23 @@ export function App() {
         (async () => {
             const list = msgsRef.current || [];
             for (const m of list) {
-                if (!m.vid || m.video) continue;
-                const blob = await getClip(m.vid);
-                if (!blob || stop) continue;
-                const url = URL.createObjectURL(blob);
-                urlsRef.current.push(url);
-                setMsgs((cur) => cur.map((x) => (x.vid === m.vid ? { ...x, video: url } : x)));
+                if (m.vid && !m.video) {
+                    const blob = await getClip(m.vid);
+                    if (blob && !stop) {
+                        const url = URL.createObjectURL(blob);
+                        urlsRef.current.push(url);
+                        setMsgs((cur) => cur.map((x) => (x.vid === m.vid ? { ...x, video: url } : x)));
+                    }
+                }
+                const iid = (m as any).imgId;
+                if (iid && !m.image) {
+                    const blob = await getClip(iid);
+                    if (blob && !stop) {
+                        const url = URL.createObjectURL(blob);
+                        urlsRef.current.push(url);
+                        setMsgs((cur) => cur.map((x) => ((x as any).imgId === iid ? { ...x, image: url } : x)));
+                    }
+                }
             }
         })();
         return () => {
@@ -789,8 +800,13 @@ export function App() {
                 .then((a) => (a.text || '').replace(/["\n]/g, ' ').trim().slice(0, 200) || text)
                 .catch(() => text)
                 .then((en) => generateImage(en))
-                .then((url) => {
-                    setMsgs(next.concat([{ role: 'assistant' as const, text: 'الصورة جاهزة. قوللي لو عايز أغيّر فيها حاجة.', image: url, model: m.name }]));
+                .then(async (url) => {
+                    const imgId = 'i' + Date.now();
+                    try {
+                        const blob = await (await fetch(url)).blob();
+                        await putClip(imgId, blob);
+                    } catch (e) { /* keep the picture in memory if storage refuses */ }
+                    setMsgs(next.concat([{ role: 'assistant' as const, text: 'الصورة جاهزة. قوللي لو عايز أغيّر فيها حاجة.', image: url, imgId, model: m.name }]));
                     if (settings.sound) chime();
                     if (settings.haptics) buzz(18);
                 })
@@ -843,16 +859,26 @@ export function App() {
         setMeta(null);
         setBusy(true);
         fileToDataUrl(f)
-            .then((dataUrl) => {
-                const next = msgs.concat([{ role: 'user' as const, text: q, image: dataUrl }]);
+            .then(async (dataUrl) => {
+                const uid = 'i' + Date.now();
+                try {
+                    const blob = await (await fetch(dataUrl)).blob();
+                    await putClip(uid, blob);
+                } catch (e) { /* memory only */ }
+                const next = msgs.concat([{ role: 'user' as const, text: q, image: dataUrl, imgId: uid }]);
                 setMsgs(next);
                 scrollDown();
                 if (!isDescribeRequest(q)) {
                     // His words with his photo decide what happens to it: anything that is not
                     // a question about the picture is an instruction to change it.
                     return editImage(dataUrl, q)
-                        .then((url) => {
-                            setMsgs(next.concat([{ role: 'assistant' as const, text: 'الصورة بعد التعديل جاهزة.', image: url, model: modelById(settingsRef.current.model).name }]));
+                        .then(async (url) => {
+                            const eid = 'i' + Date.now();
+                            try {
+                                const blob = await (await fetch(url)).blob();
+                                await putClip(eid, blob);
+                            } catch (e) { /* memory only */ }
+                            setMsgs(next.concat([{ role: 'assistant' as const, text: 'الصورة بعد التعديل جاهزة.', image: url, imgId: eid, model: modelById(settingsRef.current.model).name }]));
                         })
                         .catch(() => {
                             setMsgs(next.concat([{ role: 'assistant' as const, text: 'مش قادر أعدّل الصورة دلوقتي. جرّب تاني بعد شوية.', model: modelById(settingsRef.current.model).name }]));
@@ -1168,7 +1194,7 @@ export function App() {
                                 <div className="src-grid">
                                     {meta.sources.map((sp: any, i) => (
                                         <a key={i} className="src-card" href={sp.url} target="_blank" rel="noopener noreferrer">
-                                            <span className="src-n">{ar(i + 1)}</span>
+                                            <span className="src-n">{ar(Number(sp.citation) > 0 ? Number(sp.citation) : i + 1)}</span>
                                             <span className="src-body">
                                                 <span className="src-t">{iso(String(sp.title || sp.url || ''))}</span>
                                                 {srcText(sp) ? <span className="src-x">{iso(srcText(sp))}</span> : null}
