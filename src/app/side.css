@@ -166,3 +166,46 @@
 .g-close { position: absolute; top: 14px; left: 14px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line-2); background: #16111a; color: var(--ink-2); font-size: 16px; cursor: pointer; }
 .g-full-acts { display: flex; gap: 8px; }
 @media (max-width: 520px) { .g-wrap { padding: 2px 12px 14px; } }
+
+/* The control row on a phone: the chips may scroll, the buttons never shrink. Two controls
+   sitting on top of each other is worse than a chip you have to swipe. */
+.composer-row { gap: 6px; }
+.toggles { flex: 1 1 0; min-width: 0; }
+.composer-row > .tg.iconic,
+.composer-row > .attach,
+.composer-row > .send-round,
+.composer-row > .plus-wrap { flex: 0 0 auto; }
+.plus-wrap { position: relative; display: inline-flex; align-items: center; }
+.plus-wrap .attach.on { color: #ffdfe3; border-color: rgba(195, 18, 43, .7); background: rgba(195, 18, 43, .16); }
+.plus-back { position: fixed; inset: 0; z-index: 40; }
+.plus-menu {
+    position: absolute; bottom: calc(100% + 10px); right: 0; z-index: 41; min-width: 198px;
+    display: flex; flex-direction: column; gap: 2px; padding: 7px;
+    border-radius: 16px; border: 1px solid var(--line-2); background: #14101a;
+    box-shadow: 0 22px 50px rgba(0, 0, 0, .62);
+}
+.plus-menu button {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: right;
+    padding: 9px 10px; border-radius: 11px; border: 0; background: transparent;
+    color: var(--ink-2); font: inherit; font-size: 13.5px; cursor: pointer;
+}
+.plus-menu button:hover { background: rgba(195, 18, 43, .14); color: #fff; }
+.plus-menu svg { width: 18px; height: 18px; flex: 0 0 auto; }
+
+/* A picked picture waits above the box, with his words, until he presses send. */
+.attach-prev {
+    display: flex; align-items: center; gap: 10px; margin: 6px 6px 2px; padding: 7px;
+    border-radius: 14px; border: 1px solid var(--line-2); background: #120e15;
+}
+.attach-prev img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; flex: 0 0 auto; }
+.attach-prev-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.attach-prev-name { font-size: 12.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach-prev-hint { font-size: 11.5px; color: var(--ink-3); }
+.attach-x {
+    flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line-2);
+    background: #1a1420; color: var(--ink-2); cursor: pointer; font-size: 12px;
+}
+@media (max-width: 430px) {
+    .composer-row .tg-lbl { display: none; }
+    .composer-row { gap: 5px; }
+}
