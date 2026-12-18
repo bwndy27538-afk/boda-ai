@@ -1196,8 +1196,8 @@ export function App() {
                                         <a key={i} className="src-card" href={sp.url} target="_blank" rel="noopener noreferrer">
                                             <span className="src-n">{ar(Number(sp.citation) > 0 ? Number(sp.citation) : i + 1)}</span>
                                             <span className="src-body">
-                                                <span className="src-t">{iso(String(sp.title || sp.url || ''))}</span>
-                                                {srcText(sp) ? <span className="src-x">{iso(srcText(sp))}</span> : null}
+                                                <span className="src-t" dir="auto">{iso(String(sp.title || sp.url || ''))}</span>
+                                                {srcText(sp) ? <span className="src-x" dir="auto">{iso(srcText(sp))}</span> : null}
                                                 <span className="src-m">
                                                     <span className="src-host">{iso(srcHost(sp))}</span>
                                                     {srcWhen(sp) ? <span className="src-date">{iso(srcWhen(sp))}</span> : null}
