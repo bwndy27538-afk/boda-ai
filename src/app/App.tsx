@@ -8,6 +8,7 @@ import { VOICES, askMic, listen, micPermission, speak, speechInSupported, speech
 import { BODA0_LINE, MODELS, MODEL_NOTE, modelById } from './models';
 import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage } from './images';
+import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -485,6 +486,7 @@ export function App() {
         } catch (e) { return []; }
     });
     const [palette, setPalette] = React.useState(false);
+    const [vidNote, setVidNote] = React.useState('');
     React.useEffect(() => {
         try { window.localStorage.setItem('boda_pins_v1', JSON.stringify(pins.slice(-12))); } catch (e) { /* storage refused */ }
         setExtra(pins.length ? 'ملاحظات ثابتة من المستخدم لازم تلتزم بيها في كل رد: ' + pins.join(' | ') : '');
@@ -527,6 +529,92 @@ export function App() {
             if ((window as any).caches) jobs.push(caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))));
             Promise.all(jobs).then(go).catch(go);
         } catch (e) { go(); }
+    };
+
+    // The clip lives in IndexedDB, not in the page text: the conversation keeps only its id.
+    const idb = () => new Promise<IDBDatabase | null>((resolve) => {
+        try {
+            const req = window.indexedDB.open('boda_media', 1);
+            req.onupgradeneeded = () => { try { req.result.createObjectStore('clips'); } catch (e) { /* exists */ } };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+    });
+    const putClip = async (id: string, blob: Blob) => {
+        const db = await idb();
+        if (!db) return;
+        await new Promise<void>((resolve) => {
+            try {
+                const tx = db.transaction('clips', 'readwrite');
+                tx.objectStore('clips').put(blob, id);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => resolve();
+            } catch (e) { resolve(); }
+        });
+    };
+    const getClip = async (id: string): Promise<Blob | null> => {
+        const db = await idb();
+        if (!db) return null;
+        return await new Promise((resolve) => {
+            try {
+                const tx = db.transaction('clips', 'readonly');
+                const rq = tx.objectStore('clips').get(id);
+                rq.onsuccess = () => resolve((rq.result as Blob) || null);
+                rq.onerror = () => resolve(null);
+            } catch (e) { resolve(null); }
+        });
+    };
+
+    // After a refresh, the ids in the conversation bring their clips back.
+    const urlsRef = React.useRef<string[]>([]);
+    React.useEffect(() => {
+        let stop = false;
+        (async () => {
+            const list = msgsRef.current || [];
+            for (const m of list) {
+                if (!m.vid || m.video) continue;
+                const blob = await getClip(m.vid);
+                if (!blob || stop) continue;
+                const url = URL.createObjectURL(blob);
+                urlsRef.current.push(url);
+                setMsgs((cur) => cur.map((x) => (x.vid === m.vid ? { ...x, video: url } : x)));
+            }
+        })();
+        return () => {
+            stop = true;
+            urlsRef.current.forEach((u) => { try { URL.revokeObjectURL(u); } catch (e) { /* gone */ } });
+            urlsRef.current = [];
+        };
+    }, []);
+
+    const runVideo = (text: string) => {
+        const id = 'v' + Date.now();
+        const next = msgs.concat([{ role: 'user' as const, text }]);
+        setMsgs(next);
+        setBusy(true);
+        setErr('');
+        setVidNote('بجهّز المشاهد… سيب الصفحة مفتوحة');
+        generateSceneVideo(text, (st) => {
+            if (st.phase === 'scene') setVidNote('بجهّز المشهد ' + st.index + ' من ' + st.count + '… سيب الصفحة مفتوحة');
+            else setVidNote('بجمّع الفيديو… سيب الصفحة مفتوحة');
+        })
+            .then(async (res) => {
+                await putClip(id, res.blob);
+                const url = URL.createObjectURL(res.blob);
+                urlsRef.current.push(url);
+                setMsgs(next.concat([{
+                    role: 'assistant' as const,
+                    text: 'الفيديو جاهز — مقطع قصير من مشاهد متولّدة، من غير صوت. دوس عليه يفتح كبير، أو نزّله من الزرار اللي تحته.',
+                    video: url,
+                    vid: id,
+                    model: modelById(settingsRef.current.model).name,
+                }]));
+                if (settingsRef.current.haptics) buzz(18);
+            })
+            .catch((e: Error) => {
+                setMsgs(next.concat([{ role: 'assistant' as const, text: (e && e.message) || 'مش قادر أعمل الفيديو دلوقتي. جرّب تاني.', model: modelById(settingsRef.current.model).name }]));
+            })
+            .finally(() => { setVidNote(''); setBusy(false); scrollDown(); });
     };
 
     const pinIt = (t: string) => {
@@ -673,6 +761,11 @@ export function App() {
                 { role: 'user' as const, text },
                 { role: 'assistant' as const, text: IDENTITY_REPLY, model: m.name },
             ]));
+            return;
+        }
+        if (isSceneVideoRequest(text)) {
+            setDraft('');
+            runVideo(text);
             return;
         }
         if (isImageRequest(text)) {
@@ -985,6 +1078,12 @@ export function App() {
                     {msgs.map((m, i) => (
                         <div key={i} className={'row ' + (m.role === 'user' ? 'is-user' : 'is-bot')}>
                             <div className="bubble">
+                                {m.video && (
+                                    <div className="shot">
+                                        <video className="thumb vid" src={m.video} controls playsInline preload="metadata" onClick={() => setLightbox(m.video || '')} />
+                                        <button type="button" className="ghost tiny" onClick={() => saveImage(m.video || '', 'boda-' + (i + 1) + '.mp4')}>تحميل الفيديو</button>
+                                    </div>
+                                )}
                                 {m.image && (
                                     <div className="shot">
                                         <img className="thumb" src={m.image} alt="الصورة اللي بعتها" onClick={() => setLightbox(m.image || '')} />
@@ -1027,6 +1126,7 @@ export function App() {
                             </div>
                         </div>
                     ))}
+                    {vidNote ? <p className="hint vid-note">{iso(vidNote)}</p> : null}
                     {busy && (
                         <div className="row is-bot">
                             <div className="bubble thinking">
@@ -1578,7 +1678,11 @@ export function App() {
 
         {lightbox ? (
             <div className="lb" role="dialog" aria-modal="true" aria-label="الصورة" onClick={() => setLightbox('')}>
-                <img src={lightbox} alt="الصورة بالحجم الكامل" />
+                {lightbox.indexOf('blob:') === 0 ? (
+                    <video src={lightbox} controls playsInline autoPlay className="lb-vid" />
+                ) : (
+                    <img src={lightbox} alt="الصورة بالحجم الكامل" />
+                )}
                 <div className="lb-bar" onClick={(e) => e.stopPropagation()}>
                     <button type="button" className="ghost" onClick={() => saveImage(lightbox, 'boda-' + Date.now() + '.jpg')}>حفظ في الجهاز</button>
                     <button type="button" className="ghost" onClick={() => setLightbox('')}>إغلاق</button>
