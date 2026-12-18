@@ -685,3 +685,53 @@ body {
     font-size: 12px; padding-bottom: 1px;
 }
 .foot-contact:hover { color: var(--ink-2); }
+
+/* ---------- the orb: cinematic 3D, a beating heart, blood dripping ---------- */
+.vm-orb { perspective: 720px; }
+.vm-core {
+    transform-style: preserve-3d;
+    background:
+        radial-gradient(circle at 32% 26%, rgba(255, 190, 198, 0.55), transparent 38%),
+        radial-gradient(circle at 70% 78%, rgba(60, 2, 12, 0.85), transparent 62%),
+        radial-gradient(circle at 34% 28%, #ff6d80, var(--blood) 52%, var(--blood-lo) 100%);
+    box-shadow:
+        0 0 44px rgba(195, 18, 43, 0.55),
+        inset -10px -14px 28px rgba(20, 0, 6, 0.75),
+        inset 8px 10px 24px rgba(255, 205, 212, 0.28);
+}
+.vm-heart { display: grid; place-items: center; width: 52%; height: 52%; color: #fff3f4; filter: drop-shadow(0 0 10px rgba(255, 120, 140, 0.9)); }
+.vm-heart svg { width: 100%; height: 100%; animation: vm-beat 1.15s ease-in-out infinite; will-change: transform; }
+@keyframes vm-beat {
+    0%, 100% { transform: scale(0.94); }
+    12% { transform: scale(1.12); }
+    22% { transform: scale(0.98); }
+    34% { transform: scale(1.06); }
+    48% { transform: scale(0.95); }
+}
+.vm.ph-speaking .vm-heart svg { animation-duration: 0.62s; }
+.vm.ph-listening .vm-heart svg { animation-duration: 0.9s; }
+.vm.ph-idle .vm-heart svg { animation-duration: 1.9s; }
+
+.vm-drop {
+    position: absolute; left: 50%; bottom: -6px; width: 7px; height: 11px; margin-left: -3px;
+    border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+    background: linear-gradient(180deg, #ff5f72, #8d0a1e);
+    box-shadow: 0 0 10px rgba(224, 27, 53, 0.6);
+    opacity: 0; will-change: transform, opacity;
+    animation: vm-drip 3.4s cubic-bezier(0.4, 0, 0.8, 1) infinite;
+}
+.vm-drop.d2 { animation-delay: 1.15s; width: 5px; height: 8px; }
+.vm-drop.d3 { animation-delay: 2.25s; width: 6px; height: 9px; }
+@keyframes vm-drip {
+    0% { opacity: 0; transform: translateY(0) scaleY(0.6); }
+    12% { opacity: 1; transform: translateY(6px) scaleY(1); }
+    70% { opacity: 0.85; transform: translateY(52px) scaleY(1.15); }
+    100% { opacity: 0; transform: translateY(64px) scaleY(1.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .vm-heart svg, .vm-drop { animation: none !important; }
+    .vm-drop { opacity: 0; }
+}
+
+/* the name, drawn by the page's font so it never breaks on a phone */
+.brand { font-weight: 800; font-style: italic; letter-spacing: 0.4px; }
