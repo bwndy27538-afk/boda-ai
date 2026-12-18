@@ -93,6 +93,60 @@ async function ddg(q: string): Promise<Passage[]> {
     return out;
 }
 
+// A real web search from the page, with real result links. DuckDuckGo's HTML endpoint sends no
+// CORS headers, so it is read through r.jina.ai (keyless, CORS-enabled) which returns the result
+// page as markdown. Verified from the deployed page: HTTP 200 with live Arabic results.
+const JINA = 'https://r.jina.ai/';
+
+function domainOf(u: string): string {
+    try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; }
+}
+
+const RECENT_HINTS = ['النهاردة', 'النهارده', 'دلوقتي', 'حاليا', 'حالياً', 'أحدث', 'احدث', 'سعر', 'أسعار', 'اسعار',
+    'نتيجة', 'نتائج', 'مباراة', 'ماتش', 'اليوم', 'امبارح', 'بكرة', 'news', 'today', 'price', 'latest'];
+
+export function wantsLive(query: string): boolean {
+    const q = String(query || '');
+    return RECENT_HINTS.some((w) => q.indexOf(w) >= 0);
+}
+
+async function jinaSearch(q: string): Promise<Passage[]> {
+    const target = 'https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(q);
+    const ctrl = new AbortController();
+    const t = window.setTimeout(() => ctrl.abort(), 13000);
+    try {
+        const r = await fetch(JINA + target, { signal: ctrl.signal, headers: { Accept: 'text/plain' } });
+        if (!r.ok) return [];
+        const md = await r.text();
+        const lines = md.split('\n').map((l) => l.trim());
+        const out: Passage[] = [];
+        for (let i = 0; i < lines.length && out.length < 4; i += 1) {
+            const m = lines[i].match(/^\d+\.\s*\[(.+?)\]\((https?:\/\/[^\s)]+)\)/);
+            if (!m) continue;
+            const title = m[1].replace(/\s+/g, ' ').trim();
+            const url = m[2];
+            const host = domainOf(url);
+            if (!host || /duckduckgo\.com$/.test(host)) continue;   // a redirect is not a citable source
+            let snippet = '';
+            for (let j = i + 1; j < Math.min(i + 5, lines.length); j += 1) {
+                const l = lines[j];
+                if (!l) continue;
+                if (/^\d+\.\s*\[/.test(l)) break;
+                snippet += ' ' + l.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+            }
+            snippet = snippet.replace(/\s+/g, ' ').trim().slice(0, 400);
+            const text = (title + '. ' + snippet).trim();
+            if (!title || text.length < 40) continue;
+            out.push({ title, url, text, publisher: host });
+        }
+        return out;
+    } catch (e) {
+        return [];
+    } finally {
+        window.clearTimeout(t);
+    }
+}
+
 const STOP = ['كام', 'كم', 'عدد', 'مين', 'مين', 'إيه', 'ايه', 'فين', 'امتى', 'إمتى', 'ليه', 'ازاي', 'إزاي',
     'عايز', 'عاوز', 'أعرف', 'اعرف', 'قولي', 'قولى', 'يقولي', 'هو', 'هي', 'هل', 'عن', 'في', 'على', 'إلى', 'الى',
     'ولا', 'أو', 'او', 'اللي', 'اللى', 'بقى', 'بقي', 'دلوقتي', 'النهاردة', 'النهارده', 'لو', 'ممكن', 'تعرف',
@@ -131,6 +185,10 @@ export async function searchWeb(query: string): Promise<Passage[]> {
     const norm = normalizeQuery(raw) || raw;
     const attempts = [norm, raw].filter((q, i, arr) => q && arr.indexOf(q) === i);
 
+    // The live web search runs alongside the encyclopedic one, so a question about today has
+    // somewhere real to land instead of falling back to the model's memory.
+    const livePromise = jinaSearch(raw);
+
     let out: Passage[] = [];
     for (const q of attempts) {
         const [ar, dd] = await Promise.all([
@@ -144,10 +202,14 @@ export async function searchWeb(query: string): Promise<Passage[]> {
         const en = await wikiSearch(EN_API, EN_SUM, norm || raw, 'en.wikipedia.org', 2);
         out = out.concat(rank(en, raw));
     }
+    const live = await livePromise;
+    // A question about today is answered from the live results first; a stable one from the
+    // encyclopedia first. Either way the other set fills the remaining slots.
+    const ordered = wantsLive(raw) ? live.concat(out) : out.concat(live);
     const seen = new Set<string>();
     const uniq: Passage[] = [];
-    for (const p of out) {
-        const k = (p.title || p.url || '').slice(0, 80);
+    for (const p of ordered) {
+        const k = (p.url || p.title || '').slice(0, 120).toLowerCase();
         if (seen.has(k)) continue;
         seen.add(k);
         uniq.push(p);
