@@ -42,3 +42,9 @@
 .lb-bar { display: flex; gap: 10px; }
 .lb-bar button { min-width: 120px; }
 .shot .thumb { cursor: zoom-in; }
+
+/* the quick command sheet */
+.pal { position: fixed; inset: 0; z-index: 85; background: rgba(4,4,6,.9); display: flex; align-items: flex-start; justify-content: center; padding: 10vh 16px 0; }
+.pal-box { width: min(94vw, 430px); background: #140a0c; border: 1px solid rgba(210,40,60,.35); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 24px 70px rgba(0,0,0,.6); }
+.pal-title { margin: 0 0 4px; font-size: 13px; color: #d9b7ba; letter-spacing: .3px; }
+.pal-box button { justify-content: flex-start; text-align: right; width: 100%; }
