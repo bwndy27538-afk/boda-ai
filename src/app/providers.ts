@@ -352,7 +352,7 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
             }
             if (lastErr) throw lastErr;
             const text = shorten(clean(raw));
-            if (!text || text.replace(/\s/g, '').length < 12) {
+            if (!text || text.replace(/\s/g, '').length < 3) {
                 // An empty reply is the worst thing this page can show. If sources were attached,
                 // try once more without them; otherwise move to the next provider.
                 if (sources.length > 0) {
