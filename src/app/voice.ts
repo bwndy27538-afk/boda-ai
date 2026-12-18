@@ -4,6 +4,7 @@
 // and every failure carries the sentence that tells the person what to do about it.
 
 import { tashkeel } from './tashkeel';
+import { ask } from './providers';
 
 export type Voice = { id: string; label: string };
 
@@ -211,6 +212,37 @@ async function synthCached(text: string, voiceId: string): Promise<string> {
 }
 
 // Speak the text and resolve when playback ends, so the hands-free loop can listen again.
+// The word list cannot cover a whole sentence, so the sentence itself is sent through the
+// text route and comes back fully diacritised, case endings included. Anything that comes
+// back short, long or barely diacritised is thrown away and the plain string is spoken.
+const HARA = /[\u064B-\u0652]/g;
+function harakaRatio(s: string): number {
+    const letters = (s.match(/[\u0621-\u064A]/g) || []).length;
+    const marks = (s.match(HARA) || []).length;
+    return letters ? marks / letters : 0;
+}
+
+export async function diacritise(chunk: string): Promise<string> {
+    const src = String(chunk || '').trim();
+    if (!src || src.length < 3) return tashkeel(src);
+    try {
+        const a = await ask([{
+            role: 'user',
+            text: 'شكّل الجملة الجاية كلها بالحركات الكاملة (فتحة، ضمة، كسرة، سكون، شدة، تنوين) وحركات آخر الكلمات، ورجّع الجملة المشكّلة بس من غير أي شرح ولا علامات اقتباس:\n' + src,
+        }], { mode: 'direct', lang: 'ar' });
+        const out = String(a.text || '').trim().replace(/^["'«»]+|["'«»]+$/g, '').replace(/\s+/g, ' ');
+        const strip = (x: string) => x.replace(HARA, '').replace(/[^\u0621-\u064A\s،.؟!:؛]/g, '').trim();
+        const bare = strip(out);
+        const srcBare = strip(src);
+        if (!bare) return tashkeel(src);
+        if (bare.length > srcBare.length * 1.7 || bare.length < srcBare.length * 0.5) return tashkeel(src);
+        if (harakaRatio(out) < 0.3) return tashkeel(src);
+        return out;
+    } catch (e) {
+        return tashkeel(src);
+    }
+}
+
 export async function speak(text: string, voiceId: string): Promise<void> {
     stopSpeaking();
     const clean = tashkeel(String(text || '')
@@ -232,9 +264,9 @@ export async function speak(text: string, voiceId: string): Promise<void> {
         }
     }
     const pending: (Promise<string> | null)[] = chunks.map(() => null);
-    pending[0] = synthCached(chunks[0], voiceId);
+    pending[0] = diacritise(chunks[0]).then((t) => synthCached(t, voiceId));
     for (let i = 0; i < chunks.length; i += 1) {
-        if (i + 1 < chunks.length && !pending[i + 1]) pending[i + 1] = synthCached(chunks[i + 1], voiceId);
+        if (i + 1 < chunks.length && !pending[i + 1]) pending[i + 1] = diacritise(chunks[i + 1]).then((t) => synthCached(t, voiceId));
         const url = await (pending[i] as Promise<string>);
         if (!current && i > 0) return; // stopped between chunks
         await playUrl(url);
