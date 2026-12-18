@@ -93,8 +93,9 @@ export type Settings = {
     look: 'blood' | 'calm';
     voice: string;
     voiceMode: boolean;
+    model: string;
 };
-export const DEFAULT_SETTINGS: Settings = { mode: 'auto', preferred: 'auto', think: false, search: false, look: 'blood', voice: 'ar-EG-SalmaNeural - ar-EG (Female)', voiceMode: false };
+export const DEFAULT_SETTINGS: Settings = { mode: 'auto', preferred: 'auto', think: false, search: false, look: 'blood', voice: 'ar-EG-SalmaNeural - ar-EG (Female)', voiceMode: false, model: 'extra' };
 
 export function loadSettings(): Settings {
     const s = store();
@@ -111,6 +112,7 @@ export function loadSettings(): Settings {
             look: v && v.look === 'calm' ? 'calm' : 'blood',
             voice: v && typeof v.voice === 'string' && v.voice ? v.voice : DEFAULT_SETTINGS.voice,
             voiceMode: !!(v && v.voiceMode),
+            model: v && typeof v.model === 'string' && v.model ? v.model : 'extra',
         };
     } catch (e) {
         return { ...DEFAULT_SETTINGS };
