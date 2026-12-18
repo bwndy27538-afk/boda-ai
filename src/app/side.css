@@ -124,3 +124,27 @@
     .msgs { padding-bottom: 200px; }
     .row.is-bot .bubble { max-width: 100%; }
 }
+
+/* Composer polish: the chips were wrapping into three rows on a phone and eating a third of
+   the screen. They stay on one row and scroll sideways if they ever need to, and the panel gets
+   a red hairline so it reads as a surface instead of a block. */
+.composer { padding: 8px 0 6px; }
+.composer-inner {
+    border-radius: 24px;
+    border-color: #2c1f26;
+    background: linear-gradient(180deg, #17121b, #0f0b12);
+    box-shadow: 0 20px 46px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .04), inset 0 0 0 1px rgba(195, 18, 43, .07);
+}
+.composer-inner:focus-within { border-color: rgba(195, 18, 43, .5); box-shadow: 0 20px 46px rgba(0, 0, 0, .62), 0 0 0 1px rgba(195, 18, 43, .22); }
+.composer-row { padding: 1px 2px; }
+.toggles { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.toggles::-webkit-scrollbar { display: none; }
+.tg { padding: 6px 10px; font-size: 12.5px; }
+@media (max-width: 520px) {
+    .tg { padding: 5px 9px; font-size: 12px; gap: 5px; }
+    .tg svg { width: 14px; height: 14px; }
+    .composer textarea { font-size: 15px; padding: 7px 8px 3px; }
+    .msgs { padding-bottom: 150px; }
+    .msg-actions { gap: 4px; }
+    .msg-actions .ghost.tiny { font-size: 11.5px; padding: 4px 9px; }
+}
