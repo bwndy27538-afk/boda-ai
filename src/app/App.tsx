@@ -526,6 +526,34 @@ export function App() {
             .finally(() => { setBusy(false); scrollDown(); });
     };
 
+    // Go back to one of his own messages: pull it into the composer and drop it and
+    // everything after it, so sending it again starts from that point.
+    const editMsg = (i: number) => {
+        const t = msgs[i] && msgs[i].role === 'user' ? (msgs[i].text || '') : '';
+        if (!t) return;
+        setDraft(t);
+        setMsgs(msgs.slice(0, i));
+        setErr('');
+        setMeta(null);
+        window.setTimeout(() => {
+            const ta = document.querySelector('textarea');
+            if (ta) { ta.focus(); ta.setSelectionRange(t.length, t.length); }
+        }, 60);
+    };
+
+    // Share a reply with whatever the phone offers; on a desktop that has no share
+    // sheet it falls back to the same copy path everything else uses.
+    const shareMsg = (t: string) => {
+        const txt = (t || '').trim();
+        if (!txt) return;
+        const nav: any = navigator;
+        if (nav && typeof nav.share === 'function') {
+            nav.share({ text: txt }).catch(() => { /* he closed the sheet */ });
+            return;
+        }
+        doCopy(txt, 'الرد');
+    };
+
     const send = () => {
         const text = draft.trim();
         if (!text || busy) return;
@@ -844,10 +872,16 @@ export function App() {
                                 {m.role === 'assistant'
                                     ? <RichText text={m.text} onCopy={doCopy} />
                                     : <div className="txtblock"><TextLines text={m.text} /></div>}
+                                {m.role === 'user' && !busy && (
+                                    <div className="msg-actions">
+                                        <button type="button" className="ghost tiny" onClick={() => editMsg(i)}>تعديل</button>
+                                    </div>
+                                )}
                                 {m.role === 'assistant' && m.model ? <p className="model-tag">{iso(m.model)}</p> : null}
                                 {m.role === 'assistant' && (
                                     <div className="msg-actions">
                                         <button type="button" className="ghost tiny" onClick={() => doCopy(m.text, 'الرد')}>نسخ</button>
+                                        <button type="button" className="ghost tiny" onClick={() => shareMsg(m.text)}>مشاركة</button>
                                         {findArtifact(m.text) && (
                                             <button type="button" className="ghost tiny" onClick={() => { const a = findArtifact(m.text); if (a) { setArt(a); setArtTab('preview'); } }}>افتح في اللوحة</button>
                                         )}
