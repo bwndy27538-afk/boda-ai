@@ -14,6 +14,7 @@ import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage 
 import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 import MusicSection from './music';
 import Gallery from './Gallery';
+import { TOOL_META, ToolScreen, type ToolId } from './tools';
 import MusicBar from './musicBar';
 import { generateRealVideo, REAL_ENGINE_NOTE, STILLS_ENGINE_NOTE } from './realVideo';
 import { prepareAudio, playBytes, setSpeechRate, speakStreaming } from './voice';
@@ -576,6 +577,9 @@ export function App() {
     const [palette, setPalette] = React.useState(false);
     const [musicOpen, setMusicOpen] = React.useState(false);
     const [galleryOpen, setGalleryOpen] = React.useState(false);
+    // The tool sections (translate, summarise, photo to text, text to speech, calculator, QR).
+    const [tool, setTool] = React.useState<ToolId | ''>('');
+    const [allSections, setAllSections] = React.useState(false);
     const [vidNote, setVidNote] = React.useState('');
     // One cinematic progress row sits where the result will land, then hands over to it.
     const [gen, setGen] = React.useState<{ label: string; pct: number | null } | null>(null);
@@ -1432,22 +1436,20 @@ export function App() {
     }, []);
 
     const doInstall = async () => {
-        if (installEvt) {
-            installEvt.prompt();
-            try {
-                const choice = await installEvt.userChoice;
-                setInstallNote(choice && choice.outcome === 'accepted' ? 'اتثبّت، هتلاقيه على الشاشة الرئيسية.' : 'مثبتش. تقدر تجرب تاني من هنا.');
-            } catch (e) {
-                setInstallNote('المتصفح مكمّلش التثبيت.');
-            }
-            setInstallEvt(null);
-            return;
+        // A real APK that installs like any app, served from the same origin as this page.
+        setInstallNote('بينزل…');
+        try {
+            const a = document.createElement('a');
+            a.href = './boda-ai.apk';
+            a.download = 'boda-ai.apk';
+            a.rel = 'noopener';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setInstallNote('الملف بينزل في التنزيلات. افتحه واضغط تثبيت. لو المتصفح قال إن المصدر مش معروف، اسمح بيه للتطبيق ده.');
+        } catch (e) {
+            setInstOpen(true);
         }
-        const standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
-        if (standalone) { setInstallNote('التطبيق مفتوح مثبت بالفعل.'); return; }
-        // No prompt available: real steps in a sheet, never a button that does nothing.
-        setInstallNote('');
-        setInstOpen(true);
     };
 
     const lastReply = [...msgs].reverse().find((m) => m.role === 'assistant');
@@ -1475,14 +1477,14 @@ export function App() {
                 </div>
             </div>
             <div className="top-actions">
-            <button type="button" className={'icon-btn' + (musicOpen ? ' on' : '')} onClick={() => { setMusicOpen((v) => !v); setGalleryOpen(false); }} aria-label="أغاني">
+            <button type="button" className={'icon-btn' + (musicOpen ? ' on' : '')} onClick={() => { setMusicOpen((v) => !v); setGalleryOpen(false); setTool(''); }} aria-label="أغاني">
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                     <circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" strokeWidth="1.7" />
                     <circle cx="12" cy="12" r="2" fill="currentColor" />
                     <path d="M12 3.6v4M12 16.4v4M3.6 12h4M16.4 12h4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
                 </svg>
             </button>
-            <button type="button" className={'icon-btn' + (galleryOpen ? ' on' : '')} onClick={() => { setGalleryOpen((v) => !v); setMusicOpen(false); }} aria-label="صوري">
+            <button type="button" className={'icon-btn' + (galleryOpen ? ' on' : '')} onClick={() => { setGalleryOpen((v) => !v); setMusicOpen(false); setTool(''); }} aria-label="صوري">
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                     <rect x="3.4" y="5.4" width="17.2" height="13.2" rx="3" fill="none" stroke="currentColor" strokeWidth="1.7" />
                     <circle cx="8.6" cy="10.2" r="1.5" fill="currentColor" />
@@ -1509,8 +1511,27 @@ export function App() {
             </div>
         </header>
 
+        {/* The sections bar: named buttons with icons, fixed in place, nothing hidden behind
+            a sideways scroll. The last one opens every section as a grid. */}
+        <nav className="secbar" aria-label="أقسام التطبيق">
+            {TOOL_META.slice(0, 4).map((t) => (
+                <button key={t.id} type="button" className={'sec-b' + (tool === t.id ? ' on' : '')}
+                    onClick={() => { setTool(t.id); setMusicOpen(false); setGalleryOpen(false); setSideOpen(false); }}
+                    aria-pressed={tool === t.id}>
+                    <span className="sec-ic">{t.icon}</span>
+                    <span className="sec-lbl">{t.short}</span>
+                </button>
+            ))}
+            <button type="button" className="sec-b sec-all" onClick={() => setAllSections(true)} aria-label="كل الأقسام">
+                <span className="sec-ic">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="4" width="6.4" height="6.4" rx="1.6" /><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.6" /><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.6" /><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.6" /></svg>
+                </span>
+                <span className="sec-lbl">الأقسام</span>
+            </button>
+        </nav>
+
         <section className="card chat-card">
-            {galleryOpen ? <Gallery onBack={() => setGalleryOpen(false)} /> : musicOpen ? <MusicSection onBack={() => setMusicOpen(false)} /> : (
+            {galleryOpen ? <Gallery onBack={() => setGalleryOpen(false)} /> : musicOpen ? <MusicSection onBack={() => setMusicOpen(false)} /> : tool ? <ToolScreen id={tool} onBack={() => setTool('')} /> : (
             <div className="chat" dir="rtl">
                 <div className="msgs" ref={boxRef} onScroll={onScrollBox} aria-live="polite">
                     {msgs.length === 0 && (
@@ -1733,7 +1754,7 @@ export function App() {
                                             </button>
                                             <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); doInstall(); }}>
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M12 4v10M8 10.5l4 4 4-4" /><path d="M5 19h14" /></svg>
-                                                <span>ثبّت التطبيق</span>
+                                                <span>نزّل التطبيق (APK)</span>
                                             </button>
                                         </div>
                                     </>
@@ -1771,7 +1792,7 @@ export function App() {
         {/* Mounted once, outside every screen: leaving the music section must not stop the song. */}
         <MusicBar />
 
-        {!musicOpen && (
+        {!musicOpen && !tool && (
         <section className="card facts">
             <div><span>الكتابة</span><b>{iso('محرك 𝐵𝑜𝑑𝑎')}</b></div>
             <div><span>مصادر البحث</span><b>{iso('بحث في الويب مع لينكات المصادر')}</b></div>
@@ -1780,7 +1801,7 @@ export function App() {
         </section>
         )}
 
-        {!musicOpen && (
+        {!musicOpen && !tool && (
         <footer className="foot">
             <span>مفيش دفع، مفيش حساب، ومفيش حاجة من كلامك بتتخزن عندنا.</span>
             <a className="foot-contact" href="https://wa.me/201147736503?text=%D8%AC%D8%A7%D9%8A%D9%84%D9%83%20%D9%85%D9%86%20%F0%9D%90%B5%F0%9D%91%9C%F0%9D%91%91%F0%9D%91%8E%20%F0%9D%91%8A%20%D9%82%D9%84%D8%A8%D9%8A" target="_blank" rel="noreferrer">{iso('تواصل مع المطوّر')}</a>
@@ -2215,11 +2236,10 @@ export function App() {
                     <div className="field">
                         <p className="label">التطبيق</p>
                         <button type="button" className="ghost wide" onClick={doInstall}>
-                            {installEvt ? 'ثبّت التطبيق على الشاشة الرئيسية' : 'ثبّت التطبيق'}
+                            نزّل التطبيق (APK)
                         </button>
-                        <p className="hint">{installNote || (installEvt
-                            ? 'التثبيت بيشتغل من المتصفح على طول، من غير ملف APK.'
-                            : 'لو المتصفح مش عارض التثبيت، هتلاقي هنا الخطوات بالتفصيل. مفيش ملف APK: الصفحة بتتثبت كتطبيق وبتفتح من غير شريط العنوان.')}</p>
+                        <p className="hint">{installNote || 'ملف APK حقيقي بيتثبت زي أي تطبيق. بعد التحميل افتحه من التنزيلات واضغط تثبيت؛ لو المتصفح حذّرك من المصدر، اسمح بيه للتطبيق ده بس.'}</p>
+                        <button type="button" className="ghost tiny" onClick={() => setInstOpen(true)}>التحميل مش بيشتغل؟</button>
                     </div>
 
                     <div className="field">
@@ -2265,6 +2285,47 @@ export function App() {
                 </div>
             </div>
         ) : null}
+
+        {allSections && (
+            <div className="allsheet" role="dialog" aria-modal="true" aria-label="كل الأقسام" onClick={() => setAllSections(false)}>
+                <div className="allcard" onClick={(e) => e.stopPropagation()}>
+                    <div className="all-head">
+                        <h3>كل الأقسام</h3>
+                        <button type="button" className="all-x" onClick={() => setAllSections(false)} aria-label="اقفل">✕</button>
+                    </div>
+                    <div className="all-grid">
+                        <button type="button" className={'all-cell' + (!tool && !musicOpen && !galleryOpen ? ' on' : '')}
+                            onClick={() => { setTool(''); setMusicOpen(false); setGalleryOpen(false); setAllSections(false); }}>
+                            <span className="all-ic">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 6h16v9H8l-4 4z" /></svg>
+                            </span>
+                            <span className="all-lbl">المحادثة</span>
+                        </button>
+                        <button type="button" className={'all-cell' + (musicOpen ? ' on' : '')}
+                            onClick={() => { setMusicOpen(true); setGalleryOpen(false); setTool(''); setAllSections(false); }}>
+                            <span className="all-ic">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="8.4" /><circle cx="12" cy="12" r="2" fill="currentColor" /><path d="M12 3.6v4M12 16.4v4M3.6 12h4M16.4 12h4" /></svg>
+                            </span>
+                            <span className="all-lbl">الأغاني</span>
+                        </button>
+                        <button type="button" className={'all-cell' + (galleryOpen ? ' on' : '')}
+                            onClick={() => { setGalleryOpen(true); setMusicOpen(false); setTool(''); setAllSections(false); }}>
+                            <span className="all-ic">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3.4" y="5.4" width="17.2" height="13.2" rx="3" /><circle cx="8.6" cy="10.2" r="1.5" fill="currentColor" /><path d="M4.4 16.6l4.2-4 3 2.8 3.2-3.4 4.6 4.6" /></svg>
+                            </span>
+                            <span className="all-lbl">صوري</span>
+                        </button>
+                        {TOOL_META.map((t) => (
+                            <button key={t.id} type="button" className={'all-cell' + (tool === t.id ? ' on' : '')}
+                                onClick={() => { setTool(t.id); setMusicOpen(false); setGalleryOpen(false); setAllSections(false); }}>
+                                <span className="all-ic">{t.icon}</span>
+                                <span className="all-lbl">{t.name}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        )}
 
         {instOpen && (
             <div className="inst-sheet" role="dialog" aria-modal="true" aria-label="تثبيت التطبيق" onClick={() => setInstOpen(false)}>
