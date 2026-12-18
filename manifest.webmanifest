@@ -1,19 +1,40 @@
 {
-  "id": "/boda-ai/",
   "name": "𝐵𝑜𝑑𝑎 — مساعد عربي",
   "short_name": "𝐵𝑜𝑑𝑎",
   "description": "مساعد عربي بيجاوب على الأسئلة العادية، وبيبحث في الويب ويجيب المصادر لما تحتاج معلومة حديثة، وبيوصف الصور.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/boda-ai/",
-  "scope": "/boda-ai/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#07070a",
   "theme_color": "#07070a",
   "icons": [
-    { "src": "/boda-ai/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/boda-ai/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/boda-ai/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "id": "./"
 }
