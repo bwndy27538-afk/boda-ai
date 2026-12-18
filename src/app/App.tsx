@@ -160,6 +160,7 @@ export function App() {
     const [voiceMuted, setVoiceMuted] = React.useState(false);
     const voiceOpenRef = React.useRef(false);
     const voiceMutedRef = React.useRef(false);
+    const voiceHoldRef = React.useRef(false);
     const voicePhaseRef = React.useRef<VoicePhase>('idle');
     const msgsRef = React.useRef<Msg[]>(msgs);
     const settingsRef = React.useRef<Settings>(settings);
@@ -334,6 +335,19 @@ export function App() {
         }
     };
 
+    const speakBotAgain = () => {
+        if (!voiceBot) return;
+        setVoiceErr('');
+        setPhase('speaking');
+        speak(voiceBot, settingsRef.current.voice)
+            .catch((e: Error) => { setVoiceErr(e.message || 'الصوت مش شغال'); setPhase('idle'); })
+            .finally(() => {
+                if (!voiceOpenRef.current) return;
+                if (voiceMutedRef.current) { setPhase('idle'); return; }
+                startVoiceListen();
+            });
+    };
+
     const testMic = async () => {
         setMicNote('');
         const res = await askMic();
@@ -364,8 +378,13 @@ export function App() {
                     setVoiceBot(a.text);
                     setPhase('speaking');
                     speak(a.text, settingsRef.current.voice)
-                        .catch((e: Error) => { setVoiceErr(e.message || 'الصوت مش شغال'); setPhase('idle'); })
+                        .catch((e: Error) => {
+                            setVoiceErr(e.message || 'الصوت مش شغال');
+                            setPhase('idle');
+                            voiceHoldRef.current = true;
+                        })
                         .finally(() => {
+                            if (voiceHoldRef.current) { voiceHoldRef.current = false; return; }
                             if (!voiceOpenRef.current) return;
                             if (voiceMutedRef.current) { setPhase('idle'); return; }
                             startVoiceListen();
@@ -889,6 +908,7 @@ export function App() {
                     <div className="vm-err" role="alert">
                         <p>{iso(voiceErr)}</p>
                         <div className="btns">
+                            {voiceBot ? <button type="button" className="ghost" onClick={speakBotAgain}>اسمع الرد تاني</button> : null}
                             <button type="button" className="ghost" onClick={() => { setVoiceErr(''); startVoiceListen(); }}>جرّب المايك تاني</button>
                             <button type="button" className="ghost" onClick={() => setVoiceErr('')}>اقفل الرسالة</button>
                         </div>
