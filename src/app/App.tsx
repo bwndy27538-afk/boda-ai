@@ -671,6 +671,13 @@ export function App() {
 
     const midOf = (m: any, i: number): string => (m && m.mid) || ('m' + i + '_' + String((m && m.text) || '').length);
 
+    // A message without an id gets one and keeps it: the audio key must not move between
+    // sessions, and an index or a text length does move.
+    React.useEffect(() => {
+        if (!msgs.some((m: any) => !m.mid)) return;
+        setMsgs((cur) => cur.map((m: any, i: number) => (m.mid ? m : { ...m, mid: 'q' + i.toString(36) + Date.now().toString(36) })));
+    }, [msgs.length]);
+
     // Speaking a reply keeps its audio bytes, so it plays again later without the service.
     const sayReply = async (text: string, mid: string) => {
         if (!String(text || '').trim()) return;
