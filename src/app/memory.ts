@@ -145,7 +145,7 @@ export function saveSettings(v: Settings): void {
 const CKEY = 'boda_convs_v1';
 const MAX_CONVS = 30;
 
-export type Conv = { id: string; title: string; msgs: Msg[]; at: number };
+export type Conv = { id: string; title: string; msgs: Msg[]; at: number; pinned?: boolean; archived?: boolean };
 
 export function loadConvs(): Conv[] {
     const s = store();
