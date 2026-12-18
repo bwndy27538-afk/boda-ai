@@ -19,7 +19,17 @@ const PROVIDERS: Provider[] = [
         id: 'kilo',
         label: 'Kilo',
         url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
-        model: 'z-ai/glm-5.3:free',
+        // Verified from the page today: z-ai/glm-5.3:free now answers 404 "unavailable model".
+        // This one returned a real Arabic sentence in 1.5s.
+        model: 'upstage/solar-mini-4-5-free',
+        timeoutMs: 15000,
+        maxTokens: 500,
+    },
+    {
+        id: 'kilo-nemotron',
+        label: 'Kilo (nemotron)',
+        url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+        model: 'nvidia/nemotron-3.5-lightning:free',
         timeoutMs: 15000,
         maxTokens: 500,
     },
