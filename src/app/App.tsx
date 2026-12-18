@@ -4,7 +4,7 @@ import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveC
 import { ar, countLabel, dirOf, iso } from './bidi';
 import { MARK_SVG } from './logo';
 import type { Passage } from './search';
-import { VOICES, askMic, listen, micPermission, speak, speechInSupported, speechOutSupported, stopSpeaking, type Listener } from './voice';
+import { VOICES, askMic, listen, micPermission, speak, speechInSupported, speechOutSupported, stopSpeaking, type Listener, SOFT_FEMALE_ID } from './voice';
 import { BODA0_LINE, MODELS, MODEL_NOTE, modelById } from './models';
 import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage } from './images';
@@ -188,7 +188,12 @@ type Meta = {
 
 export function App() {
     const [msgs, setMsgs] = React.useState<Msg[]>(() => loadHistory());
-    const [settings, setSettings] = React.useState<Settings>(() => loadSettings());
+    const [settings, setSettings] = React.useState<Settings>(() => {
+        const s0 = loadSettings();
+        // A saved choice of the removed voice moves to the soft one instead of going silent.
+        if (String(s0.voice || '').indexOf('SalmaNeural') >= 0) s0.voice = SOFT_FEMALE_ID;
+        return s0;
+    });
     const [store] = React.useState(() => probeStorage());
     const [draft, setDraft] = React.useState('');
     const [busy, setBusy] = React.useState(false);
