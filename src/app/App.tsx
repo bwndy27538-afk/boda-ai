@@ -1233,6 +1233,10 @@ export function App() {
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 11v2" /></svg>
                                 <span className="tg-lbl">{iso('وضع الصوت')}</span>
                             </button>
+                            <button type="button" className="tg iconic" onClick={() => window.location.assign('./video.html')} aria-label="فيديو من وصفك">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 7h11v10H4zM15 10l5-3v10l-5-3" /></svg>
+                                <span className="tg-lbl">{iso('فيديو')}</span>
+                            </button>
                             <button type="button" className="attach" onClick={pickImage} disabled={busy} aria-label="ابعت صورة">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                             </button>
@@ -1662,6 +1666,7 @@ export function App() {
                     <button type="button" className="ghost" onClick={() => { setPalette(false); newConv(); }}>محادثة جديدة</button>
                     <button type="button" className="ghost" onClick={() => { setPalette(false); exportMd(); }}>نزّل المحادثة كملف</button>
                     <button type="button" className="ghost" onClick={() => { setPalette(false); if (busy || !msgs.length) return; const body = msgs.map((m) => (m.role === 'user' ? 'أنا: ' : '𝐵𝑜𝑑𝑎: ') + (m.text || '')).join('\n'); runAsk([{ role: 'user' as const, text: 'لخّص المحادثة دي في خمس نقاط قصيرة، عربي مصري، من غير مقدمات:\n' + body.slice(-6000) }], 'direct'); }}>لخّص المحادثة</button>
+                    <button type="button" className="ghost" onClick={() => { setPalette(false); window.location.assign('./video.html'); }}>فيديو من وصفك</button>
                     <button type="button" className="ghost" onClick={() => { setPalette(false); setSideOpen(true); }}>كل المحادثات</button>
                     <button type="button" className="ghost" onClick={() => { setPalette(false); setPanel(true); }}>الإعدادات والصوت</button>
                     {pins.length > 0 && (
