@@ -492,6 +492,8 @@ export function App() {
     });
     const [palette, setPalette] = React.useState(false);
     const [vidNote, setVidNote] = React.useState('');
+    // One cinematic progress row sits where the result will land, then hands over to it.
+    const [gen, setGen] = React.useState<{ label: string; pct: number | null } | null>(null);
     React.useEffect(() => {
         try { window.localStorage.setItem('boda_pins_v1', JSON.stringify(pins.slice(-12))); } catch (e) { /* storage refused */ }
         setExtra(pins.length ? 'ملاحظات ثابتة من المستخدم لازم تلتزم بيها في كل رد: ' + pins.join(' | ') : '');
@@ -609,10 +611,14 @@ export function App() {
         setMsgs(next);
         setBusy(true);
         setErr('');
-        setVidNote('بجهّز المشاهد… سيب الصفحة مفتوحة');
+        setVidNote('سيب الصفحة مفتوحة لحد ما الفيديو يخلص');
+        setGen({ label: 'بجهّز المشاهد…', pct: 0 });
         generateSceneVideo(text, (st) => {
-            if (st.phase === 'scene') setVidNote('بجهّز المشهد ' + st.index + ' من ' + st.count + '… سيب الصفحة مفتوحة');
-            else setVidNote('بجمّع الفيديو… سيب الصفحة مفتوحة');
+            if (st.phase === 'scene') {
+                setGen({ label: 'المشهد ' + st.index + ' من ' + st.count, pct: Math.round(((st.index - 1) / st.count) * 70) });
+            } else {
+                setGen({ label: 'بجمّع الفيديو…', pct: null });
+            }
         })
             .then(async (res) => {
                 await putClip(id, res.blob);
@@ -630,7 +636,7 @@ export function App() {
             .catch((e: Error) => {
                 setMsgs(next.concat([{ role: 'assistant' as const, text: (e && e.message) || 'مش قادر أعمل الفيديو دلوقتي. جرّب تاني.', model: modelById(settingsRef.current.model).name }]));
             })
-            .finally(() => { setVidNote(''); setBusy(false); scrollDown(); });
+            .finally(() => { setVidNote(''); setGen(null); setBusy(false); scrollDown(); });
     };
 
     const pinIt = (t: string) => {
@@ -792,6 +798,7 @@ export function App() {
             setBusy(true);
             setErr('');
             setMeta(null);
+            setGen({ label: 'بجهّز الصورة…', pct: null });
             scrollDown();
             // The picture itself is made from an English description of what he asked for: the
             // Arabic request word for word is what produced the wrong subject.
@@ -807,12 +814,14 @@ export function App() {
                         await putClip(imgId, blob);
                     } catch (e) { /* keep the picture in memory if storage refuses */ }
                     setMsgs(next.concat([{ role: 'assistant' as const, text: 'الصورة جاهزة. قوللي لو عايز أغيّر فيها حاجة.', image: url, imgId, model: m.name }]));
+                    setGen(null);
                     if (settings.sound) chime();
                     if (settings.haptics) buzz(18);
                 })
                 .catch(() => {
                     setMsgs(next.concat([{ role: 'assistant' as const, text: 'مش قادر أطلع صورة دلوقتي. جرّب تاني بعد شوية.', model: m.name }]));
                 })
+                .then(() => setGen(null))
                 .finally(() => { setBusy(false); scrollDown(); });
             return;
         }
@@ -1158,6 +1167,17 @@ export function App() {
                             </div>
                         </div>
                     ))}
+                    {gen ? (
+                        <div className="row is-bot">
+                            <div className="bubble genb">
+                                <p className="genb-l">{iso(gen.label)}</p>
+                                <div className="genb-track">
+                                    <span className={gen.pct === null ? 'genb-fill indet' : 'genb-fill'} style={gen.pct === null ? undefined : { width: gen.pct + '%' }} />
+                                </div>
+                                {gen.pct === null ? null : <p className="genb-p">{ar(Math.round(gen.pct))}٪</p>}
+                            </div>
+                        </div>
+                    ) : null}
                     {vidNote ? <p className="hint vid-note">{iso(vidNote)}</p> : null}
                     {busy && (
                         <div className="row is-bot">
