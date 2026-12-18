@@ -552,9 +552,6 @@ export function App() {
                 .then((a) => (a.text || '').replace(/["\n]/g, ' ').trim().slice(0, 200) || text)
                 .catch(() => text)
                 .then((en) => generateImage(en))
-                .catch(() => new Promise<string>((res, rej) => {
-                    window.setTimeout(() => { generateImage(text).then(res).catch(rej); }, 1200);
-                }))
                 .then((url) => {
                     setMsgs(next.concat([{ role: 'assistant' as const, text: 'الصورة جاهزة. قوللي لو عايز أغيّر فيها حاجة.', image: url, model: m.name }]));
                     if (settings.sound) chime();
