@@ -1,0 +1,20 @@
+/* the conversation list: pin, rename, export, archive. Kept in its own file so it can be
+   added without touching the main sheet. */
+
+/* ---------- the conversation list: pin, rename, export, archive ---------- */
+.side-tools { display: flex; gap: 6px; margin: 8px 0 4px; }
+.side-tools .seg-b { flex: 1 1 auto; font-size: 12.5px; padding: 6px 8px; }
+.side-list li { align-items: stretch; }
+.side-acts { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.side-act {
+    border: 0; background: transparent; color: #7d6b73; font-size: 12px; cursor: pointer;
+    padding: 4px 5px; border-radius: 8px; line-height: 1;
+}
+.side-act:hover { color: var(--ink); background: #1a141d; }
+.side-act.on { color: #ffb3bd; }
+.side-list li.pinned .side-title::before { content: '📌 '; font-size: 10px; }
+.side-rename { display: flex; gap: 6px; align-items: center; flex: 1 1 auto; padding: 4px 6px; }
+.side-rename input {
+    flex: 1 1 auto; min-width: 0; padding: 7px 9px; border-radius: 9px; font: inherit; font-size: 13px;
+    background: #100c13; color: var(--ink); border: 1px solid var(--line-2);
+}
