@@ -94,8 +94,18 @@ export type Settings = {
     voice: string;
     voiceMode: boolean;
     model: string;
+    accent: 'blood' | 'deep' | 'fire' | 'crimson';
+    size: 's' | 'm' | 'l';
+    lang: 'ar' | 'en' | 'auto';
+    enterSend: boolean;
+    sound: boolean;
+    haptics: boolean;
 };
-export const DEFAULT_SETTINGS: Settings = { mode: 'auto', preferred: 'auto', think: false, search: false, look: 'blood', voice: 'ar-EG-SalmaNeural - ar-EG (Female)', voiceMode: false, model: 'extra' };
+export const DEFAULT_SETTINGS: Settings = {
+    mode: 'auto', preferred: 'auto', think: false, search: false, look: 'blood',
+    voice: 'ar-EG-SalmaNeural - ar-EG (Female)', voiceMode: false, model: 'extra',
+    accent: 'blood', size: 'm', lang: 'ar', enterSend: true, sound: false, haptics: true,
+};
 
 export function loadSettings(): Settings {
     const s = store();
@@ -113,6 +123,12 @@ export function loadSettings(): Settings {
             voice: v && typeof v.voice === 'string' && v.voice ? v.voice : DEFAULT_SETTINGS.voice,
             voiceMode: !!(v && v.voiceMode),
             model: v && typeof v.model === 'string' && v.model ? v.model : 'extra',
+            accent: v && ['blood', 'deep', 'fire', 'crimson'].indexOf(v.accent) >= 0 ? v.accent : 'blood',
+            size: v && ['s', 'm', 'l'].indexOf(v.size) >= 0 ? v.size : 'm',
+            lang: v && ['ar', 'en', 'auto'].indexOf(v.lang) >= 0 ? v.lang : 'ar',
+            enterSend: v && typeof v.enterSend === 'boolean' ? v.enterSend : true,
+            sound: !!(v && v.sound),
+            haptics: v && typeof v.haptics === 'boolean' ? v.haptics : true,
         };
     } catch (e) {
         return { ...DEFAULT_SETTINGS };
