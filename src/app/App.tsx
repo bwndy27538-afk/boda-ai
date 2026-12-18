@@ -10,7 +10,7 @@ import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage } from './images';
 import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 import { generateRealVideo, REAL_ENGINE_NOTE, STILLS_ENGINE_NOTE } from './realVideo';
-import { prepareAudio, playBytes } from './voice';
+import { prepareAudio, playBytes, speakStreaming } from './voice';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -704,13 +704,17 @@ export function App() {
         setGen({ label: 'بجهّز الصوت…', pct: null });
         try {
             const kept = await getAudio(mid);
-            const blobs = kept || await prepareAudio(text, settingsRef.current.voice);
-            if (!kept) {
+            if (kept && kept.length) {
+                setGen(null);
+                await playBytes(kept);
+                return;
+            }
+            const blobs = await speakStreaming(text, settingsRef.current.voice, () => setGen(null));
+            setGen(null);
+            if (blobs.length) {
                 await putAudio(mid, blobs);
                 setKeptAudio((prev) => (prev.indexOf(mid) >= 0 ? prev : prev.concat([mid])));
             }
-            setGen(null);
-            await playBytes(blobs);
         } catch (e) {
             setGen(null);
             setMicNote('الصوت مش شغال');
@@ -779,7 +783,8 @@ export function App() {
             .then((why) => ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }).then((a) => ({ a, why })))
             .then(({ a, why }) => {
                 const botMid = 'q' + Date.now().toString(36);
-                setMsgs(base.concat([{ role: 'assistant' as const, text: a.text, reasoning: why || undefined, model: modelById(settingsRef.current.model).name, mid: botMid }]));
+                const withSrc: any = a.sources && a.sources.length ? { srcs: a.sources } : {};
+                setMsgs(base.concat([{ role: 'assistant' as const, text: a.text, reasoning: why || undefined, model: modelById(settingsRef.current.model).name, mid: botMid, ...withSrc }]));
                 if (settingsRef.current.sound) chime();
                 if (settingsRef.current.haptics) buzz(18);
                 if (voiceOpenRef.current || fromVoice) {
@@ -1236,6 +1241,20 @@ export function App() {
                                 {m.role === 'assistant'
                                     ? <RichText text={m.text} onCopy={doCopy} />
                                     : <div className="txtblock"><TextLines text={m.text} /></div>}
+                                {m.role === 'assistant' && (m as any).srcs && (m as any).srcs.length > 0 && (
+                                    <details className="cites">
+                                        <summary>{iso(ar((m as any).srcs.length) + ' مصادر')}</summary>
+                                        <div className="cite-list">
+                                            {(m as any).srcs.map((sp: any, k: number) => (
+                                                <a key={k} className="cite" href={sp.url} target="_blank" rel="noopener noreferrer">
+                                                    <span className="cite-n">{ar(Number(sp.citation) > 0 ? Number(sp.citation) : k + 1)}</span>
+                                                    <span className="cite-t" dir="auto">{iso(String(sp.title || sp.url || ''))}</span>
+                                                    <span className="cite-h">{iso(srcHost(sp))}</span>
+                                                </a>
+                                            ))}
+                                        </div>
+                                    </details>
+                                )}
                                 {m.role === 'user' && !busy && (
                                     <div className="msg-actions">
                                         <button type="button" className="ghost tiny" onClick={() => editMsg(i)}>تعديل</button>
@@ -1302,29 +1321,7 @@ export function App() {
                         {meta.route === 'direct' && (
                             <button type="button" className="ghost" onClick={sendAgain}>دوّر على مصادر للسؤال ده</button>
                         )}
-                        {meta.sources && meta.sources.length > 0 ? (
-                            <div className="srcs">
-                                <p className="srcs-h">
-                                    <span className="srcs-dot" aria-hidden="true" />
-                                    {iso('الإجابة دي مبنية على ' + ar(meta.sources.length) + ' مصادر')}
-                                </p>
-                                <div className="src-grid">
-                                    {meta.sources.map((sp: any, i) => (
-                                        <a key={i} className="src-card" href={sp.url} target="_blank" rel="noopener noreferrer">
-                                            <span className="src-n">{ar(Number(sp.citation) > 0 ? Number(sp.citation) : i + 1)}</span>
-                                            <span className="src-body">
-                                                <span className="src-t" dir="auto">{iso(String(sp.title || sp.url || ''))}</span>
-                                                {srcText(sp) ? <span className="src-x" dir="auto">{iso(srcText(sp))}</span> : null}
-                                                <span className="src-m">
-                                                    <span className="src-host">{iso(srcHost(sp))}</span>
-                                                    {srcWhen(sp) ? <span className="src-date">{iso(srcWhen(sp))}</span> : null}
-                                                </span>
-                                            </span>
-                                        </a>
-                                    ))}
-                                </div>
-                            </div>
-                        ) : null}
+
                     </div>
                 )}
 
