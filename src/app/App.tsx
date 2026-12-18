@@ -75,6 +75,11 @@ function TextLines({ text }: { text: string }) {
     </>;
 }
 
+// Source card fields, tolerant of whichever shape the search layer hands over.
+const srcText = (sp: any): string => String(sp && (sp.excerpt || sp.text || '')).replace(/\s+/g, ' ').trim().slice(0, 160);
+const srcHost = (sp: any): string => String((sp && (sp.publisher || sp.domain)) || '').replace(/^www\./, '');
+const srcWhen = (sp: any): string => String((sp && (sp.date || sp.published || sp.published_date)) || '').slice(0, 24);
+
 function RichText({ text, onCopy }: { text: string; onCopy: (t: string, l: string) => void }) {
     const parts: { code?: string; lang?: string; text?: string }[] = [];
     const re = /```([a-zA-Z0-9+#._-]*)\n?([\s\S]*?)```/g;
@@ -1111,6 +1116,7 @@ export function App() {
                                         <button type="button" className="ghost tiny" onClick={() => shareMsg(m.text)}>مشاركة</button>
                                         <button type="button" className="ghost tiny" onClick={() => { speak(m.text, settingsRef.current.voice).catch(() => setMicNote('الصوت مش شغال')); }}>اقرأ</button>
                                         <button type="button" className="ghost tiny" onClick={() => { if (busy) return; runAsk(msgs.slice(0, i + 1).concat([{ role: 'user' as const, text: 'اشرح نفس الفكرة دي أبسط وأقصر، بعربي مصري واضح، ومن غير أي معلومة جديدة:\n' + m.text }]), 'direct'); }}>أبسط</button>
+                                        <button type="button" className="ghost tiny" onClick={() => { if (busy) return; const head = m.text.slice(0, 80); const latin = /[a-zA-Z]/.test(head) && !/[\u0621-\u064A]/.test(head); runAsk(msgs.slice(0, i + 1).concat([{ role: 'user' as const, text: (latin ? 'ترجم الرد ده للعربي المصري في سطرين بالكتير:\n' : 'Translate this reply into natural English, two lines at most:\n') + m.text }]), 'direct'); }}>ترجم</button>
                                         <button type="button" className="ghost tiny" onClick={() => pinIt(m.text)}>{pins.indexOf(m.text.trim().slice(0, 300)) >= 0 ? 'شيل التذكير' : 'تذكّر'}</button>
                                         {findArtifact(m.text) && (
                                             <button type="button" className="ghost tiny" onClick={() => { const a = findArtifact(m.text); if (a) { setArt(a); setArtTab('preview'); } }}>افتح في اللوحة</button>
@@ -1155,19 +1161,27 @@ export function App() {
                         )}
                         {meta.sources && meta.sources.length > 0 ? (
                             <div className="srcs">
-                                <p className="srcs-h">{iso('المصادر (' + ar(meta.sources.length) + ') — الإجابة مبنية عليها:')}</p>
-                                <ol>
-                                    {meta.sources.map((sp, i) => (
-                                        <li key={i}>
-                                            <a href={sp.url} target="_blank" rel="noopener noreferrer">{iso(sp.title)}</a>
-                                            <span> · {iso(sp.publisher)}</span>
-                                        </li>
+                                <p className="srcs-h">
+                                    <span className="srcs-dot" aria-hidden="true" />
+                                    {iso('الإجابة دي مبنية على ' + ar(meta.sources.length) + ' مصادر')}
+                                </p>
+                                <div className="src-grid">
+                                    {meta.sources.map((sp: any, i) => (
+                                        <a key={i} className="src-card" href={sp.url} target="_blank" rel="noopener noreferrer">
+                                            <span className="src-n">{ar(i + 1)}</span>
+                                            <span className="src-body">
+                                                <span className="src-t">{iso(String(sp.title || sp.url || ''))}</span>
+                                                {srcText(sp) ? <span className="src-x">{iso(srcText(sp))}</span> : null}
+                                                <span className="src-m">
+                                                    <span className="src-host">{iso(srcHost(sp))}</span>
+                                                    {srcWhen(sp) ? <span className="src-date">{iso(srcWhen(sp))}</span> : null}
+                                                </span>
+                                            </span>
+                                        </a>
                                     ))}
-                                </ol>
+                                </div>
                             </div>
-                        ) : (meta.route === 'search' ? (
-                            <p className="note">البحث مجابش مصادر لهذا السؤال، فالإجابة مكتوبة من غير مصادر.</p>
-                        ) : null)}
+                        ) : null}
                     </div>
                 )}
 
