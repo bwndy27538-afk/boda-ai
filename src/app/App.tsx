@@ -10,6 +10,7 @@ import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage } from './images';
 import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 import { prepareAudio, playBytes } from './voice';
+import { generateRealVideo, REAL_ENGINE_NOTE, STILLS_ENGINE_NOTE } from './realVideo';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -638,82 +639,56 @@ export function App() {
     const runVideo = (text: string) => {
         const id = 'v' + Date.now();
         const next = msgs.concat([{ role: 'user' as const, text }]);
+        const seconds = 5;
         setMsgs(next);
         setBusy(true);
         setErr('');
         setVidNote('سيب الصفحة مفتوحة لحد ما الفيديو يخلص');
-        setGen({ label: 'بجهّز المشاهد…', pct: 0 });
-        generateSceneVideo(text, (st) => {
-            if (st.phase === 'scene') {
-                setGen({ label: 'المشهد ' + st.index + ' من ' + st.count, pct: Math.round(((st.index - 1) / st.count) * 70) });
-            } else {
-                setGen({ label: 'بجمّع الفيديو…', pct: null });
-            }
+        setGen({ label: 'بجهّز الحركة…', pct: 0 });
+
+        const finish = async (blob: Blob, note: string) => {
+            await putClip(id, blob);
+            const url = URL.createObjectURL(blob);
+            urlsRef.current.push(url);
+            setMsgs(next.concat([{
+                role: 'assistant' as const,
+                text: note,
+                video: url,
+                vid: id,
+                mid: 'q' + Date.now().toString(36),
+                model: modelById(settingsRef.current.model).name,
+            }]));
+            if (settingsRef.current.haptics) buzz(18);
+        };
+
+        // The real-motion engine runs first; the stills engine only when it cannot, and the
+        // bubble says which one was used so the switch is never quiet.
+        generateRealVideo(text, seconds, {
+            portrait: false,
+            onProgress: (st) => {
+                if (st.phase === 'clip') {
+                    setGen({ label: 'بجهّز الحركة ' + st.index + ' من ' + st.count + '…', pct: Math.round(((st.index - 1) / st.count) * 85) });
+                } else {
+                    setGen({ label: 'بجمّع الفيديو…', pct: null });
+                }
+            },
         })
-            .then(async (res) => {
-                await putClip(id, res.blob);
-                const url = URL.createObjectURL(res.blob);
-                urlsRef.current.push(url);
-                setMsgs(next.concat([{
-                    role: 'assistant' as const,
-                    text: 'الفيديو جاهز — مقطع قصير من مشاهد متولّدة، من غير صوت. دوس عليه يفتح كبير، أو نزّله من الزرار اللي تحته.',
-                    video: url,
-                    vid: id,
-                    model: modelById(settingsRef.current.model).name,
-                }]));
-                if (settingsRef.current.haptics) buzz(18);
+            .then((res) => finish(res.blob, REAL_ENGINE_NOTE))
+            .catch(() => {
+                setGen({ label: 'بجهّز المشاهد…', pct: 0 });
+                return generateSceneVideo(text, (st) => {
+                    if (st.phase === 'scene') {
+                        setGen({ label: 'المشهد ' + st.index + ' من ' + st.count, pct: Math.round(((st.index - 1) / st.count) * 70) });
+                    } else {
+                        setGen({ label: 'بجمّع الفيديو…', pct: null });
+                    }
+                }).then((res) => finish(res.blob, STILLS_ENGINE_NOTE));
             })
             .catch((e: Error) => {
                 setMsgs(next.concat([{ role: 'assistant' as const, text: (e && e.message) || 'مش قادر أعمل الفيديو دلوقتي. جرّب تاني.', model: modelById(settingsRef.current.model).name }]));
             })
             .finally(() => { setVidNote(''); setGen(null); setBusy(false); scrollDown(); });
     };
-
-    const midOf = (m: any, i: number): string => (m && m.mid) || ('m' + i + '_' + String((m && m.text) || '').length);
-
-    // A message without an id gets one and keeps it: the audio key must not move between
-    // sessions, and an index or a text length does move.
-    React.useEffect(() => {
-        if (!msgs.some((m: any) => !m.mid)) return;
-        setMsgs((cur) => cur.map((m: any, i: number) => (m.mid ? m : { ...m, mid: 'q' + i.toString(36) + Date.now().toString(36) })));
-    }, [msgs.length]);
-
-    // Speaking a reply keeps its audio bytes, so it plays again later without the service.
-    const sayReply = async (text: string, mid: string) => {
-        if (!String(text || '').trim()) return;
-        setGen({ label: 'بجهّز الصوت…', pct: null });
-        try {
-            const kept = await getAudio(mid);
-            const blobs = kept || await prepareAudio(text, settingsRef.current.voice);
-            if (!kept) {
-                await putAudio(mid, blobs);
-                setKeptAudio((prev) => (prev.indexOf(mid) >= 0 ? prev : prev.concat([mid])));
-            }
-            setGen(null);
-            await playBytes(blobs);
-        } catch (e) {
-            setGen(null);
-            setMicNote('الصوت مش شغال');
-        }
-    };
-
-    // On load, every reply that already has its audio stored is marked.
-    React.useEffect(() => {
-        let stop = false;
-        (async () => {
-            const list = msgsRef.current || [];
-            const found: string[] = [];
-            for (let i = 0; i < list.length; i += 1) {
-                const m = list[i];
-                if (!m || m.role !== 'assistant') continue;
-                const mid = midOf(m, i);
-                const kept = await getAudio(mid);
-                if (kept && !stop) found.push(mid);
-            }
-            if (!stop && found.length) setKeptAudio((prev) => Array.from(new Set(prev.concat(found))));
-        })();
-        return () => { stop = true; };
-    }, []);
 
     const pinIt = (t: string) => {
         const v = String(t || '').trim().slice(0, 300);
