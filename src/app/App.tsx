@@ -286,11 +286,18 @@ export function App() {
     // Coming back to a long conversation puts him back where he stopped, not at the top.
     React.useEffect(() => {
         const y = scrollMapRef.current[currentId];
-        const t = window.setTimeout(() => {
+        let tries = 0;
+        // The messages grow while the page renders, so the position is re-applied a few times
+        // until the box is tall enough to hold it.
+        const apply = () => {
             const el = boxRef.current;
             if (!el) return;
-            el.scrollTop = typeof y === 'number' ? y : el.scrollHeight;
-        }, 80);
+            if (typeof y !== 'number') { el.scrollTop = el.scrollHeight; return; }
+            el.scrollTop = y;
+            tries += 1;
+            if (tries < 6 && Math.abs(el.scrollTop - y) > 4) window.setTimeout(apply, 160);
+        };
+        const t = window.setTimeout(apply, 80);
         return () => window.clearTimeout(t);
     }, [currentId]);
 
