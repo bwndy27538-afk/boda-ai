@@ -7,13 +7,14 @@ export const MAKER = 'Boda';
 
 export const IDENTITY_REPLY =
     'اسمي 𝐵𝑜𝑑𝑎، وطوّرني Boda.\n' +
-    'My name is 𝐵𝑜𝑑𝑎, and my developer is Boda.';
+    'My name is 𝐵𝑜𝑑𝑎, and my developer is Boda.\n' +
+    'أنا بشتغل على موديلات مستضافة من خدمات مجانية، بس الاسم والواجهة بتوعك: 𝐵𝑜𝑑𝑎، ومطورها Boda.';
 
 // The rule every provider sees, so an ordinary answer never introduces another identity either.
 export const IDENTITY_RULE = [
     'هويتك ثابتة: اسمك 𝐵𝑜𝑑𝑎، ومطوّرك Boda.',
     'لو حد سأل عن اسمك أو مين عملك أو مين طورك، الإجابة هي: اسمي 𝐵𝑜𝑑𝑎 ومطوّري Boda.',
-    'متقولش إنك ChatGPT ولا Claude ولا Gemini ولا أي منتج أو شركة تانية، ومتذكرش أسماء الخدمات اللي شغالة ورا الواجهة.',
+    'متذكرش اسم أي منتج أو شركة أو موديل تاني، ولا أسماء الخدمات اللي شغالة ورا الواجهة.',
 ].join(' ');
 
 const AR = ['اسمك', 'اسم حضرتك', 'مين انت', 'مين إنت', 'انت مين', 'إنت مين', 'مين طورك', 'مين عملك', 'مين صممك', 'مين اللي عاملك', 'مطورك', 'انت مين', 'مين صاحبك'];
