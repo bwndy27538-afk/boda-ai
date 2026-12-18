@@ -6,6 +6,7 @@ import { MARK_SVG } from './logo';
 import type { Passage } from './search';
 import { VOICES, askMic, listen, micPermission, speak, speechInSupported, speechOutSupported, stopSpeaking, type Listener } from './voice';
 import { BODA0_LINE, MODELS, MODEL_NOTE, modelById } from './models';
+import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -416,6 +417,15 @@ export function App() {
         const text = draft.trim();
         if (!text || busy) return;
         const m = modelById(settings.model);
+        // Identity is answered here, not by a provider, so it is the same on all five routes.
+        if (isIdentityQuestion(text)) {
+            setDraft('');
+            setMsgs(msgs.concat([
+                { role: 'user' as const, text },
+                { role: 'assistant' as const, text: IDENTITY_REPLY, model: m.name },
+            ]));
+            return;
+        }
         if (m.id === 'boda0') {
             setDraft('');
             setMsgs(msgs.concat([
