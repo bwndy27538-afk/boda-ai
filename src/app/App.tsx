@@ -471,6 +471,43 @@ export function App() {
         setMicNote(res.ok ? 'المايك شغال والصلاحية مفتوحة.' : res.message);
     };
 
+    // An installed app keeps running the code it loaded, sometimes for hours. The page
+    // checks what the live site is serving and offers one tap to move to it.
+    const [updateReady, setUpdateReady] = React.useState(false);
+    React.useEffect(() => {
+        const tag = [...document.querySelectorAll('script[src]')]
+            .map((el: any) => String(el.src || '').split('/').pop())
+            .filter((n) => n && n.indexOf('index-') === 0)[0] || '';
+        if (!tag) return;
+        let stop = false;
+        const check = () => {
+            fetch('./index.html', { cache: 'no-store' })
+                .then((r) => r.text())
+                .then((html) => {
+                    const m = html.match(/assets\/index-[A-Za-z0-9_-]+\.js/);
+                    if (!stop && m && m[0].split('/').pop() !== tag) setUpdateReady(true);
+                })
+                .catch(() => { /* offline: keep the running copy */ });
+        };
+        const first = window.setTimeout(check, 3500);
+        const onVis = () => { if (document.visibilityState === 'visible') check(); };
+        document.addEventListener('visibilitychange', onVis);
+        return () => { stop = true; window.clearTimeout(first); document.removeEventListener('visibilitychange', onVis); };
+    }, []);
+
+    const hardReload = () => {
+        const go = () => window.location.reload();
+        try {
+            const nav: any = navigator;
+            const jobs: Promise<any>[] = [];
+            if (nav.serviceWorker && nav.serviceWorker.getRegistrations) {
+                jobs.push(nav.serviceWorker.getRegistrations().then((rs: any[]) => Promise.all(rs.map((r) => r.unregister()))));
+            }
+            if ((window as any).caches) jobs.push(caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))));
+            Promise.all(jobs).then(go).catch(go);
+        } catch (e) { go(); }
+    };
+
     // A message sent while the last answer is still coming is held, not dropped.
     const pendingRef = React.useRef('');
     const sendRef = React.useRef<(t?: string, force?: boolean) => void>(() => {});
@@ -858,6 +895,13 @@ export function App() {
         <div className="drops" aria-hidden="true"><span /><span /><span /><span /><span /><span /><span /><span /></div>
         <div className="glow glow-a" aria-hidden="true" />
         <div className="glow glow-b" aria-hidden="true" />
+
+        {updateReady && (
+            <div className="upd" role="status">
+                <span>فيه نسخة أحدث جاهزة</span>
+                <button type="button" className="ghost tiny" onClick={hardReload}>حدّث دلوقتي</button>
+            </div>
+        )}
 
         <header className="top">
             <div className="brand">
