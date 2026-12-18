@@ -1,7 +1,7 @@
 import React from 'react';
 import { ask, capState, describeImage, providersInfo, type Msg } from './providers';
 import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveConvs, saveHistory, saveSettings, type Conv, type Settings } from './memory';
-import { ar, countLabel, iso } from './bidi';
+import { ar, countLabel, dirOf, iso } from './bidi';
 import { MARK_SVG } from './logo';
 import type { Passage } from './search';
 import { VOICES, askMic, listen, micPermission, speak, speechInSupported, speechOutSupported, stopSpeaking, type Listener } from './voice';
@@ -11,6 +11,24 @@ import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
 type VoicePhase = 'idle' | 'listening' | 'thinking' | 'speaking' | 'error';
+
+// Every line gets its own direction, so an English sentence inside an Arabic reply reads
+// left to right instead of having its words reordered by the right-to-left paragraph.
+function TextLines({ text }: { text: string }) {
+    const lines = String(text || '').split('\n');
+    return <>
+        {lines.map((line, i) => {
+            if (!line.trim()) return <span className="txt-gap" key={i} aria-hidden="true" />;
+            const d = dirOf(line);
+            return (
+                <span className="txt" key={i} dir={d}
+                    style={{ display: 'block', textAlign: d === 'ltr' ? 'left' : 'right' }}>
+                    {d === 'ltr' ? line : iso(line)}
+                </span>
+            );
+        })}
+    </>;
+}
 
 function RichText({ text, onCopy }: { text: string; onCopy: (t: string, l: string) => void }) {
     const parts: { code?: string; lang?: string; text?: string }[] = [];
@@ -33,7 +51,7 @@ function RichText({ text, onCopy }: { text: string; onCopy: (t: string, l: strin
                 <pre><code>{part.code}</code></pre>
             </div>
         ) : (
-            <p className="txt" key={i}>{iso(part.text || '')}</p>
+            <div className="txtblock" key={i}><TextLines text={part.text || ''} /></div>
         ))}
     </>;
 }
@@ -656,7 +674,7 @@ export function App() {
                                 )}
                                 {m.role === 'assistant'
                                     ? <RichText text={m.text} onCopy={doCopy} />
-                                    : <p className="txt">{iso(m.text)}</p>}
+                                    : <div className="txtblock"><TextLines text={m.text} /></div>}
                                 {m.role === 'assistant' && m.model ? <p className="model-tag">{iso(m.model)}</p> : null}
                                 {m.role === 'assistant' && (
                                     <div className="msg-actions">
