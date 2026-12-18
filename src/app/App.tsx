@@ -262,6 +262,11 @@ export function App() {
     const copyRef = React.useRef<HTMLTextAreaElement | null>(null);
     const boxRef = React.useRef<HTMLDivElement | null>(null);
     const fileRef = React.useRef<HTMLInputElement | null>(null);
+    const camRef = React.useRef<HTMLInputElement | null>(null);
+    const anyRef = React.useRef<HTMLInputElement | null>(null);
+    // A picture he picked but has not sent yet: it sits above the box until he presses send.
+    const [pending, setPending] = React.useState<{ dataUrl: string; name: string } | null>(null);
+    const [plusOpen, setPlusOpen] = React.useState(false);
 
     React.useEffect(() => {
         try { window.localStorage.setItem('boda_draft_v1', draftBlock); } catch (e) { /* storage refused */ }
@@ -999,6 +1004,14 @@ export function App() {
     };
 
     const send = (textArg?: string, force?: boolean) => {
+        // A picked picture goes out with his words, on his press, never by itself.
+        if (pending && !busy) {
+            const q = (textArg !== undefined ? textArg : draft).trim() || 'وصّفلي الصورة دي بالعربي';
+            setDraft('');
+            setPending(null);
+            sendPicked(pending.dataUrl, q);
+            return;
+        }
         const text = (textArg !== undefined ? textArg : draft).trim();
         if (!text) return;
         if (busy && !force) {
@@ -1088,18 +1101,48 @@ export function App() {
 
     const pickImage = () => { if (fileRef.current) fileRef.current.click(); };
 
-    const onImage = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const f = e.target.files && e.target.files[0];
-        if (e.target) e.target.value = '';
+    // Picking a picture attaches it and stops there. He writes what he wants about it, then sends.
+    const takeImage = (f: File | null | undefined) => {
         if (!f || busy) return;
         if (!/^image\//.test(f.type)) { setErr('الملف ده مش صورة.'); return; }
         if (f.size > 12 * 1024 * 1024) { setErr('الصورة كبيرة أوي، خليها أقل من ١٢ ميجا.'); return; }
-        const q = draft.trim() || 'وصّفلي الصورة دي بالعربي';
-        setDraft('');
+        setErr('');
+        fileToDataUrl(f)
+            .then((dataUrl) => { setPending({ dataUrl, name: f.name || 'صورة' }); setPlusOpen(false); })
+            .catch(() => setErr('مقدرتش أقرا الصورة دي.'));
+    };
+    const onImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const f = e.target.files && e.target.files[0];
+        if (e.target) e.target.value = '';
+        takeImage(f);
+    };
+    // The same plus button carries other files: an image becomes a photo, a text file lands in
+    // the box as text he can edit. Anything else says so plainly instead of pretending.
+    const onAnyFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const f = e.target.files && e.target.files[0];
+        if (e.target) e.target.value = '';
+        if (!f) return;
+        if (/^image\//.test(f.type)) { takeImage(f); return; }
+        if (/^(text\/|application\/(json|xml))/.test(f.type) || /\.(txt|md|csv|json|log)$/i.test(f.name)) {
+            const r = new FileReader();
+            r.onload = () => {
+                const txt = String(r.result || '').slice(0, 6000);
+                setDraft((d) => (d ? d + '\n' : '') + txt);
+                setPlusOpen(false);
+                setFlash('الملف اتحط في الخانة');
+            };
+            r.onerror = () => setErr('مقدرتش أقرا الملف ده.');
+            r.readAsText(f);
+            return;
+        }
+        setErr('النوع ده لسه مش مدعوم. صورة أو ملف نصي.');
+    };
+
+    const sendPicked = (dataUrl0: string, q: string) => {
         setErr('');
         setMeta(null);
         setBusy(true);
-        fileToDataUrl(f)
+        Promise.resolve(dataUrl0)
             .then(async (dataUrl) => {
                 const uid = 'i' + Date.now();
                 try {
@@ -1494,6 +1537,16 @@ export function App() {
 
                 <div className="composer">
                     <div className="composer-inner">
+                        {pending && (
+                            <div className="attach-prev">
+                                <img src={pending.dataUrl} alt="الصورة اللي هتتبعت" />
+                                <div className="attach-prev-txt">
+                                    <span className="attach-prev-name" dir="auto">{iso(pending.name)}</span>
+                                    <span className="attach-prev-hint">{iso('اكتب اللي عايزه فيها وبعدين ابعت')}</span>
+                                </div>
+                                <button type="button" className="attach-x" onClick={() => setPending(null)} aria-label="شيل الصورة">✕</button>
+                            </div>
+                        )}
                         <textarea
                             value={draft}
                             onChange={(e) => setDraft(e.target.value)}
@@ -1537,11 +1590,43 @@ export function App() {
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 7h11v10H4zM15 10l5-3v10l-5-3" /></svg>
                                 <span className="tg-lbl">{iso('فيديو')}</span>
                             </button>
-                            <button type="button" className="attach" onClick={pickImage} disabled={busy} aria-label="ابعت صورة">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                            </button>
+                            <div className="plus-wrap">
+                                <button type="button" className={'attach' + (plusOpen ? ' on' : '')} onClick={() => setPlusOpen((v) => !v)} disabled={busy}
+                                    aria-label="أدوات" aria-expanded={plusOpen}>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                                </button>
+                                {plusOpen && (
+                                    <>
+                                        <div className="plus-back" onClick={() => setPlusOpen(false)} />
+                                        <div className="plus-menu" role="menu" aria-label="أدوات">
+                                            <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); pickImage(); }}>
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3" /><circle cx="8.6" cy="10" r="1.4" fill="currentColor" /><path d="M4.6 16.6l4-3.8 3 2.8 3.2-3.4 4.4 4.4" /></svg>
+                                                <span>صورة من الجهاز</span>
+                                            </button>
+                                            <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); if (camRef.current) camRef.current.click(); }}>
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 8h3l1.6-2h6.8L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.2" /></svg>
+                                                <span>التقط صورة</span>
+                                            </button>
+                                            <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); if (anyRef.current) anyRef.current.click(); }}>
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v4h4" /></svg>
+                                                <span>ملف</span>
+                                            </button>
+                                            <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); setGalleryOpen(true); setMusicOpen(false); }}>
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="3.4" y="5.4" width="17.2" height="13.2" rx="3" /><circle cx="8.6" cy="10.2" r="1.5" fill="currentColor" /><path d="M4.4 16.6l4.2-4 3 2.8 3.2-3.4 4.6 4.6" /></svg>
+                                                <span>صوري</span>
+                                            </button>
+                                            <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); window.location.assign('./video.html'); }}>
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 7h11v10H4zM15 10l5-3v10l-5-3" /></svg>
+                                                <span>فيديو من وصفك</span>
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
+                                <input ref={camRef} type="file" accept="image/*" capture="environment" onChange={onImage} style={{ display: 'none' }} aria-label="التقط صورة" />
+                                <input ref={anyRef} type="file" onChange={onAnyFile} style={{ display: 'none' }} aria-label="اختار ملف" />
+                            </div>
                             <input ref={fileRef} type="file" accept="image/*" onChange={onImage} style={{ display: 'none' }} aria-label="اختار صورة" />
-                            <button type="button" className="send-round" onClick={() => send()} disabled={!draft.trim()} aria-label="إرسال">
+                            <button type="button" className="send-round" onClick={() => send()} disabled={!draft.trim() && !pending} aria-label="إرسال">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
                             </button>
                         </div>
