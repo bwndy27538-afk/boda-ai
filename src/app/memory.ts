@@ -102,11 +102,16 @@ export type Settings = {
     enterSend: boolean;
     sound: boolean;
     haptics: boolean;
+    name: string;
+    tone: 'slang' | 'formal';
+    length: 'short' | 'mid' | 'long';
+    speed: number;
 };
 export const DEFAULT_SETTINGS: Settings = {
     mode: 'auto', preferred: 'auto', think: false, search: false, look: 'blood',
     voice: 'ar-LY-ImanNeural - ar-LY (Female)', voiceMode: false, model: 'extra',
     accent: 'blood', size: 'm', lang: 'ar', enterSend: true, sound: false, haptics: true,
+    name: '', tone: 'slang', length: 'mid', speed: 1,
 };
 
 export function loadSettings(): Settings {
@@ -131,6 +136,10 @@ export function loadSettings(): Settings {
             enterSend: v && typeof v.enterSend === 'boolean' ? v.enterSend : true,
             sound: !!(v && v.sound),
             haptics: v && typeof v.haptics === 'boolean' ? v.haptics : true,
+            name: v && typeof v.name === 'string' ? v.name.slice(0, 40) : '',
+            tone: v && v.tone === 'formal' ? 'formal' : 'slang',
+            length: v && ['short', 'mid', 'long'].indexOf(v.length) >= 0 ? v.length : 'mid',
+            speed: v && typeof v.speed === 'number' && v.speed >= 0.6 && v.speed <= 1.6 ? v.speed : 1,
         };
     } catch (e) {
         return { ...DEFAULT_SETTINGS };
