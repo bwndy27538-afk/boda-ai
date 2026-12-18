@@ -102,6 +102,21 @@ function domainOf(u: string): string {
     try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; }
 }
 
+// DuckDuckGo wraps every result in its own redirector. The real address is in the uddg
+// parameter, and the redirector itself is not something an answer can cite.
+function unwrap(u: string): string {
+    try {
+        const x = new URL(u);
+        if (/(^|\.)duckduckgo\.com$/.test(x.hostname)) {
+            const real = x.searchParams.get('uddg');
+            if (real) return real;
+        }
+        return u;
+    } catch (e) {
+        return u;
+    }
+}
+
 const RECENT_HINTS = ['النهاردة', 'النهارده', 'دلوقتي', 'حاليا', 'حالياً', 'أحدث', 'احدث', 'سعر', 'أسعار', 'اسعار',
     'نتيجة', 'نتائج', 'مباراة', 'ماتش', 'اليوم', 'امبارح', 'بكرة', 'news', 'today', 'price', 'latest'];
 
@@ -124,7 +139,7 @@ async function jinaSearch(q: string): Promise<Passage[]> {
             const m = lines[i].match(/^\d+\.\s*\[(.+?)\]\((https?:\/\/[^\s)]+)\)/);
             if (!m) continue;
             const title = m[1].replace(/\s+/g, ' ').trim();
-            const url = m[2];
+            const url = unwrap(m[2]);
             const host = domainOf(url);
             if (!host || /duckduckgo\.com$/.test(host)) continue;   // a redirect is not a citable source
             let snippet = '';
