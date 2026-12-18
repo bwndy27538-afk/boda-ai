@@ -103,7 +103,7 @@ export type Settings = {
 };
 export const DEFAULT_SETTINGS: Settings = {
     mode: 'auto', preferred: 'auto', think: false, search: false, look: 'blood',
-    voice: 'ar-EG-SalmaNeural - ar-EG (Female)', voiceMode: false, model: 'extra',
+    voice: 'ar-LY-ImanNeural - ar-LY (Female)', voiceMode: false, model: 'extra',
     accent: 'blood', size: 'm', lang: 'ar', enterSend: true, sound: false, haptics: true,
 };
 
