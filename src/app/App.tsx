@@ -1243,7 +1243,7 @@ export function App() {
                                     : <div className="txtblock"><TextLines text={m.text} /></div>}
                                 {m.role === 'assistant' && (m as any).srcs && (m as any).srcs.length > 0 && (
                                     <details className="cites">
-                                        <summary>{iso(ar((m as any).srcs.length) + ' مصادر')}</summary>
+                                        <summary>{iso((m as any).srcs.length === 1 ? 'مصدر واحد' : ar((m as any).srcs.length) + ' مصادر')}</summary>
                                         <div className="cite-list">
                                             {(m as any).srcs.map((sp: any, k: number) => (
                                                 <a key={k} className="cite" href={sp.url} target="_blank" rel="noopener noreferrer">
