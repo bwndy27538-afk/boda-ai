@@ -474,6 +474,8 @@ export function App() {
     // An installed app keeps running the code it loaded, sometimes for hours. The page
     // checks what the live site is serving and offers one tap to move to it.
     const [updateReady, setUpdateReady] = React.useState(false);
+    // Tapping a picture opens it full screen, with its own save control.
+    const [lightbox, setLightbox] = React.useState('');
     React.useEffect(() => {
         const tag = [...document.querySelectorAll('script[src]')]
             .map((el: any) => String(el.src || '').split('/').pop())
@@ -941,7 +943,7 @@ export function App() {
                             <div className="bubble">
                                 {m.image && (
                                     <div className="shot">
-                                        <img className="thumb" src={m.image} alt="الصورة اللي بعتها" />
+                                        <img className="thumb" src={m.image} alt="الصورة اللي بعتها" onClick={() => setLightbox(m.image || '')} />
                                         <button type="button" className="ghost tiny" onClick={() => saveImage(m.image || '', 'boda-' + (i + 1) + '.jpg')}>تحميل الصورة</button>
                                     </div>
                                 )}
@@ -1502,5 +1504,15 @@ export function App() {
                 </div>
             </div>
         )}
+
+        {lightbox ? (
+            <div className="lb" role="dialog" aria-modal="true" aria-label="الصورة" onClick={() => setLightbox('')}>
+                <img src={lightbox} alt="الصورة بالحجم الكامل" />
+                <div className="lb-bar" onClick={(e) => e.stopPropagation()}>
+                    <button type="button" className="ghost" onClick={() => saveImage(lightbox, 'boda-' + Date.now() + '.jpg')}>حفظ في الجهاز</button>
+                    <button type="button" className="ghost" onClick={() => setLightbox('')}>إغلاق</button>
+                </div>
+            </div>
+        ) : null}
     </div>;
 }
