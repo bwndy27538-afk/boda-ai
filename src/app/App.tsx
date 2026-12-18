@@ -10,6 +10,7 @@ import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage } from './images';
 import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 import MusicSection from './music';
+import Gallery from './Gallery';
 import { generateRealVideo, REAL_ENGINE_NOTE, STILLS_ENGINE_NOTE } from './realVideo';
 import { prepareAudio, playBytes, setSpeechRate, speakStreaming } from './voice';
 
@@ -495,6 +496,7 @@ export function App() {
     });
     const [palette, setPalette] = React.useState(false);
     const [musicOpen, setMusicOpen] = React.useState(false);
+    const [galleryOpen, setGalleryOpen] = React.useState(false);
     const [vidNote, setVidNote] = React.useState('');
     // One cinematic progress row sits where the result will land, then hands over to it.
     const [gen, setGen] = React.useState<{ label: string; pct: number | null } | null>(null);
@@ -1315,11 +1317,18 @@ export function App() {
                 </div>
             </div>
             <div className="top-actions">
-            <button type="button" className={'icon-btn' + (musicOpen ? ' on' : '')} onClick={() => setMusicOpen((v) => !v)} aria-label="أغاني">
+            <button type="button" className={'icon-btn' + (musicOpen ? ' on' : '')} onClick={() => { setMusicOpen((v) => !v); setGalleryOpen(false); }} aria-label="أغاني">
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                     <circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" strokeWidth="1.7" />
                     <circle cx="12" cy="12" r="2" fill="currentColor" />
                     <path d="M12 3.6v4M12 16.4v4M3.6 12h4M16.4 12h4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+                </svg>
+            </button>
+            <button type="button" className={'icon-btn' + (galleryOpen ? ' on' : '')} onClick={() => { setGalleryOpen((v) => !v); setMusicOpen(false); }} aria-label="صوري">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <rect x="3.4" y="5.4" width="17.2" height="13.2" rx="3" fill="none" stroke="currentColor" strokeWidth="1.7" />
+                    <circle cx="8.6" cy="10.2" r="1.5" fill="currentColor" />
+                    <path d="M4.4 16.6l4.2-4 3 2.8 3.2-3.4 4.6 4.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
             </button>
             <button type="button" className="icon-btn" onClick={() => setPalette(true)} aria-label="أوامر سريعة">
@@ -1343,7 +1352,7 @@ export function App() {
         </header>
 
         <section className="card chat-card">
-            {musicOpen ? <MusicSection onBack={() => setMusicOpen(false)} /> : (
+            {galleryOpen ? <Gallery onBack={() => setGalleryOpen(false)} /> : musicOpen ? <MusicSection onBack={() => setMusicOpen(false)} /> : (
             <div className="chat" dir="rtl">
                 <div className="msgs" ref={boxRef} onScroll={onScrollBox} aria-live="polite">
                     {msgs.length === 0 && (
@@ -1644,7 +1653,8 @@ export function App() {
                         item says plainly that it is not ready instead of opening an empty page. */}
                     <div className="side-tools" aria-label="أقسام التطبيق">
                         <button type="button" className="seg-b on">الشات</button>
-                        <button type="button" className={'seg-b' + (musicOpen ? ' on' : '')} onClick={() => { setMusicOpen(true); setSideOpen(false); }}>الأغاني</button>
+                        <button type="button" className={'seg-b' + (musicOpen ? ' on' : '')} onClick={() => { setMusicOpen(true); setGalleryOpen(false); setSideOpen(false); }}>الأغاني</button>
+                        <button type="button" className={'seg-b' + (galleryOpen ? ' on' : '')} onClick={() => { setGalleryOpen(true); setMusicOpen(false); setSideOpen(false); }}>صوري</button>
                     </div>
                     <input className="side-search" value={convQuery} onChange={(e) => setConvQuery(e.target.value)}
                         placeholder="دوّر في محادثاتك…" aria-label="دوّر في المحادثات" />
