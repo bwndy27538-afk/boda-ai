@@ -1,4 +1,7 @@
 import React from 'react';
+
+// Bumped with public/version.json on every release. A mismatch means a newer build exists.
+const BUILD_ID = '2026-12-18-2045';
 import { ask, describeImage, type Msg, setExtra } from './providers';
 import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveConvs, saveHistory, saveSettings, type Conv, type Settings } from './memory';
 import { ar, countLabel, dirOf, iso } from './bidi';
@@ -214,6 +217,9 @@ export function App() {
     const [panel, setPanel] = React.useState(false);
     const [installEvt, setInstallEvt] = React.useState<any>(null);
     const [installNote, setInstallNote] = React.useState('');
+    // A newer build on the server covers the screen until he updates. If the version file cannot
+    // be read at all, nothing happens: a broken check must never lock him out of a working app.
+    const [mustUpdate, setMustUpdate] = React.useState(false);
     // First visit: the install button belongs in front of him, not buried in Settings.
     const [installBar, setInstallBar] = React.useState<boolean>(() => {
         try {
@@ -1327,6 +1333,43 @@ export function App() {
         setFlash('المحادثة نزلت كملف نص');
     };
 
+    const forceUpdateReload = async () => {
+        try {
+            if (navigator.serviceWorker) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                for (const reg of regs) { try { await reg.unregister(); } catch (e) { /* keep going */ } }
+            }
+            if (window.caches) {
+                const keys = await caches.keys();
+                for (const k of keys) { try { await caches.delete(k); } catch (e) { /* keep going */ } }
+            }
+        } catch (e) { /* still reload below */ }
+        try {
+            const u = new URL(window.location.href);
+            u.searchParams.set('u', String(Date.now()));
+            window.location.replace(u.toString());
+        } catch (e) { window.location.reload(); }
+    };
+
+    React.useEffect(() => {
+        let stop = false;
+        const check = async () => {
+            try {
+                const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
+                if (!r.ok) return;
+                const j = await r.json();
+                const v = j && typeof j.v === 'string' ? j.v : '';
+                if (!v || stop) return;
+                if (v !== BUILD_ID) setMustUpdate(true);
+            } catch (e) { /* fail open: no lock-out */ }
+        };
+        check();
+        const timer = window.setInterval(check, 300000);
+        const onVis = () => { if (document.visibilityState === 'visible') check(); };
+        document.addEventListener('visibilitychange', onVis);
+        return () => { stop = true; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVis); };
+    }, []);
+
     const doInstall = async () => {
         if (installEvt) {
             installEvt.prompt();
@@ -2160,5 +2203,16 @@ export function App() {
                 </div>
             </div>
         ) : null}
+
+        {mustUpdate && (
+            <div className="upd" role="dialog" aria-modal="true" aria-label="تحديث مطلوب">
+                <div className="upd-card">
+                    <Mark size={68} />
+                    <h2>فيه نسخة أحدث من 𝐵𝑜𝑑𝑎</h2>
+                    <p>لازم تحدّث الصفحة عشان تكمّل. التحديث بيجيب آخر نسخة من غير الكاش القديم.</p>
+                    <button type="button" className="upd-go" onClick={forceUpdateReload}>حدّث دلوقتي</button>
+                </div>
+            </div>
+        )}
     </div>;
 }
