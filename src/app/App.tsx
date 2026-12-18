@@ -211,6 +211,9 @@ export function App() {
     const scrollSaveRef = React.useRef<number>(0);
     const [sideOpen, setSideOpen] = React.useState(false);
     const [convQuery, setConvQuery] = React.useState('');
+    const [renamingId, setRenamingId] = React.useState('');
+    const [renameText, setRenameText] = React.useState('');
+    const [showArchived, setShowArchived] = React.useState(false);
     const [art, setArt] = React.useState<Artifact | null>(null);
     const [artTab, setArtTab] = React.useState<'preview' | 'code'>('preview');
     const [artEdit, setArtEdit] = React.useState('');
@@ -714,6 +717,42 @@ export function App() {
         setCopyModal(text);
     };
 
+    const patchConv = (id: string, patch: Partial<Conv>) => {
+        setConvs((prev) => {
+            const next = prev.map((c) => (c.id === id ? { ...c, ...patch } : c));
+            saveConvs(next);
+            return next;
+        });
+    };
+
+    const startRename = (c: Conv) => {
+        setRenamingId(c.id);
+        setRenameText(c.title || '');
+    };
+
+    const commitRename = () => {
+        const name = renameText.trim();
+        if (renamingId && name) patchConv(renamingId, { title: name.slice(0, 60) });
+        setRenamingId('');
+        setRenameText('');
+    };
+
+    const exportConv = (c: Conv) => {
+        const lines = c.msgs.map((m) => (m.role === 'user' ? 'أنا: ' : '𝐵𝑜𝑑𝑎: ') + (m.text || ''));
+        const body = '# ' + (c.title || 'محادثة') + '\n\n' + lines.join('\n\n');
+        try {
+            const blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = (c.title || 'محادثة').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 40) + '.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        } catch (e) {
+            setErr('مقدرتش أنزّل الملف هنا');
+        }
+    };
+
     const exportChat = () => {
         if (!msgs.length) return;
         const body = msgs.map((m) => {
@@ -1040,20 +1079,45 @@ export function App() {
                     <button type="button" className="ghost wide" onClick={newChat}>محادثة جديدة</button>
                     <input className="side-search" value={convQuery} onChange={(e) => setConvQuery(e.target.value)}
                         placeholder="دوّر في محادثاتك…" aria-label="دوّر في المحادثات" />
+                    <div className="side-tools">
+                        <button type="button" className={'seg-b' + (!showArchived ? ' on' : '')} onClick={() => setShowArchived(false)}>المحادثات</button>
+                        <button type="button" className={'seg-b' + (showArchived ? ' on' : '')} onClick={() => setShowArchived(true)}>
+                            {iso('الأرشيف (' + ar(convs.filter((c) => c.archived).length) + ')')}
+                        </button>
+                    </div>
                     <ul className="side-list">
-                        {convs.filter((c) => {
-                            const q = convQuery.trim().toLowerCase();
-                            if (!q) return true;
-                            return (c.title + ' ' + c.msgs.map((m) => m.text).join(' ')).toLowerCase().indexOf(q) !== -1;
-                        }).map((c) => (
-                            <li key={c.id} className={c.id === currentId ? 'on' : ''}>
-                                <button type="button" className="side-open" onClick={() => openConv(c.id)}>
-                                    <span className="side-title">{iso(c.title || 'محادثة')}</span>
-                                    <span className="side-sub">{iso(ar(c.id === currentId ? msgs.length : c.msgs.length) + ' رسالة')}</span>
-                                </button>
-                                <button type="button" className="side-del" onClick={() => delConv(c.id)} aria-label="امسح المحادثة">✕</button>
-                            </li>
-                        ))}
+                        {convs
+                            .filter((c) => (showArchived ? !!c.archived : !c.archived))
+                            .filter((c) => {
+                                const q = convQuery.trim().toLowerCase();
+                                if (!q) return true;
+                                return (c.title + ' ' + c.msgs.map((m) => m.text).join(' ')).toLowerCase().indexOf(q) !== -1;
+                            })
+                            .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.at - a.at)
+                            .map((c) => (
+                                <li key={c.id} className={(c.id === currentId ? 'on' : '') + (c.pinned ? ' pinned' : '')}>
+                                    {renamingId === c.id ? (
+                                        <div className="side-rename">
+                                            <input value={renameText} onChange={(e) => setRenameText(e.target.value)}
+                                                onKeyDown={(e) => { if (e.key === 'Enter') commitRename(); }}
+                                                aria-label="اسم المحادثة" autoFocus />
+                                            <button type="button" className="ghost tiny" onClick={commitRename}>حفظ</button>
+                                        </div>
+                                    ) : (
+                                        <button type="button" className="side-open" onClick={() => openConv(c.id)}>
+                                            <span className="side-title">{iso(c.title || 'محادثة')}</span>
+                                            <span className="side-sub">{iso(ar(c.id === currentId ? msgs.length : c.msgs.length) + ' رسالة')}</span>
+                                        </button>
+                                    )}
+                                    <div className="side-acts">
+                                        <button type="button" className={'side-act' + (c.pinned ? ' on' : '')} onClick={() => patchConv(c.id, { pinned: !c.pinned })} aria-label={c.pinned ? 'شيل التثبيت' : 'ثبّت'}>📌</button>
+                                        <button type="button" className="side-act" onClick={() => startRename(c)} aria-label="غيّر الاسم">✎</button>
+                                        <button type="button" className="side-act" onClick={() => exportConv(c)} aria-label="نزّل المحادثة">⤓</button>
+                                        <button type="button" className="side-act" onClick={() => patchConv(c.id, { archived: !c.archived })} aria-label={c.archived ? 'رجّعها' : 'أرشف'}>{c.archived ? '↩' : '🗄'}</button>
+                                        <button type="button" className="side-del" onClick={() => delConv(c.id)} aria-label="امسح المحادثة">✕</button>
+                                    </div>
+                                </li>
+                            ))}
                         {!convs.length && <li className="side-empty">مفيش محادثات محفوظة لسه. أول رسالة بتتحفظ لوحدها.</li>}
                     </ul>
                 </aside>
