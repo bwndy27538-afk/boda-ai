@@ -7,7 +7,7 @@ import type { Passage } from './search';
 import { VOICES, askMic, listen, micPermission, speak, speechInSupported, speechOutSupported, stopSpeaking, type Listener } from './voice';
 import { BODA0_LINE, MODELS, MODEL_NOTE, modelById } from './models';
 import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
-import { editImage, generateImage, isImageRequest } from './images';
+import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage } from './images';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -671,8 +671,9 @@ export function App() {
                 const next = msgs.concat([{ role: 'user' as const, text: q, image: dataUrl }]);
                 setMsgs(next);
                 scrollDown();
-                if (isImageRequest(q)) {
-                    // A picture plus an instruction is an edit, not a description.
+                if (!isDescribeRequest(q)) {
+                    // His words with his photo decide what happens to it: anything that is not
+                    // a question about the picture is an instruction to change it.
                     return editImage(dataUrl, q)
                         .then((url) => {
                             setMsgs(next.concat([{ role: 'assistant' as const, text: 'الصورة بعد التعديل جاهزة.', image: url, model: modelById(settingsRef.current.model).name }]));
@@ -894,7 +895,12 @@ export function App() {
                     {msgs.map((m, i) => (
                         <div key={i} className={'row ' + (m.role === 'user' ? 'is-user' : 'is-bot')}>
                             <div className="bubble">
-                                {m.image && <img className="thumb" src={m.image} alt="الصورة اللي بعتها" />}
+                                {m.image && (
+                                    <div className="shot">
+                                        <img className="thumb" src={m.image} alt="الصورة اللي بعتها" />
+                                        <button type="button" className="ghost tiny" onClick={() => saveImage(m.image || '', 'boda-' + (i + 1) + '.jpg')}>تحميل الصورة</button>
+                                    </div>
+                                )}
                                 {m.reasoning && (
                                     <details className="reason" open>
                                         <summary>{iso('فكّر الأول — تفكير الموديل نفسه')}</summary>
