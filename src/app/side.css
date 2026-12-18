@@ -18,3 +18,11 @@
     flex: 1 1 auto; min-width: 0; padding: 7px 9px; border-radius: 9px; font: inherit; font-size: 13px;
     background: #100c13; color: var(--ink); border: 1px solid var(--line-2);
 }
+
+/* one compact row per conversation: the title takes the room, the actions sit at the end */
+.side-list li { display: flex; align-items: center; gap: 4px; }
+.side-list li .side-open { flex: 1 1 auto; min-width: 0; }
+.side-acts { flex-wrap: nowrap; gap: 0; }
+.side-act { width: 24px; height: 24px; padding: 0; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+.side-del { width: 24px; height: 24px; font-size: 12px; }
+.side-tools .seg-b { padding: 6px 10px; }
