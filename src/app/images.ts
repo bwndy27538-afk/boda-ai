@@ -31,7 +31,12 @@ const ASK_WORDS = ['ايه', 'إيه', 'مين', 'كام', 'فين', 'ليه', '
 export function isDescribeRequest(text: string): boolean {
     const t = String(text || '').toLowerCase().replace(/[أإآ]/g, 'ا').trim();
     if (!t) return true;
-    return ASK_WORDS.some((w) => t.indexOf(w.replace(/[أإآ]/g, 'ا')) >= 0);
+    // Arabic has no spaces inside a word, so a substring test is wrong: "خليها" contains
+    // "ليه" and would be read as a question. Words are compared whole, and a question mark
+    // always means he is asking about the picture.
+    if (/[?؟]/.test(t)) return true;
+    const tokens = t.split(/[^\u0621-\u064Aa-z0-9]+/).filter(Boolean);
+    return tokens.some((tok) => ASK_WORDS.some((w) => w.replace(/[أإآ]/g, 'ا') === tok));
 }
 
 // Saving the real file, not opening the data URL in a tab: fetch the bytes and hand the
