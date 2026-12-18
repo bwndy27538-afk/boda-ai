@@ -85,7 +85,7 @@ async function synthesize(text: string, voiceId: string): Promise<string> {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ data: [text, voiceId, 0, 0] }),
     });
-    if (!post.ok) throw new Error('خدمة الصوت مش بترد (' + post.status + ')');
+    if (!post.ok) throw new Error('الصوت مش راضي يشتغل دلوقتي. جرّب تاني.');
     const { event_id } = await post.json();
     const stream = await fetch(SPACE + '/gradio_api/call/tts_interface/' + event_id);
     const raw = await stream.text();
