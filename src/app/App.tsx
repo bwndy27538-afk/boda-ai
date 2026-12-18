@@ -396,7 +396,15 @@ export function App() {
                 if (found) { setArt(found); setArtTab('preview'); }
                 setMeta({ provider: a.provider, ms: a.ms, cached: a.cached, notes: a.notes, sources: a.sources, route: a.route });
             })
-            .catch((e: Error) => setErr(e.message || 'حصلت مشكلة'))
+            .catch((e: Error) => {
+                setErr(e.message || 'حصلت مشكلة');
+                // A failed turn must not leave the voice screen stuck on "thinking".
+                if (voiceOpenRef.current) {
+                    setVoiceErr(e.message || 'حصلت مشكلة');
+                    setPhase('idle');
+                    voiceHoldRef.current = true;
+                }
+            })
             .finally(() => { setBusy(false); scrollDown(); });
     };
 
