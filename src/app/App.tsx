@@ -4,7 +4,11 @@ import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveC
 import { ar, countLabel, iso } from './bidi';
 import { MARK_SVG } from './logo';
 import type { Passage } from './search';
-import { VOICES, listen, speak, speechInSupported, speechOutSupported, stopSpeaking, type Listener } from './voice';
+import { VOICES, askMic, listen, micPermission, speak, speechInSupported, speechOutSupported, stopSpeaking, type Listener } from './voice';
+
+// Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
+// speaking plays the answer back, error means the microphone did not open.
+type VoicePhase = 'idle' | 'listening' | 'thinking' | 'speaking' | 'error';
 
 function RichText({ text, onCopy }: { text: string; onCopy: (t: string, l: string) => void }) {
     const parts: { code?: string; lang?: string; text?: string }[] = [];
@@ -141,10 +145,25 @@ export function App() {
     const [artTab, setArtTab] = React.useState<'preview' | 'code'>('preview');
     const [artEdit, setArtEdit] = React.useState('');
     const [artBusy, setArtBusy] = React.useState(false);
-    const [listening, setListening] = React.useState(false);
-    const [voiceNote, setVoiceNote] = React.useState('');
+    const [dictating, setDictating] = React.useState(false);
+    const [micNote, setMicNote] = React.useState('');
+    const dictateRef = React.useRef<Listener | null>(null);
     const listenerRef = React.useRef<Listener | null>(null);
-    const voiceModeRef = React.useRef<boolean>(false);
+    const micOkRef = React.useRef(false);
+    const [micWhere, setMicWhere] = React.useState<'unknown' | 'granted' | 'denied' | 'prompt'>('unknown');
+    const [voiceOpen, setVoiceOpen] = React.useState(false);
+    const [voicePhase, setVoicePhase] = React.useState<VoicePhase>('idle');
+    const [voiceHeard, setVoiceHeard] = React.useState('');
+    const [voiceUser, setVoiceUser] = React.useState('');
+    const [voiceBot, setVoiceBot] = React.useState('');
+    const [voiceErr, setVoiceErr] = React.useState('');
+    const [voiceMuted, setVoiceMuted] = React.useState(false);
+    const voiceOpenRef = React.useRef(false);
+    const voiceMutedRef = React.useRef(false);
+    const voicePhaseRef = React.useRef<VoicePhase>('idle');
+    const msgsRef = React.useRef<Msg[]>(msgs);
+    const settingsRef = React.useRef<Settings>(settings);
+    const forceSearchRef = React.useRef<boolean>(forceSearch);
     const [showDraft, setShowDraft] = React.useState(false);
     const [draftBlock, setDraftBlock] = React.useState<string>(() => {
         try { return window.localStorage.getItem('boda_draft_v1') || ''; } catch (e) { return ''; }
@@ -157,7 +176,14 @@ export function App() {
         try { window.localStorage.setItem('boda_draft_v1', draftBlock); } catch (e) { /* storage refused */ }
     }, [draftBlock]);
 
-    React.useEffect(() => { voiceModeRef.current = settings.voiceMode; }, [settings.voiceMode]);
+    React.useEffect(() => { voiceOpenRef.current = voiceOpen; }, [voiceOpen]);
+    React.useEffect(() => { voiceMutedRef.current = voiceMuted; }, [voiceMuted]);
+    React.useEffect(() => { msgsRef.current = msgs; }, [msgs]);
+    React.useEffect(() => { settingsRef.current = settings; }, [settings]);
+    React.useEffect(() => { forceSearchRef.current = forceSearch; }, [forceSearch]);
+    React.useEffect(() => {
+        micPermission().then(setMicWhere);
+    }, []);
 
     React.useEffect(() => {
         saveHistory(msgs);
@@ -197,34 +223,126 @@ export function App() {
         }, 30);
     };
 
-    const startListening = () => {
-        if (listenerRef.current) { listenerRef.current.stop(); listenerRef.current = null; }
-        setVoiceNote('');
-        setListening(true);
-        listenerRef.current = listen({
-            onPartial: (text) => setDraft(text),
-            onFinal: (text) => {
-                setDraft('');
-                const next = msgs.concat([{ role: 'user' as const, text }]);
-                setMsgs(next);
-                runAsk(next, settings.search ? 'search' : settings.mode);
-            },
-            onError: (m) => { setVoiceNote(m); },
-            onEnd: () => { setListening(false); listenerRef.current = null; },
-        });
+    const setPhase = (p: VoicePhase) => { voicePhaseRef.current = p; setVoicePhase(p); };
+
+    // The microphone is asked for once, up front, and a refusal is explained instead of hidden.
+    const micGate = async (): Promise<boolean> => {
+        if (micOkRef.current) return true;
+        setMicNote('');
+        const res = await askMic();
+        setMicWhere(res.reason === 'denied' ? 'denied' : res.ok ? 'granted' : 'unknown');
+        if (res.ok) { micOkRef.current = true; setMicNote(''); return true; }
+        setMicNote(res.message);
+        return false;
     };
 
-    const toggleListening = () => {
-        if (listening) {
-            if (listenerRef.current) { listenerRef.current.stop(); listenerRef.current = null; }
-            setListening(false);
+    // Dictate: the transcript lands in the composer and stays editable. Nothing sends itself.
+    const startDictate = async () => {
+        if (!(await micGate())) return;
+        if (!speechInSupported()) {
+            setMicNote('المتصفح ده مش بيدعم تحويل الكلام لكلام مكتوب. جرّب كروم على أندرويد.');
             return;
         }
         stopSpeaking();
-        startListening();
+        const base = draft.trim();
+        setDictating(true);
+        dictateRef.current = listen({
+            onPartial: (text) => setDraft((base ? base + ' ' : '') + text),
+            onFinal: (text) => setDraft((base ? base + ' ' : '') + text),
+            onError: (m) => { if (m) setMicNote(m); },
+            onEnd: () => { setDictating(false); dictateRef.current = null; },
+        });
     };
 
-    const runAsk = (base: Msg[], mode: 'auto' | 'search') => {
+    const toggleDictate = () => {
+        if (dictating) {
+            if (dictateRef.current) { dictateRef.current.stop(); dictateRef.current = null; }
+            setDictating(false);
+            return;
+        }
+        startDictate();
+    };
+
+    // Voice mode: listen, send, speak the answer, then listen again without a press between turns.
+    const startVoiceListen = async () => {
+        if (!voiceOpenRef.current) return;
+        if (!(await micGate())) { setPhase('error'); return; }
+        if (!speechInSupported()) {
+            setVoiceErr('المتصفح ده مش بيدعم تحويل الكلام لكلام مكتوب. جرّب كروم على أندرويد.');
+            setPhase('error');
+            return;
+        }
+        if (listenerRef.current) { listenerRef.current.stop(); listenerRef.current = null; }
+        setVoiceHeard('');
+        setPhase('listening');
+        listenerRef.current = listen({
+            onPartial: (text) => setVoiceHeard(text),
+            onFinal: (text) => {
+                setVoiceHeard(text);
+                setVoiceUser(text);
+                setPhase('thinking');
+                const next = msgsRef.current.concat([{ role: 'user' as const, text }]);
+                setMsgs(next);
+                runAsk(next, forceSearchRef.current ? 'search' : settingsRef.current.mode, true);
+            },
+            onError: (m, code) => {
+                if (code === 'aborted') return;
+                if (m) setVoiceErr(m);
+                setPhase(code === 'no-speech' ? 'idle' : 'error');
+            },
+            onEnd: () => {
+                listenerRef.current = null;
+                if (voicePhaseRef.current === 'listening') setPhase('idle');
+            },
+        });
+    };
+
+    const openVoice = () => {
+        setPanel(false);
+        setVoiceErr('');
+        setVoiceUser('');
+        setVoiceBot('');
+        setVoiceHeard('');
+        setVoiceMuted(false);
+        voiceMutedRef.current = false;
+        voiceOpenRef.current = true;
+        setVoiceOpen(true);
+        setPhase('listening');
+        startVoiceListen();
+    };
+
+    const closeVoice = () => {
+        voiceOpenRef.current = false;
+        setVoiceOpen(false);
+        setPhase('idle');
+        if (listenerRef.current) { listenerRef.current.stop(); listenerRef.current = null; }
+        if (dictateRef.current) { dictateRef.current.stop(); dictateRef.current = null; }
+        setDictating(false);
+        stopSpeaking();
+        setVoiceHeard('');
+    };
+
+    const toggleVoiceMute = () => {
+        const next = !voiceMuted;
+        setVoiceMuted(next);
+        voiceMutedRef.current = next;
+        if (next) {
+            if (listenerRef.current) { listenerRef.current.stop(); listenerRef.current = null; }
+            setPhase('idle');
+        } else if (voiceOpenRef.current) {
+            startVoiceListen();
+        }
+    };
+
+    const testMic = async () => {
+        setMicNote('');
+        const res = await askMic();
+        micOkRef.current = res.ok;
+        setMicWhere(res.ok ? 'granted' : res.reason === 'denied' ? 'denied' : 'unknown');
+        setMicNote(res.ok ? 'المايك شغال والصلاحية مفتوحة.' : res.message);
+    };
+
+    const runAsk = (base: Msg[], mode: 'auto' | 'search', fromVoice?: boolean) => {
         setErr('');
         setMeta(null);
         setBusy(true);
@@ -242,10 +360,18 @@ export function App() {
             .then((why) => ask(base, { mode, preferred: settings.preferred }).then((a) => ({ a, why })))
             .then(({ a, why }) => {
                 setMsgs(base.concat([{ role: 'assistant' as const, text: a.text, reasoning: why || undefined }]));
-                if (voiceModeRef.current) {
-                    speak(a.text, settings.voice)
-                        .catch((e: Error) => setVoiceNote(e.message || 'الصوت مش شغال'))
-                        .finally(() => { if (voiceModeRef.current) startListening(); });
+                if (voiceOpenRef.current || fromVoice) {
+                    setVoiceBot(a.text);
+                    setPhase('speaking');
+                    speak(a.text, settingsRef.current.voice)
+                        .catch((e: Error) => { setVoiceErr(e.message || 'الصوت مش شغال'); setPhase('idle'); })
+                        .finally(() => {
+                            if (!voiceOpenRef.current) return;
+                            if (voiceMutedRef.current) { setPhase('idle'); return; }
+                            startVoiceListen();
+                        });
+                } else if (settingsRef.current.voiceMode) {
+                    speak(a.text, settingsRef.current.voice).catch((e: Error) => setMicNote(e.message || 'الصوت مش شغال'));
                 }
                 const found = findArtifact(a.text);
                 if (found) { setArt(found); setArtTab('preview'); }
@@ -586,9 +712,14 @@ export function App() {
                                     {iso('البحث في الويب')}
                                 </button>
                             </div>
-                            <button type="button" className={'tg' + (listening ? ' on' : '')} onClick={toggleListening} aria-pressed={listening} aria-label="اتكلم">
+                            <button type="button" className={'tg iconic' + (dictating ? ' on' : '')} onClick={toggleDictate}
+                                aria-pressed={dictating} aria-label="إملاء بالصوت: الكلام بيتحول لكتابة في الخانة">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
-                                {iso(listening ? 'بسمع…' : 'اتكلم')}
+                                <span className="tg-lbl">{iso(dictating ? 'بسمع…' : 'إملاء')}</span>
+                            </button>
+                            <button type="button" className="tg iconic voice-open" onClick={openVoice} aria-label="وضع الصوت: كلام من الاتجاهين">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 11v2" /></svg>
+                                <span className="tg-lbl">{iso('وضع الصوت')}</span>
                             </button>
                             <button type="button" className="attach" onClick={pickImage} disabled={busy} aria-label="ابعت صورة">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -599,6 +730,12 @@ export function App() {
                             </button>
                         </div>
                     </div>
+                    {micNote ? (
+                        <div className="mic-note" role="status">
+                            <span>{iso(micNote)}</span>
+                            <button type="button" className="ghost tiny" onClick={() => setMicNote('')}>اقفل</button>
+                        </div>
+                    ) : null}
                 </div>
 
                 <div className="mem">
@@ -715,6 +852,66 @@ export function App() {
             </div>
         )}
 
+        {voiceOpen && (
+            <div className={'vm ph-' + voicePhase} role="dialog" aria-modal="true" aria-label="وضع الصوت">
+                <div className="vm-top">
+                    <span className="vm-badge">{iso('وضع الصوت')}</span>
+                    <span className="vm-voice">{iso((VOICES.find((v) => v.id === settings.voice) || VOICES[0]).label)}</span>
+                </div>
+
+                <div className="vm-stage">
+                    <button type="button" className={'vm-orb' + (voicePhase === 'listening' ? ' live' : '')}
+                        onClick={() => { if (voicePhase === 'idle' || voicePhase === 'error') startVoiceListen(); }}
+                        aria-label="ابدأ الاستماع">
+                        <span className="vm-ring r1" aria-hidden="true" />
+                        <span className="vm-ring r2" aria-hidden="true" />
+                        <span className="vm-core" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                                <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                            </svg>
+                        </span>
+                    </button>
+                    <p className="vm-state">{iso(voicePhase === 'listening' ? 'بسمعك… اتكلم عادي'
+                        : voicePhase === 'thinking' ? 'بيفكر…'
+                            : voicePhase === 'speaking' ? 'بيرد عليك بصوت…'
+                                : voicePhase === 'error' ? 'المايك واقف'
+                                    : voiceMuted ? 'المايك مقفول' : 'دوس على الدايرة أو اتكلم')}</p>
+                    {voiceHeard ? <p className="vm-heard">{iso(voiceHeard)}</p> : null}
+                </div>
+
+                <div className="vm-lines" aria-live="polite">
+                    {voiceUser ? <div className="vm-line me">{iso(voiceUser)}</div> : null}
+                    {voiceBot ? <div className="vm-line ai">{iso(voiceBot.replace(/```[\s\S]*?```/g, ' ').slice(0, 240))}</div> : null}
+                    {!voiceUser && !voiceBot ? <div className="vm-line quiet">{iso('الكلام هيظهر هنا واحد ورا التاني.')}</div> : null}
+                </div>
+
+                {voiceErr ? (
+                    <div className="vm-err" role="alert">
+                        <p>{iso(voiceErr)}</p>
+                        <div className="btns">
+                            <button type="button" className="ghost" onClick={() => { setVoiceErr(''); startVoiceListen(); }}>جرّب المايك تاني</button>
+                            <button type="button" className="ghost" onClick={() => setVoiceErr('')}>اقفل الرسالة</button>
+                        </div>
+                    </div>
+                ) : null}
+
+                <div className="vm-controls">
+                    <button type="button" className={'vm-btn' + (voiceMuted ? ' on' : '')} onClick={toggleVoiceMute}
+                        aria-pressed={voiceMuted} aria-label={voiceMuted ? 'شغّل المايك' : 'اكتم المايك'}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                            <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                            {voiceMuted ? <path d="m4 4 16 16" /> : null}
+                        </svg>
+                        <span>{iso(voiceMuted ? 'شغّل المايك' : 'اكتم')}</span>
+                    </button>
+                    <button type="button" className="vm-btn end" onClick={closeVoice} aria-label="اقفل وضع الصوت">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                        <span>{iso('اقفل')}</span>
+                    </button>
+                </div>
+            </div>
+        )}
+
         {panel && (
             <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label="الإعدادات">
                 <div className="sheet-back" onClick={() => setPanel(false)} />
@@ -748,15 +945,24 @@ export function App() {
                         <div className="seg" style={{ marginTop: 8 }}>
                             <button type="button" className={'seg-b' + (settings.voiceMode ? ' on' : '')}
                                 onClick={() => setSettings({ ...settings, voiceMode: !settings.voiceMode })}>
-                                {settings.voiceMode ? 'وضع الصوت مفتوح' : 'وضع الصوت مقفول'}
+                                {settings.voiceMode ? 'ينطق الردود في الشات' : 'الشات ساكت (صوت بس في وضع الصوت)'}
                             </button>
                         </div>
+                        <div className="btns" style={{ marginTop: 8 }}>
+                            <button type="button" className="ghost" onClick={openVoice}>افتح وضع الصوت</button>
+                            <button type="button" className="ghost" onClick={testMic}>جرّب المايك</button>
+                        </div>
                         <p className="hint">{!speechInSupported()
-                            ? 'المتصفح ده مش بيدعم الكلام. افتح اللينك في كروم على أندرويد.'
+                            ? 'المتصفح ده مش بيدعم تحويل الكلام. افتح اللينك في كروم على أندرويد.'
                             : !speechOutSupported()
                                 ? 'المتصفح بيدعم الكلام، بس مش بيدعم تشغيل الصوت.'
-                                : 'لما وضع الصوت يفتح: تتكلم، يرد عليك بالصوت، وبعدها يسمعك تاني لوحده. الأصوات دي مش أصوات جوجل.'}</p>
-                        {voiceNote ? <p className="hint">{iso(voiceNote)}</p> : null}
+                                : '«إملاء» بيحول كلامك لكتابة في خانة الرسالة، وانت تعدّلها قبل ما تبعتها. «وضع الصوت» شاشة كاملة بتسمعك وترد عليك بصوت وتفضل تسمعك لوحدها. الأصوات دي مش أصوات جوجل.'}</p>
+                        <p className="hint">{iso(micWhere === 'granted'
+                            ? 'صلاحية المايك مفتوحة للموقع ده.'
+                            : micWhere === 'denied'
+                                ? 'صلاحية المايك مقفولة للموقع ده. ' + 'دوس على علامة القفل جنب اللينك ← الأذونات ← الميكروفون ← سماح.'
+                                : 'صلاحية المايك لسه مش مطلوبة. أول ما تدوس «إملاء» أو «وضع الصوت» المتصفح هيسألك.')}</p>
+                        {micNote ? <p className="hint">{iso(micNote)}</p> : null}
                     </div>
 
                     <div className="field">
