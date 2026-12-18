@@ -4,6 +4,10 @@
 import { contextBlock, searchWeb, type Passage } from './search';
 import { IDENTITY_RULE } from './identity';
 
+// Notes he pinned with the "تذكّر" button: they ride along with every system prompt.
+let EXTRA = '';
+export function setExtra(v: string) { EXTRA = String(v || ''); }
+
 export type Msg = { role: 'user' | 'assistant'; text: string; image?: string; reasoning?: string; model?: string };
 
 type Provider = {
@@ -254,6 +258,7 @@ async function callOne(p: Provider, messages: Msg[], context: string, hasSources
         } else {
             sys = DIRECT_SYSTEM;
         }
+        if (EXTRA) sys += '\n' + EXTRA;
         if (lang === 'en') sys += '\nاكتب الرد كله بالإنجليزي.';
         else if (lang === 'ar') sys += '\nاكتب الرد كله بالعربي.';
         const payload = {
