@@ -7,8 +7,7 @@ export const MAKER = 'Boda';
 
 export const IDENTITY_REPLY =
     'اسمي 𝐵𝑜𝑑𝑎، وطوّرني Boda.\n' +
-    'My name is 𝐵𝑜𝑑𝑎, and my developer is Boda.\n' +
-    'أنا بشتغل على موديلات مستضافة من خدمات مجانية، بس الاسم والواجهة بتوعك: 𝐵𝑜𝑑𝑎، ومطورها Boda.';
+    'My name is 𝐵𝑜𝑑𝑎, and my developer is Boda.';
 
 // The rule every provider sees, so an ordinary answer never introduces another identity either.
 export const IDENTITY_RULE = [
