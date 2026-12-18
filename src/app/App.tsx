@@ -9,6 +9,7 @@ import { BODA0_LINE, MODELS, MODEL_NOTE, modelById } from './models';
 import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage } from './images';
 import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
+import { prepareAudio, playBytes } from './voice';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -494,6 +495,7 @@ export function App() {
     const [vidNote, setVidNote] = React.useState('');
     // One cinematic progress row sits where the result will land, then hands over to it.
     const [gen, setGen] = React.useState<{ label: string; pct: number | null } | null>(null);
+    const [keptAudio, setKeptAudio] = React.useState<string[]>([]);
     React.useEffect(() => {
         try { window.localStorage.setItem('boda_pins_v1', JSON.stringify(pins.slice(-12))); } catch (e) { /* storage refused */ }
         setExtra(pins.length ? 'ملاحظات ثابتة من المستخدم لازم تلتزم بيها في كل رد: ' + pins.join(' | ') : '');
@@ -572,6 +574,34 @@ export function App() {
         });
     };
 
+    const putAudio = async (id: string, blobs: Blob[]) => {
+        const db = await idb();
+        if (!db) return;
+        await new Promise<void>((resolve) => {
+            try {
+                const tx = db.transaction('clips', 'readwrite');
+                tx.objectStore('clips').put(blobs, 'a:' + id);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => resolve();
+            } catch (e) { resolve(); }
+        });
+    };
+    const getAudio = async (id: string): Promise<Blob[] | null> => {
+        const db = await idb();
+        if (!db) return null;
+        return await new Promise((resolve) => {
+            try {
+                const tx = db.transaction('clips', 'readonly');
+                const rq = tx.objectStore('clips').get('a:' + id);
+                rq.onsuccess = () => {
+                    const v = rq.result;
+                    resolve(Array.isArray(v) && v.length ? v as Blob[] : null);
+                };
+                rq.onerror = () => resolve(null);
+            } catch (e) { resolve(null); }
+        });
+    };
+
     // After a refresh, the ids in the conversation bring their clips back.
     const urlsRef = React.useRef<string[]>([]);
     React.useEffect(() => {
@@ -638,6 +668,45 @@ export function App() {
             })
             .finally(() => { setVidNote(''); setGen(null); setBusy(false); scrollDown(); });
     };
+
+    const midOf = (m: any, i: number): string => (m && m.mid) || ('m' + i + '_' + String((m && m.text) || '').length);
+
+    // Speaking a reply keeps its audio bytes, so it plays again later without the service.
+    const sayReply = async (text: string, mid: string) => {
+        if (!String(text || '').trim()) return;
+        setGen({ label: 'بجهّز الصوت…', pct: null });
+        try {
+            const kept = await getAudio(mid);
+            const blobs = kept || await prepareAudio(text, settingsRef.current.voice);
+            if (!kept) {
+                await putAudio(mid, blobs);
+                setKeptAudio((prev) => (prev.indexOf(mid) >= 0 ? prev : prev.concat([mid])));
+            }
+            setGen(null);
+            await playBytes(blobs);
+        } catch (e) {
+            setGen(null);
+            setMicNote('الصوت مش شغال');
+        }
+    };
+
+    // On load, every reply that already has its audio stored is marked.
+    React.useEffect(() => {
+        let stop = false;
+        (async () => {
+            const list = msgsRef.current || [];
+            const found: string[] = [];
+            for (let i = 0; i < list.length; i += 1) {
+                const m = list[i];
+                if (!m || m.role !== 'assistant') continue;
+                const mid = midOf(m, i);
+                const kept = await getAudio(mid);
+                if (kept && !stop) found.push(mid);
+            }
+            if (!stop && found.length) setKeptAudio((prev) => Array.from(new Set(prev.concat(found))));
+        })();
+        return () => { stop = true; };
+    }, []);
 
     const pinIt = (t: string) => {
         const v = String(t || '').trim().slice(0, 300);
@@ -1149,7 +1218,7 @@ export function App() {
                                     <div className="msg-actions">
                                         <button type="button" className="ghost tiny" onClick={() => doCopy(m.text, 'الرد')}>نسخ</button>
                                         <button type="button" className="ghost tiny" onClick={() => shareMsg(m.text)}>مشاركة</button>
-                                        <button type="button" className="ghost tiny" onClick={() => { speak(m.text, settingsRef.current.voice).catch(() => setMicNote('الصوت مش شغال')); }}>اقرأ</button>
+                                        <button type="button" className="ghost tiny" onClick={() => { sayReply(m.text, midOf(m, i)); }}>اقرأ{keptAudio.indexOf(midOf(m, i)) >= 0 ? ' ✓' : ''}</button>
                                         <button type="button" className="ghost tiny" onClick={() => { if (busy) return; runAsk(msgs.slice(0, i + 1).concat([{ role: 'user' as const, text: 'اشرح نفس الفكرة دي أبسط وأقصر، بعربي مصري واضح، ومن غير أي معلومة جديدة:\n' + m.text }]), 'direct'); }}>أبسط</button>
                                         <button type="button" className="ghost tiny" onClick={() => { if (busy) return; const head = m.text.slice(0, 80); const latin = /[a-zA-Z]/.test(head) && !/[\u0621-\u064A]/.test(head); runAsk(msgs.slice(0, i + 1).concat([{ role: 'user' as const, text: (latin ? 'ترجم الرد ده للعربي المصري في سطرين بالكتير:\n' : 'Translate this reply into natural English, two lines at most:\n') + m.text }]), 'direct'); }}>ترجم</button>
                                         <button type="button" className="ghost tiny" onClick={() => pinIt(m.text)}>{pins.indexOf(m.text.trim().slice(0, 300)) >= 0 ? 'شيل التذكير' : 'تذكّر'}</button>
