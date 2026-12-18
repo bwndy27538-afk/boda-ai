@@ -243,6 +243,43 @@ export async function diacritise(chunk: string): Promise<string> {
     }
 }
 
+// The service answers with a temporary link that can expire, so the bytes are fetched once
+// and kept: the page never plays a remote URL directly.
+async function fetchBytes(url: string): Promise<Blob> {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('الصوت مفتحش');
+    return await r.blob();
+}
+
+// The spoken form of a reply, chunk by chunk, as real audio bytes.
+export async function prepareAudio(text: string, voiceId: string): Promise<Blob[]> {
+    const clean = String(text || '')
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/[*_#`>]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 900);
+    if (!clean) return [];
+    const chunks = chunksOf(clean);
+    const out: Blob[] = [];
+    for (const c of chunks) {
+        const spoken = await diacritise(c);
+        out.push(await fetchBytes(await synthesize(spoken, voiceId)));
+    }
+    return out;
+}
+
+export async function playBytes(blobs: Blob[]): Promise<void> {
+    for (const b of blobs) {
+        const url = URL.createObjectURL(b);
+        try {
+            await playUrl(url);
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+}
+
 export async function speak(text: string, voiceId: string): Promise<void> {
     stopSpeaking();
     const clean = tashkeel(String(text || '')
