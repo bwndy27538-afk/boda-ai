@@ -1,8 +1,8 @@
 // Everything that needs a third party goes through Boda's own Worker. The page holds no key
 // and knows no provider: it posts a question or a prompt and gets text, links or a picture back.
-const API = 'https://boda-ai-api.pages.dev';
+export const API = 'https://boda-ai-api.pages.dev';
 
-export type WebHit = { title: string; url: string; snippet: string };
+export type WebHit = { title: string; url: string; snippet: string; date?: string };
 
 async function post(path: string, body: unknown, timeoutMs: number): Promise<any> {
     const ctrl = new AbortController();
@@ -28,7 +28,7 @@ export async function searchWorker(query: string): Promise<WebHit[]> {
     const rows = d && d.ok && Array.isArray(d.results) ? d.results : [];
     return rows
         .filter((r: any) => r && typeof r.url === 'string' && /^https?:\/\//.test(r.url))
-        .map((r: any) => ({ title: String(r.title || ''), url: String(r.url), snippet: String(r.snippet || '') }));
+        .map((r: any) => ({ title: String(r.title || ''), url: String(r.url), snippet: String(r.snippet || ''), date: String(r.published_date || '') }));
 }
 
 // Generation when there is no input picture, editing when there is one.
