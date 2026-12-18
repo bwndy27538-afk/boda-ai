@@ -1,5 +1,5 @@
 import React from 'react';
-import { ask, capState, describeImage, type Msg } from './providers';
+import { ask, describeImage, type Msg } from './providers';
 import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveConvs, saveHistory, saveSettings, type Conv, type Settings } from './memory';
 import { ar, countLabel, dirOf, iso } from './bidi';
 import { MARK_SVG } from './logo';
@@ -662,8 +662,6 @@ export function App() {
     };
 
     const lastReply = [...msgs].reverse().find((m) => m.role === 'assistant');
-    const left = capState().left;
-    const cap = capState().cap;
     const transcript = msgs.map((m) => (m.role === 'user' ? 'أنا: ' : '𝐵𝑜𝑑𝑎: ') + m.text).join('\n');
     const asked = msgs.filter((m) => m.role === 'user').length;
 
@@ -1196,12 +1194,6 @@ export function App() {
                             </button>
                         </div>
                         <p className="hint">ده الوضع اللي الصفحة بتفتح بيه كل مرة. وتقدر تغيّرهم من تحت خالص في أي وقت.</p>
-                    </div>
-
-                    <div className="field">
-                        <p className="label">العداد</p>
-                        <div className="bar"><span style={{ width: Math.round((left / cap) * 100) + '%' }} /></div>
-                        <p className="hint">{iso(ar(left) + ' من ' + ar(cap) + ' رسالة فاضلة في الساعة على الجهاز ده.')}</p>
                     </div>
 
                     <div className="field">
