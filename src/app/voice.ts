@@ -157,6 +157,13 @@ async function synthesize(text: string, voiceId: string): Promise<string> {
 }
 
 let current: HTMLAudioElement | null = null;
+let speechRate = 1;
+
+// The speed he picked in Settings, applied to every clip the app plays.
+export function setSpeechRate(r: number): void {
+    const n = Number(r);
+    speechRate = !isFinite(n) || n <= 0 ? 1 : Math.min(1.6, Math.max(0.6, n));
+}
 const audioCache = new Map<string, string>();
 
 export function stopSpeaking(): void {
@@ -195,6 +202,7 @@ function playUrl(url: string): Promise<void> {
     return new Promise<void>((resolve, reject) => {
         const audio = new Audio(url);
         current = audio;
+        try { audio.playbackRate = speechRate; } catch (e) { /* keep normal speed */ }
         audio.onended = () => resolve();
         audio.onerror = () => reject(new Error('الصوت مفتحش'));
         audio.play().catch(() => reject(new Error('المتصفح منع التشغيل التلقائي للصوت')));
