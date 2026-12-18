@@ -1,5 +1,5 @@
 import React from 'react';
-import { ask, describeImage, type Msg } from './providers';
+import { ask, describeImage, type Msg, setExtra } from './providers';
 import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveConvs, saveHistory, saveSettings, type Conv, type Settings } from './memory';
 import { ar, countLabel, dirOf, iso } from './bidi';
 import { MARK_SVG } from './logo';
@@ -476,6 +476,20 @@ export function App() {
         setMicNote(res.ok ? 'المايك شغال والصلاحية مفتوحة.' : res.message);
     };
 
+    // Notes he pinned: they are sent with every question, and a quick command sheet puts the
+    // actions he reaches for most one tap away.
+    const [pins, setPins] = React.useState<string[]>(() => {
+        try {
+            const raw = JSON.parse(window.localStorage.getItem('boda_pins_v1') || '[]');
+            return Array.isArray(raw) ? raw.filter((x: any) => typeof x === 'string') : [];
+        } catch (e) { return []; }
+    });
+    const [palette, setPalette] = React.useState(false);
+    React.useEffect(() => {
+        try { window.localStorage.setItem('boda_pins_v1', JSON.stringify(pins.slice(-12))); } catch (e) { /* storage refused */ }
+        setExtra(pins.length ? 'ملاحظات ثابتة من المستخدم لازم تلتزم بيها في كل رد: ' + pins.join(' | ') : '');
+    }, [pins]);
+
     // An installed app keeps running the code it loaded, sometimes for hours. The page
     // checks what the live site is serving and offers one tap to move to it.
     const [updateReady, setUpdateReady] = React.useState(false);
@@ -513,6 +527,26 @@ export function App() {
             if ((window as any).caches) jobs.push(caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))));
             Promise.all(jobs).then(go).catch(go);
         } catch (e) { go(); }
+    };
+
+    const pinIt = (t: string) => {
+        const v = String(t || '').trim().slice(0, 300);
+        if (!v) return;
+        setPins((prev) => (prev.indexOf(v) >= 0 ? prev.filter((x) => x !== v) : prev.concat([v]).slice(-12)));
+        setFlash('اتحفظت في ملاحظاتك الثابتة');
+    };
+
+    const exportMd = () => {
+        if (!msgs.length) return;
+        const body = msgs.map((m) => (m.role === 'user' ? '### أنا' : '### 𝐵𝑜𝑑𝑎') + '\n' + (m.text || '') + (m.image ? '\n\n[صورة]' : '')).join('\n\n');
+        const blob = new Blob(['# محادثة 𝐵𝑜𝑑𝑎\n\n' + body], { type: 'text/markdown;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'boda-' + Date.now() + '.md';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setFlash('المحادثة اتنزلت كملف');
     };
 
     // A message sent while the last answer is still coming is held, not dropped.
@@ -919,6 +953,11 @@ export function App() {
                 </div>
             </div>
             <div className="top-actions">
+            <button type="button" className="icon-btn" onClick={() => setPalette(true)} aria-label="أوامر سريعة">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path d="M13 3 4 14h6l-1 7 9-11h-6z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+                </svg>
+            </button>
             <button type="button" className="icon-btn" onClick={() => setSideOpen(true)} aria-label="المحادثات">
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                     <path d="M4 7h16M4 12h16M4 17h10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -971,11 +1010,17 @@ export function App() {
                                     <div className="msg-actions">
                                         <button type="button" className="ghost tiny" onClick={() => doCopy(m.text, 'الرد')}>نسخ</button>
                                         <button type="button" className="ghost tiny" onClick={() => shareMsg(m.text)}>مشاركة</button>
+                                        <button type="button" className="ghost tiny" onClick={() => { speak(m.text, settingsRef.current.voice).catch(() => setMicNote('الصوت مش شغال')); }}>اقرأ</button>
+                                        <button type="button" className="ghost tiny" onClick={() => { if (busy) return; runAsk(msgs.slice(0, i + 1).concat([{ role: 'user' as const, text: 'اشرح نفس الفكرة دي أبسط وأقصر، بعربي مصري واضح، ومن غير أي معلومة جديدة:\n' + m.text }]), 'direct'); }}>أبسط</button>
+                                        <button type="button" className="ghost tiny" onClick={() => pinIt(m.text)}>{pins.indexOf(m.text.trim().slice(0, 300)) >= 0 ? 'شيل التذكير' : 'تذكّر'}</button>
                                         {findArtifact(m.text) && (
                                             <button type="button" className="ghost tiny" onClick={() => { const a = findArtifact(m.text); if (a) { setArt(a); setArtTab('preview'); } }}>افتح في اللوحة</button>
                                         )}
                                         {i === msgs.length - 1 && !busy && (
                                             <button type="button" className="ghost tiny" onClick={regen}>جرّب تاني</button>
+                                        )}
+                                        {i === msgs.length - 1 && !busy && (
+                                            <button type="button" className="ghost tiny" onClick={() => runAsk(msgs.concat([{ role: 'user' as const, text: 'كمّل من غير ما تعيد اللي قلته، ضيف الجزء اللي بعده بس.' }]), 'direct')}>كمّل</button>
                                         )}
                                     </div>
                                 )}
@@ -1509,6 +1554,22 @@ export function App() {
                 </div>
             </div>
         )}
+
+        {palette ? (
+            <div className="pal" role="dialog" aria-modal="true" aria-label="أوامر سريعة" onClick={() => setPalette(false)}>
+                <div className="pal-box" onClick={(e) => e.stopPropagation()}>
+                    <p className="pal-title">أوامر سريعة</p>
+                    <button type="button" className="ghost" onClick={() => { setPalette(false); newConv(); }}>محادثة جديدة</button>
+                    <button type="button" className="ghost" onClick={() => { setPalette(false); exportMd(); }}>نزّل المحادثة كملف</button>
+                    <button type="button" className="ghost" onClick={() => { setPalette(false); if (busy || !msgs.length) return; const body = msgs.map((m) => (m.role === 'user' ? 'أنا: ' : '𝐵𝑜𝑑𝑎: ') + (m.text || '')).join('\n'); runAsk([{ role: 'user' as const, text: 'لخّص المحادثة دي في خمس نقاط قصيرة، عربي مصري، من غير مقدمات:\n' + body.slice(-6000) }], 'direct'); }}>لخّص المحادثة</button>
+                    <button type="button" className="ghost" onClick={() => { setPalette(false); setSideOpen(true); }}>كل المحادثات</button>
+                    <button type="button" className="ghost" onClick={() => { setPalette(false); setPanel(true); }}>الإعدادات والصوت</button>
+                    {pins.length > 0 && (
+                        <button type="button" className="ghost" onClick={() => { setPalette(false); setPins([]); setFlash('اتمسحت كل الملاحظات الثابتة'); }}>امسح الملاحظات الثابتة ({pins.length})</button>
+                    )}
+                </div>
+            </div>
+        ) : null}
 
         {lightbox ? (
             <div className="lb" role="dialog" aria-modal="true" aria-label="الصورة" onClick={() => setLightbox('')}>
