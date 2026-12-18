@@ -510,7 +510,7 @@ export function App() {
             makeImage(text)
                 .then((out) => {
                     setMsgs(next.concat([{ role: 'assistant' as const, text: 'اتفضل، الصورة جاهزة.', image: out, model: m.name }]));
-                    setMeta({ provider: 'Boda', ms: Date.now() - t0, notes: [], sources: [], route: 'image' });
+                    setMeta({ provider: 'Boda', ms: Date.now() - t0, notes: [], sources: [], route: 'picture' });
                 })
                 .catch((e: Error) => setErr(e.message || 'الصور مش شغالة دلوقتي'))
                 .finally(() => { setBusy(false); scrollDown(); });
@@ -553,7 +553,7 @@ export function App() {
                     const t0 = Date.now();
                     return makeImage(q, dataUrl).then((out) => {
                         setMsgs(next.concat([{ role: 'assistant' as const, text: 'اتفضل، عدّلت الصورة.', image: out }]));
-                        setMeta({ provider: 'Boda', ms: Date.now() - t0, notes: [], sources: [], route: 'image' });
+                        setMeta({ provider: 'Boda', ms: Date.now() - t0, notes: [], sources: [], route: 'picture' });
                     });
                 }
                 return describeImage(dataUrl, q).then((a) => {
@@ -780,8 +780,9 @@ export function App() {
                     <div className="meta-wrap">
                         <p className="meta">
                             {meta.route === 'search' ? 'مسار: بحث في الويب + مصادر'
-                                : meta.route === 'image' ? 'مسار: وصف صورة'
-                                    : 'مسار: جاوب مباشرة من غير بحث'} · {meta.cached ? 'من الكاش' : iso(ar(Number((meta.ms / 1000).toFixed(1))) + ' ثانية')}
+                                : meta.route === 'picture' ? 'مسار: صورة جديدة'
+                                    : meta.route === 'image' ? 'مسار: وصف صورة'
+                                        : 'مسار: جاوب مباشرة من غير بحث'} · {meta.cached ? 'من الكاش' : iso(ar(Number((meta.ms / 1000).toFixed(1))) + ' ثانية')}
                         </p>
                         {meta.route === 'direct' && (
                             <button type="button" className="ghost" onClick={sendAgain}>دوّر على مصادر للسؤال ده</button>
@@ -1264,4 +1265,4 @@ export function App() {
             </div>
         )}
     </div>;
-                                                }
+}
