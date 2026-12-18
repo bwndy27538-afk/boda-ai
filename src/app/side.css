@@ -306,3 +306,116 @@
     mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 16px), transparent 100%);
     -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 16px), transparent 100%);
 }
+
+/* ---- The sections bar ------------------------------------------------------------
+   Fixed under the header: named buttons with icons, five across, no sideways scroll,
+   so nothing is invisible. The last one opens every section as a grid. */
+.secbar {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px; margin: 0 0 8px; padding: 0 2px;
+}
+.sec-b {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-width: 0; padding: 7px 2px; border-radius: 14px;
+    border: 1px solid var(--line, #201519); background: #120e15; color: var(--ink-2, #d9c9cf);
+    font: inherit; cursor: pointer; overflow: hidden;
+}
+.sec-b.on { border-color: rgba(195, 18, 43, .72); background: rgba(195, 18, 43, .15); color: #fff; }
+.sec-ic { display: inline-flex; }
+.sec-ic svg { width: 18px; height: 18px; display: block; }
+.sec-lbl {
+    font-size: 10.5px; line-height: 1.15; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+@media (max-width: 360px) {
+    .secbar { gap: 4px; }
+    .sec-b { padding: 6px 1px; border-radius: 12px; }
+    .sec-ic svg { width: 16px; height: 16px; }
+    .sec-lbl { font-size: 9.5px; }
+}
+
+/* Every section as a grid: nothing hidden behind a scroll. */
+.allsheet {
+    position: fixed; inset: 0; z-index: 330; display: flex; align-items: center; justify-content: center;
+    padding: 16px; background: rgba(5, 4, 7, .82);
+}
+.allcard {
+    width: 100%; max-width: 460px; max-height: 84vh; overflow-y: auto; padding: 16px;
+    border-radius: 22px; border: 1px solid var(--line-2, #2c1f26); background: #14101a;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .7);
+}
+.all-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.all-head h3 { margin: 0; font-size: 17px; color: #fff; }
+.all-x {
+    width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line-2, #2c1f26);
+    background: #1a1420; color: var(--ink-2, #d9c9cf); cursor: pointer; font-size: 13px;
+}
+.all-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.all-cell {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px;
+    border-radius: 16px; border: 1px solid var(--line, #201519); background: #100c0f;
+    color: var(--ink-2, #d9c9cf); font: inherit; cursor: pointer;
+}
+.all-cell.on { border-color: rgba(195, 18, 43, .72); background: rgba(195, 18, 43, .15); color: #fff; }
+.all-ic { display: inline-flex; }
+.all-ic svg { width: 22px; height: 22px; }
+.all-lbl { font-size: 11.5px; text-align: center; line-height: 1.2; }
+
+/* ---- The tool sections ---------------------------------------------------------- */
+.tool-wrap {
+    display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0;
+    overflow-y: auto; padding: 12px 14px 18px;
+}
+.tool-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.tool-head h2 { margin: 0; font-size: 19px; font-weight: 700; color: var(--ink, #f3e7ea); }
+.t-in {
+    width: 100%; resize: vertical; min-height: 92px; padding: 10px 12px; border-radius: 14px;
+    border: 1px solid var(--line-2, #2c1f26); background: #0f0b12; color: var(--ink, #f3e7ea);
+    font: inherit; font-size: 14px; line-height: 1.7;
+}
+.t-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.t-sel {
+    padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line-2, #2c1f26);
+    background: #14101a; color: var(--ink-2, #d9c9cf); font: inherit; font-size: 13px;
+}
+.t-btn {
+    padding: 9px 16px; border-radius: 12px; border: 1px solid rgba(195, 18, 43, .8);
+    background: #c3122b; color: #fff; font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer;
+}
+.t-btn:disabled { opacity: .6; cursor: default; }
+.t-chip {
+    font-size: 11.5px; color: var(--ink-3, #9d8b92); padding: 4px 9px;
+    border-radius: 999px; border: 1px solid var(--line, #201519);
+}
+.t-chip-btn {
+    padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line-2, #2c1f26);
+    background: #14101a; color: var(--ink-2, #d9c9cf); font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.t-chip-btn.on { border-color: rgba(195, 18, 43, .8); background: rgba(195, 18, 43, .18); color: #fff; }
+.t-out {
+    border: 1px solid var(--line-2, #2c1f26); border-radius: 16px; padding: 12px;
+    background: #100c0f; display: flex; flex-direction: column; gap: 8px;
+}
+.t-out p { margin: 0; font-size: 14.5px; line-height: 1.85; color: var(--ink, #f3e7ea); }
+.t-shot {
+    width: 100%; max-height: 220px; object-fit: contain; border-radius: 14px;
+    border: 1px solid var(--line-2, #2c1f26); background: #0a070b;
+}
+.t-range { flex: 1 1 120px; }
+.t-copy { flex: 0 0 auto; }
+.calc-screen {
+    direction: ltr; text-align: right; font-size: 26px; font-weight: 700; padding: 14px;
+    border-radius: 14px; border: 1px solid var(--line-2, #2c1f26); background: #0b080d;
+    color: #fff; overflow-x: auto;
+}
+.calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.calc-k {
+    padding: 14px 0; border-radius: 14px; border: 1px solid var(--line-2, #2c1f26);
+    background: #14101a; color: var(--ink, #f3e7ea); font: inherit; font-size: 17px; cursor: pointer;
+}
+.calc-k.op { color: #ff8a9b; }
+.calc-k.eq { background: #c3122b; border-color: #c3122b; color: #fff; font-weight: 700; }
+.calc-k.wide2 { grid-column: span 3; }
+.qr-box { display: flex; justify-content: center; padding: 10px; }
+.qr-box canvas { width: 100%; max-width: 280px; height: auto; border-radius: 14px; background: #fff; }
+.qr-video { width: 100%; max-height: 260px; border-radius: 14px; background: #000; object-fit: cover; margin-top: 8px; }
