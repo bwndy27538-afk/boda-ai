@@ -206,12 +206,67 @@ export function normalizeQuery(query: string): string {
         .split(/\s+/).filter(w=>w && !STOP.has(fold(w))).slice(0,14).join(' ');
 }
 
+const DOC_SITES: [RegExp, string][] = [
+    [/\bnode\.?js\b|نود جي اس/i,'nodejs.org'], [/\bpython\b|بايثون/i,'docs.python.org'],
+    [/\btypescript\b|تايب سكريبت/i,'typescriptlang.org'], [/\breact(?:\.js)?\b|رياكت/i,'react.dev'],
+    [/\bvue(?:\.js)?\b/i,'vuejs.org'], [/\bnext\.js\b/i,'nextjs.org'], [/\bplaywright\b/i,'playwright.dev'],
+    [/\bkubernetes\b/i,'kubernetes.io'], [/\bdocker\b|دوكر/i,'docs.docker.com'], [/\bpandas\b/i,'pandas.pydata.org'],
+    [/\brust\b/i,'doc.rust-lang.org'], [/\b(?:css|html|web api|mdn)\b/i,'developer.mozilla.org'],
+];
+const technical = (q: string) => DOC_SITES.find(([pattern])=>pattern.test(q))?.[1] || '';
+const official = (host: string, domain: string) => !!domain && (host === domain || host.endsWith('.'+domain));
+const LATIN_MARKERS: Record<string,RegExp> = {
+    en:/\b(?:the|this|with|from|your|what|how|that|which|you|for|has|into|not)\b/gi,
+    fr:/\b(?:les|des|pour|dans|est|avec|vous|cette|comment|une|sur|pourquoi|corriger|pas)\b/gi,
+    de:/\b(?:der|die|das|und|mit|dass|ist|nicht|wie|aus|den|einer|leitfaden)\b/gi,
+    es:/\b(?:los|las|una|para|como|cómo|esta|del|tiene|con|por|puede|usted)\b/gi,
+    pt:/\b(?:uma|esta|não|são|para|você|com|pelo|sobre|como|por|dos)\b/gi,
+    it:/\b(?:gli|della|delle|questo|come|perché|dallo|sulle|nel|viene|può)\b/gi,
+    nl:/\b(?:het|een|voor|deze|wordt|met|jouw|niet|zijn|heeft|naar)\b/gi,
+};
+function languageOf(text: string, url?: string): string {
+    if (url) try {
+        const u=new URL(url);
+        const m=u.pathname.match(/^\/(ar|en|fr|de|es|pt|it|nl|ru|ja|zh|ko|tr)(?:-[a-z]{2,4})?(?:\/|$)/i);
+        if (m) return m[1].toLowerCase();
+    } catch { /* infer from content below */ }
+    if ((text.match(/\p{Script=Arabic}+/gu)||[]).length>=2) return 'ar';
+    if (/\p{Script=Hiragana}|\p{Script=Katakana}/u.test(text)) return 'ja';
+    if (/\p{Script=Han}/u.test(text)) return 'zh';
+    if (/\p{Script=Hangul}/u.test(text)) return 'ko';
+    if (/\p{Script=Cyrillic}/u.test(text)) return 'ru';
+    const hits=Object.entries(LATIN_MARKERS).map(([l,re])=>({l,n:(text.match(re)||[]).length})).sort((a,b)=>b.n-a.n);
+    return hits[0].n>=2 && hits[0].n>hits[1].n ? hits[0].l : '';
+}
+
+async function nodeGlobalDocs(q: string): Promise<Passage[]> {
+    if (technical(q)!=='nodejs.org') return [];
+    const term=(q.match(/\b(?:fetch|AbortController|AbortSignal|FormData|Headers|Response|Request|ReadableStream|structuredClone|URLSearchParams|BroadcastChannel|TextEncoder)\b/i)||[])[0];
+    if (!term) return [];
+    const version=q.match(/\bv(\d{1,2})(?:\.(\d+)\.(\d+))?\b/i);
+    const root = version ? (version[2] ? `https://nodejs.org/docs/v${version[1]}.${version[2]}.${version[3]}/api` : `https://nodejs.org/docs/latest-v${version[1]}.x/api`) : 'https://nodejs.org/api';
+    try {
+        const r=await fetch(JINA+root+'/globals.html',{signal:AbortSignal.timeout(4200),headers:{Accept:'text/plain'}});
+        if (!r.ok) return [];
+        const markdown=(await r.text()).slice(0,220000);
+        if (/^Warning: Target URL returned error/m.test(markdown)) return [];
+        const lines=markdown.split('\n'), section=lines.findIndex(x=>new RegExp('^#{2,5}\\s+(?:Class:\\s*)?`?'+term+'`?\\s*(?:\\[|$)','i').test(x));
+        if (section<0) return [];
+        const link=lines[section].match(/\((https:\/\/nodejs\.org\/[^)]+#[^)]+)\)/)?.[1];
+        if (!link) return [];
+        const rest=lines.slice(section+1); const next=rest.findIndex(x=>/^#{2,3}\s/.test(x));
+        const relevant=rest.slice(0,next>=0?next:36).map(x=>x.trim()).filter(x=>x&&!/^---|^\| Version|^\| -/.test(x)).join(' ').slice(0,800);
+        if (relevant.length<60) return [];
+        return [{title:`Node.js${version ? ' v'+version[1] : ''} documentation: ${term}`,url:link,text:relevant,publisher:'nodejs.org'}];
+    } catch { return []; }
+}
+
 function canonical(url: string): string {
     try {
         const u = new URL(url);
         if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || !u.hostname.includes('.')) return '';
         if (/^(?:www\.)?(?:facebook\.com|tiktok\.com|x\.com|twitter\.com)$/.test(u.hostname)) return '';
-        u.hash = '';
+        if (!/\/api\//.test(u.pathname)) u.hash = '';
         for (const k of [...u.searchParams.keys()]) if (/^utm_|^(fbclid|gclid|ref_src)$/i.test(k)) u.searchParams.delete(k);
         return u.href;
     } catch { return ''; }
@@ -230,16 +285,31 @@ export function mergeSources(query: string, rows: Passage[]): Passage[] {
         const old = seen.get(url);
         if (!old || ((!old.date && p.date) || (p.text.length > old.text.length * 1.4 && (!old.date || p.date)))) seen.set(url,{...p,url,publisher:domainOf(url)});
     }
-    return [...seen.values()].map((r,i)=>{
+    const preferred = languageOf(query) || 'en', docDomain=technical(query);
+    const ranked=[...seen.values()].map((r,i)=>{
         const title=fold(r.title), snippet=fold(r.text), matches=keyTerms.filter(w=>title.includes(w)||snippet.includes(w)).length;
+        const language=languageOf(r.title+' '+r.text,r.url), officialDoc=official(r.publisher,docDomain);
         const ts=Date.parse(r.date||''), age=(Date.now()-ts)/86400000;
         const recency=live && Number.isFinite(ts) && age>=-.1 ? (age<1.25 ? (asksToday?9:4) : age<3 ? 3 : age<8 ? 1 : 0) : 0;
-        return {r,i,score:matches*2+keyTerms.filter(w=>title.includes(w)).length+recency+(r.text.length>=140?1:0)};
-    }).sort((a,b)=>b.score-a.score||a.i-b.i).slice(0,6).map(({r},i)=>({...r,citation:i+1}));
+        const wrongVersion=docDomain==='nodejs.org' && /\bv22\b/i.test(query) && /(?:\bv(?:1[0-9]|2[013-9])(?:\.|\b)|nightly)/i.test(r.url);
+        const score=matches*3+keyTerms.filter(w=>title.includes(w)).length+recency+(r.text.length>=140?1:0)
+            +(language===preferred?6:language==='en'?2:0)+(officialDoc?12:0)- (wrongVersion?28:0);
+        return {r,i,language,matches,score,officialDoc,wrongVersion};
+    }).filter(x=>!x.wrongVersion).sort((a,b)=>b.score-a.score||a.i-b.i);
+    const allowed=ranked.filter(x=>!x.language || x.language===preferred || (preferred==='ar'&&x.language==='en'));
+    const useful = (r: typeof ranked[number]) => r.matches>=Math.min(2,keyTerms.length) || (keyTerms.length>=4 && r.matches>=1 && r.officialDoc);
+    const officialSources=allowed.filter(x=>x.officialDoc&&useful(x));
+    const sameLanguage=allowed.filter(x=>x.language===preferred&&useful(x));
+    const candidates=officialSources.length ? officialSources : sameLanguage.length >= 2 ? sameLanguage : allowed.filter(useful);
+    const fallback=allowed.filter(x=>x.matches>0);
+    const usable=candidates.length?candidates:fallback.length?fallback:ranked.filter(useful).slice(0,1);
+    return usable.slice(0,6).map(({r},i)=>({...r,citation:i+1}));
 }
 
 function thin(query: string, hits: Passage[]): boolean {
     const keys = words(query).filter(w=>w.length>2);
+    const domain=technical(query);
+    if (domain && hits.some(p=>official(p.publisher,domain) && p.text.length>=120 && /documentation:/i.test(p.title))) return false;
     const strong = hits.filter(p=>{
         const text=fold(p.title+' '+p.text), ts=Date.parse(p.date||'');
         const explicitToday=/(?:النهارده|النهاردة|اليوم|دلوقتي|\btoday\b)/.test(fold(query));
@@ -253,7 +323,18 @@ export async function searchWeb(query: string, opts?: { deep?: boolean; existing
     const raw=String(query||'').trim().slice(0,300);
     if (!raw) return [];
     const compact=normalizeQuery(raw)||raw;
-    if (!opts?.deep) return mergeSources(raw, await primary(raw));
+    if (!opts?.deep) {
+        const domain=technical(raw);
+        if (!domain) return mergeSources(raw, await primary(raw));
+        const onDomain=(list:{publisher:string}[])=>list.some(p=>!!domain&&(p.publisher===domain||p.publisher.endsWith('.'+domain)));
+        const exact=await nodeGlobalDocs(raw);
+        const first=await primary(raw);
+        if (onDomain(exact)) return mergeSources(raw,[...exact,...first]);
+        const merged=mergeSources(raw,[...exact,...first]);
+        if (onDomain(merged)) return merged;
+        const scoped=await primary('site:'+domain+' '+compact+' official documentation');
+        return mergeSources(raw,[...exact,...first,...scoped]);
+    }
     const altPromise=shortText('Rewrite the user lookup as exactly one short web search query. Expand colloquial words in Arabic or use English if the topic has English documentation. Preserve specific entities, product IDs, versions, dates and location; do not invent facts or answer. Return just the query, on one line, no links or commands.', raw, 3600, 90);
     const explicitToday=/(?:النهارده|النهاردة|اليوم|دلوقتي|\btoday\b)/.test(fold(raw));
     const cairoDate=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',dateStyle:'long'}).format(new Date());
