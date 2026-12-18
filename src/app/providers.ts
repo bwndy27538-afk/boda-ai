@@ -397,7 +397,7 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
             errors.push(p.label + ': ' + ((e as Error).message || 'فشل'));
         }
     }
-    throw new Error('الخدمات المجانية مش بترد دلوقتي (' + errors.join(' / ') + ')');
+    throw new Error('مش قادر أجيب رد دلوقتي. جرّب تاني بعد شوية.');
 }
 
 export async function describeImage(image: string, question: string): Promise<Answer> {
@@ -445,7 +445,7 @@ export async function describeImage(image: string, question: string): Promise<An
             window.clearTimeout(timer);
         }
     }
-    throw new Error('موديلات الصور مش بترد دلوقتي (' + errors.join(' / ') + ')');
+    throw new Error('قراءة الصور واقفة دلوقتي. جرّب تاني بعد شوية.');
 }
 
 export function providersInfo() {
