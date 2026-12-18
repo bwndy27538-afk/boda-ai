@@ -3,23 +3,47 @@
 // wrong picture under his name is worse than an honest refusal.
 export const IMAGE_WORKER = 'https://boda-ai-api.pages.dev';
 
-const VERBS = ['انشئ', 'أنشئ', 'انشي', 'أنشي', 'انشاء', 'إنشاء', 'اعمل', 'أعمل', 'اعملي', 'أعملي', 'اعمللي',
-    'صمم', 'صممي', 'صمملي', 'ارسم', 'ارسمي', 'ارسملي', 'ولد', 'ولّد', 'ولدي', 'تخيل', 'خيال', 'صورلي',
-    'generate', 'draw', 'create', 'make', 'design'];
-const NOUNS = ['صورة', 'صوره', 'صور', 'رسمة', 'رسمه', 'رسم', 'تصميم', 'بوستر', 'لوجو', 'شعار', 'خلفية',
-    'image', 'picture', 'photo', 'poster', 'logo'];
-const NOT_GEN = ['وصف', 'وصفلي', 'اشرح', 'حلل', 'اقرا', 'describe', 'explain'];
+// Asking for a picture has many shapes in Egyptian Arabic, and one missed shape means the app
+// tells him it cannot draw when it can. The detector works on the shape of the sentence, not on
+// one exact phrase: a drawing verb is enough on its own ("ارسم لي قطة"), and a picture word plus
+// any way of asking for something is enough too ("نفسي في صورة...", "خليها صورة", "اعمل لي صورة").
+const DRAW_VERBS = ['ارسم', 'ارسمل', 'رسملي', 'draw', 'sketch', 'illustrate', 'paint'];
+const MAKE_VERBS = ['اعمل', 'عملي', 'انشئ', 'انشي', 'صمم', 'ولد', 'ولّد', 'خلي', 'خلى', 'حول', 'حولها',
+    'طلع', 'طلعلي', 'جيب', 'generate', 'create', 'make', 'design'];
+const IMAGE_NOUNS = ['صورة', 'صوره', 'صور', 'رسمة', 'رسمه', 'رسم', 'تصميم', 'بوستر', 'لوجو', 'شعار',
+    'خلفية', 'ايقونة', 'أيقونة', 'image', 'picture', 'photo', 'poster', 'logo', 'art'];
+const DESIRE = ['نفسي في', 'نفسى في', 'نفسي', 'عايز', 'عاوز', 'محتاج', 'محتاجة', 'ممكن', 'اريد', 'أريد', 'بحب'];
+const ASK_START = ['وصف', 'وصفلي', 'اشرح', 'اشرحلي', 'حلل', 'اقرا', 'اقرأ', 'يعني', 'ايه معنى',
+    'describe', 'explain', 'read'];
 
-// "انشئ لي صورة قطه" and every other way of asking for a picture.
+// One spelling for matching: hamza forms, ya/alef maqsura, ta marbuta, tashkeel, tatweel.
+function flat(s: string): string {
+    return String(s || '')
+        .toLowerCase()
+        .replace(/[\u064b-\u065f\u0670\u0640]/g, '')
+        .replace(/[أإآٱ]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+// "انشئ لي صورة قطه", "ارسم لي قطة مصرية", "نفسي في صورة قمر", "خليها صورة" — all of them.
 export function isImageRequest(text: string): boolean {
-    const t = String(text || '').toLowerCase().replace(/[أإآ]/g, 'ا');
-    if (!t.trim() || t.length > 200) return false;
-    for (const w of NOT_GEN) if (t.indexOf(w) >= 0) return false;
-    const wants = VERBS.some((w) => t.indexOf(w.replace(/[أإآ]/g, 'ا')) >= 0)
-        || t.indexOf('عايز صورة') >= 0 || t.indexOf('عايزة صورة') >= 0
-        || t.indexOf('محتاج صورة') >= 0 || t.indexOf('ممكن صورة') >= 0;
-    const about = NOUNS.some((w) => t.indexOf(w) >= 0);
-    return wants && about;
+    const t = flat(text);
+    if (!t || t.length > 300) return false;
+    if (ASK_START.some((w) => t.indexOf(flat(w)) === 0)) return false;
+    const noun = IMAGE_NOUNS.some((w) => t.indexOf(flat(w)) >= 0);
+    const draw = DRAW_VERBS.some((w) => t.indexOf(flat(w)) >= 0);
+    const make = MAKE_VERBS.some((w) => t.indexOf(flat(w)) >= 0);
+    const wants = DESIRE.some((w) => t.indexOf(flat(w)) >= 0);
+    // A drawing verb is the request itself; no picture word is needed after it.
+    if (draw) return true;
+    // A picture word with any way of asking for it.
+    if (noun && (make || wants)) return true;
+    // A bare picture phrase, no question mark: "صورة قطة بتشرب شاي".
+    if (noun && t.length <= 140 && !/[?؟]/.test(t)) return true;
+    return false;
 }
 
 // With a photo attached, his own words decide what happens to it. A question about the
