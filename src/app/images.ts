@@ -53,7 +53,7 @@ async function readImage(r: Response): Promise<string> {
 
 async function callWorker(payload: any): Promise<string> {
     const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 60000);
+    const timer = window.setTimeout(() => ctrl.abort(), 90000);
     try {
         const r = await fetch(endpoint() + '/', {
             method: 'POST',
@@ -68,11 +68,26 @@ async function callWorker(payload: any): Promise<string> {
     }
 }
 
+// A phone on a weak connection drops the first attempt often enough that one try is not
+// enough: three tries with a short wait between them, and only then an honest refusal.
+async function withRetries(payload: any): Promise<string> {
+    let last: any = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+            return await callWorker(payload);
+        } catch (e) {
+            last = e;
+            if (attempt < 2) await new Promise((r) => window.setTimeout(r, attempt === 0 ? 800 : 2000));
+        }
+    }
+    throw last || new Error('image failed');
+}
+
 export async function generateImage(prompt: string): Promise<string> {
-    return callWorker({ prompt: String(prompt || '').slice(0, 400), width: 768, height: 768 });
+    return withRetries({ prompt: String(prompt || '').slice(0, 400), width: 768, height: 768 });
 }
 
 // The same endpoint edits: the picture plus the instruction as the prompt.
 export async function editImage(image: string, instruction: string): Promise<string> {
-    return callWorker({ image, prompt: String(instruction || '').slice(0, 400) });
+    return withRetries({ image, prompt: String(instruction || '').slice(0, 400) });
 }
