@@ -14,6 +14,12 @@
 // chat has to say which engine it used.
 
 const SPACE = 'https://upsampler-wan-2-2-14b-text-to-video.hf.space';
+// Our own Worker, when it carries the Hugging Face token. It is tried first because a token
+// moves the free budget from the visitor's IP (2 minutes, shared with a whole mobile network)
+// to the account (5 minutes a day, on any network). Without the route the call goes to the
+// Space directly, which is what works today wherever the IP still has budget.
+const WORKER_VIDEO = 'https://boda-ai-api.pages.dev/video';
+let workerChecked: boolean | null = null;
 export const MAX_CLIP_SECONDS = 5; // the Space clamps to 80 frames at 16 fps
 const CROSSFADE_SECONDS = 0.7;
 const CLIP_TIMEOUT_MS = 210_000;
@@ -85,6 +91,26 @@ async function generateClip(
     signal?.addEventListener('abort', onAbort, { once: true });
     const timer = window.setTimeout(() => abort.abort(), CLIP_TIMEOUT_MS);
     try {
+        // 404/405 means the route is not deployed yet: ask once per session, then stop asking.
+        if (workerChecked !== false) {
+            const viaWorker = await fetch(WORKER_VIDEO, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ prompt, seconds: Math.min(MAX_CLIP_SECONDS, seconds), portrait }),
+                signal: abort.signal,
+            });
+            if (viaWorker.ok) {
+                workerChecked = true;
+                return await viaWorker.blob();
+            }
+            if (viaWorker.status === 503) {
+                blockForAWhile();
+                throw new RealVideoUnavailable('quota', 'ثواني الفيديو المجانية خلصت.');
+            }
+            if (viaWorker.status === 404 || viaWorker.status === 405) workerChecked = false;
+            // Any other answer means the route is misconfigured, not that the budget is gone:
+            // fall through to the direct call rather than blocking real motion.
+        }
         const created = await fetch(SPACE + '/gradio_api/call/generate_video', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
