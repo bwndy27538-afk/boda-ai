@@ -71,3 +71,12 @@
 .src-m { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .src-host { font-size: 11.5px; color: #ff8f9f; }
 .src-date { font-size: 11.5px; color: #8f7c7f; }
+
+/* cinematic progress inside the message, where the result lands */
+.genb { width: min(78vw, 420px); display: flex; flex-direction: column; gap: 8px; }
+.genb-l { margin: 0; font-size: 13px; color: #f0d9dc; }
+.genb-track { position: relative; height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.genb-fill { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #7a0c16, #e0374a 55%, #ff7d90); box-shadow: 0 0 14px rgba(224,55,74,.65); transition: width .45s ease; }
+.genb-fill.indet { width: 40%; animation: genbRun 1.25s ease-in-out infinite; }
+@keyframes genbRun { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+.genb-p { margin: 0; font-size: 11.5px; color: #b98d93; text-align: left; }
