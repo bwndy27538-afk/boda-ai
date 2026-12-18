@@ -10,7 +10,7 @@ import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage } from './images';
 import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 import { generateRealVideo, REAL_ENGINE_NOTE, STILLS_ENGINE_NOTE } from './realVideo';
-import { prepareAudio, playBytes, speakStreaming } from './voice';
+import { prepareAudio, playBytes, setSpeechRate, speakStreaming } from './voice';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -499,8 +499,15 @@ export function App() {
     const [keptAudio, setKeptAudio] = React.useState<string[]>([]);
     React.useEffect(() => {
         try { window.localStorage.setItem('boda_pins_v1', JSON.stringify(pins.slice(-12))); } catch (e) { /* storage refused */ }
-        setExtra(pins.length ? 'ملاحظات ثابتة من المستخدم لازم تلتزم بيها في كل رد: ' + pins.join(' | ') : '');
-    }, [pins]);
+        const bits: string[] = [];
+        const nm = String(settings.name || '').trim();
+        if (nm) bits.push('اسم المستخدم ' + nm + '، ونادِه بالاسم ده.');
+        bits.push(settings.tone === 'formal' ? 'اكتب بعربي فصيح واضح.' : 'اكتب بعربي مصري زي ما الناس بتتكلم.');
+        bits.push(settings.length === 'short' ? 'خلي الرد قصير: أهم حاجة بس.' : settings.length === 'long' ? 'اشرح بالتفصيل، ومعاك أمثلة.' : 'رد متوسط الطول.');
+        if (pins.length) bits.push('ملاحظات ثابتة من المستخدم لازم تلتزم بيها في كل رد: ' + pins.join(' | '));
+        setExtra(bits.join(' '));
+        setSpeechRate(settings.speed || 1);
+    }, [pins, settings.name, settings.tone, settings.length, settings.speed]);
 
     // An installed app keeps running the code it loaded, sometimes for hours. The page
     // checks what the live site is serving and offers one tap to move to it.
@@ -550,6 +557,59 @@ export function App() {
             req.onerror = () => resolve(null);
         } catch (e) { resolve(null); }
     });
+    const [disk, setDisk] = React.useState<{ media: number; audio: number; bytes: number } | null>(null);
+    const readDisk = async () => {
+        const db = await idb();
+        if (!db) { setDisk(null); return; }
+        await new Promise<void>((resolve) => {
+            try {
+                const tx = db.transaction('clips', 'readonly');
+                const kr = tx.objectStore('clips').openCursor();
+                let media = 0, audio = 0, bytes = 0;
+                kr.onsuccess = () => {
+                    const cur = kr.result;
+                    if (!cur) { setDisk({ media, audio, bytes }); resolve(); return; }
+                    if (String(cur.key).indexOf('a:') === 0) audio += 1; else media += 1;
+                    bytes += cur.value instanceof Blob ? cur.value.size : 0;
+                    cur.continue();
+                };
+                kr.onerror = () => { setDisk(null); resolve(); };
+            } catch (e) { setDisk(null); resolve(); }
+        });
+    };
+    const wipeDisk = async (kind: 'media' | 'audio') => {
+        const db = await idb();
+        if (!db) return;
+        await new Promise<void>((resolve) => {
+            try {
+                const tx = db.transaction('clips', 'readwrite');
+                const kr = tx.objectStore('clips').openCursor();
+                kr.onsuccess = () => {
+                    const cur = kr.result;
+                    if (!cur) { resolve(); return; }
+                    const isAudio = String(cur.key).indexOf('a:') === 0;
+                    if ((kind === 'audio') === isAudio) cur.delete();
+                    cur.continue();
+                };
+                kr.onerror = () => resolve();
+            } catch (e) { resolve(); }
+        });
+        await readDisk();
+        setFlash(kind === 'audio' ? 'اتمسح الصوت المحفوظ' : 'اتمسحت الصور والفيديو المحفوظين');
+    };
+    React.useEffect(() => { readDisk(); }, []);
+
+    const exportJson = () => {
+        const convs = loadConvs();
+        const body = JSON.stringify({ savedAt: new Date().toISOString(), conversations: convs, current: msgs }, null, 2);
+        const blob = new Blob([body], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'boda-' + Date.now() + '.json';
+        a.click();
+        window.setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) { /* gone */ } }, 5000);
+    };
+
     const putClip = async (id: string, blob: Blob) => {
         const db = await idb();
         if (!db) return;
@@ -1503,6 +1563,12 @@ export function App() {
                         <button type="button" className="icon-btn" onClick={() => setSideOpen(false)} aria-label="اقفل">✕</button>
                     </div>
                     <button type="button" className="ghost wide" onClick={newChat}>محادثة جديدة</button>
+                    {/* Room for the app's sections. The music section lands here; until it does, the
+                        item says plainly that it is not ready instead of opening an empty page. */}
+                    <div className="side-tools" aria-label="أقسام التطبيق">
+                        <button type="button" className="seg-b on">الشات</button>
+                        <button type="button" className="seg-b" disabled title="قسم الأغاني لسه بيتجهز">الأغاني · قريب</button>
+                    </div>
                     <input className="side-search" value={convQuery} onChange={(e) => setConvQuery(e.target.value)}
                         placeholder="دوّر في محادثاتك…" aria-label="دوّر في المحادثات" />
                     <div className="side-tools">
@@ -1705,6 +1771,34 @@ export function App() {
                     </div>
 
                     <div className="field">
+                        <p className="label">اسمك وطريقة الكلام</p>
+                        <input className="side-search" value={settings.name} placeholder="اسمك (اختياري)"
+                            onChange={(e) => setSettings({ ...settings, name: e.target.value.slice(0, 40) })} />
+                        <p className="label" style={{ marginTop: 10 }}>لهجة الرد</p>
+                        <div className="seg">
+                            {([['slang', 'مصري زي ما بتتكلم'], ['formal', 'فصيح']] as const).map(([id, name]) => (
+                                <button key={id} type="button" className={'seg-b' + (settings.tone === id ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, tone: id })}>{iso(name)}</button>
+                            ))}
+                        </div>
+                        <p className="label" style={{ marginTop: 10 }}>طول الرد</p>
+                        <div className="seg">
+                            {([['short', 'قصير'], ['mid', 'متوسط'], ['long', 'مفصّل']] as const).map(([id, name]) => (
+                                <button key={id} type="button" className={'seg-b' + (settings.length === id ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, length: id })}>{iso(name)}</button>
+                            ))}
+                        </div>
+                        <p className="label" style={{ marginTop: 10 }}>سرعة الكلام</p>
+                        <div className="seg">
+                            {([[0.85, 'أهدى'], [1, 'عادي'], [1.2, 'أسرع']] as const).map(([id, name]) => (
+                                <button key={id} type="button" className={'seg-b' + (settings.speed === id ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, speed: id })}>{iso(name)}</button>
+                            ))}
+                        </div>
+                        <p className="hint">{iso('الاسم واللهجة والطول بيتحطوا في كل سؤال، فالإجابة تيجي على مقاسك. والسرعة بتتطبق على الصوت على طول.')}</p>
+                    </div>
+
+                    <div className="field">
                         <p className="label">درجة اللون</p>
                         <div className="seg">
                             {([['blood', 'دمائي'], ['deep', 'نبيتي غامق'], ['fire', 'ناري'], ['crimson', 'قرمزي']] as const).map(([id, name]) => (
@@ -1788,6 +1882,33 @@ export function App() {
                             <button type="button" className="danger" onClick={() => { clearHistory(); setMsgs([]); setMeta(null); setErr(''); setPanel(false); }} disabled={!msgs.length}>امسح المحادثة</button>
                         </div>
                         <p className="hint">{iso('الذاكرة: ' + countLabel(asked) + '. ' + store.where + '.')}</p>
+                    </div>
+
+                    <div className="field">
+                        <p className="label">اللي التطبيق فاكره عنك</p>
+                        {pins.length === 0
+                            ? <p className="hint">{iso('مفيش حاجة متذكّرة. دوس «تذكّر» تحت أي رد، وهيتحفظ هنا ويتلتزم بيه في كل رد بعد كده.')}</p>
+                            : (
+                                <div className="cite-list">
+                                    {pins.map((p, k) => (
+                                        <div key={k} className="cite">
+                                            <span className="cite-n">{ar(k + 1)}</span>
+                                            <span className="cite-t" dir="auto">{iso(p)}</span>
+                                            <button type="button" className="ghost tiny" onClick={() => setPins((cur) => cur.filter((x) => x !== p))}>امسح</button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        <p className="label" style={{ marginTop: 12 }}>المساحة على الجهاز</p>
+                        <p className="hint">{disk
+                            ? iso('صور وفيديو: ' + ar(disk.media) + ' · صوت محفوظ: ' + ar(disk.audio) + ' · الحجم: ' + ar(Number((disk.bytes / 1048576).toFixed(1))) + ' ميجا')
+                            : 'بنقرا المساحة…'}</p>
+                        <div className="btns">
+                            <button type="button" className="ghost" onClick={() => { wipeDisk('media'); }}>امسح الصور والفيديو</button>
+                            <button type="button" className="ghost" onClick={() => { wipeDisk('audio'); }}>امسح الصوت المحفوظ</button>
+                            <button type="button" className="ghost" onClick={exportJson}>نزّل كل المحادثات JSON</button>
+                        </div>
+                        <p className="hint">{iso('المسح بيمسح الملفات من الجهاز بس؛ الكلام نفسه بيفضل في المحادثة.')}</p>
                     </div>
 
                     <div className="field">
