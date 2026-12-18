@@ -621,3 +621,29 @@ body {
 @media (prefers-reduced-motion: reduce) {
     .vm-core, .vm-ring { animation: none !important; }
 }
+
+/* ---------- the model picker ---------- */
+.model-pill { gap: 4px; padding-inline: 10px; }
+.model-pill .model-name { font-weight: 600; color: var(--ink); }
+.model-pill svg { width: 13px; height: 13px; opacity: 0.7; }
+
+.model-sheet { max-height: 78vh; overflow-y: auto; }
+.model-list { display: flex; flex-direction: column; gap: 8px; }
+.model-row {
+    display: flex; flex-direction: column; gap: 3px; text-align: start; width: 100%;
+    padding: 11px 13px; border-radius: 14px; cursor: pointer; font: inherit;
+    background: #120e15; border: 1px solid var(--line); color: var(--ink-2);
+}
+.model-row:hover { border-color: var(--line-2); }
+.model-row.on { border-color: rgba(195, 18, 43, 0.7); background: rgba(195, 18, 43, 0.14); }
+.model-row-top { display: flex; align-items: center; gap: 8px; }
+.model-row-top strong { font-size: 14px; color: var(--ink); }
+.model-tag-line { font-size: 11.5px; color: var(--ink-3); }
+.model-check { margin-inline-start: auto; color: #ff8d9c; font-size: 13px; }
+.model-row-detail { font-size: 12.5px; line-height: 1.7; color: var(--ink-3); }
+
+.model-tag {
+    margin: 6px 0 0; font-size: 11px; letter-spacing: 0.2px; color: #b4899a;
+    display: inline-flex; align-items: center; gap: 5px;
+}
+.model-tag::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--blood); }
