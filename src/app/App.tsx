@@ -5,6 +5,7 @@ import { ar, countLabel, iso } from './bidi';
 import { MARK_SVG } from './logo';
 import type { Passage } from './search';
 import { VOICES, askMic, listen, micPermission, speak, speechInSupported, speechOutSupported, stopSpeaking, type Listener } from './voice';
+import { BODA0_LINE, MODELS, MODEL_NOTE, modelById } from './models';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -151,6 +152,7 @@ export function App() {
     const listenerRef = React.useRef<Listener | null>(null);
     const micOkRef = React.useRef(false);
     const [micWhere, setMicWhere] = React.useState<'unknown' | 'granted' | 'denied' | 'prompt'>('unknown');
+    const [modelOpen, setModelOpen] = React.useState(false);
     const [voiceOpen, setVoiceOpen] = React.useState(false);
     const [voicePhase, setVoicePhase] = React.useState<VoicePhase>('idle');
     const [voiceHeard, setVoiceHeard] = React.useState('');
@@ -227,19 +229,19 @@ export function App() {
     const setPhase = (p: VoicePhase) => { voicePhaseRef.current = p; setVoicePhase(p); };
 
     // The microphone is asked for once, up front, and a refusal is explained instead of hidden.
-    const micGate = async (): Promise<boolean> => {
-        if (micOkRef.current) return true;
+    const micGate = async (): Promise<string> => {
+        if (micOkRef.current) return '';
         setMicNote('');
         const res = await askMic();
         setMicWhere(res.reason === 'denied' ? 'denied' : res.ok ? 'granted' : 'unknown');
-        if (res.ok) { micOkRef.current = true; setMicNote(''); return true; }
+        if (res.ok) { micOkRef.current = true; setMicNote(''); return ''; }
         setMicNote(res.message);
-        return false;
+        return res.message;
     };
 
     // Dictate: the transcript lands in the composer and stays editable. Nothing sends itself.
     const startDictate = async () => {
-        if (!(await micGate())) return;
+        if (await micGate()) return;
         if (!speechInSupported()) {
             setMicNote('المتصفح ده مش بيدعم تحويل الكلام لكلام مكتوب. جرّب كروم على أندرويد.');
             return;
@@ -267,7 +269,8 @@ export function App() {
     // Voice mode: listen, send, speak the answer, then listen again without a press between turns.
     const startVoiceListen = async () => {
         if (!voiceOpenRef.current) return;
-        if (!(await micGate())) { setPhase('error'); return; }
+        const why = await micGate();
+        if (why) { setVoiceErr(why); setPhase('error'); return; }
         if (!speechInSupported()) {
             setVoiceErr('المتصفح ده مش بيدعم تحويل الكلام لكلام مكتوب. جرّب كروم على أندرويد.');
             setPhase('error');
@@ -356,7 +359,7 @@ export function App() {
         setMicNote(res.ok ? 'المايك شغال والصلاحية مفتوحة.' : res.message);
     };
 
-    const runAsk = (base: Msg[], mode: 'auto' | 'search', fromVoice?: boolean) => {
+    const runAsk = (base: Msg[], mode: 'auto' | 'search' | 'direct', fromVoice?: boolean) => {
         setErr('');
         setMeta(null);
         setBusy(true);
@@ -367,13 +370,14 @@ export function App() {
             role: 'user' as const,
             text: 'قبل ما تجاوب، فكّر بصوت عالي في تلات أو أربع سطور قصيرة: إيه اللي السؤال محتاجه، وإيه أنسب طريقة ترد بيها، وإيه اللي لازم تتحقق منه. متكتبش الإجابة نفسها هنا.',
         }]);
-        const reasoning = think
+        const fast = settingsRef.current.model === 'flash';
+        const reasoning = think && !fast
             ? ask(thinkTurn, { mode: 'direct', preferred: settings.preferred }).then((a) => a.text.trim()).catch(() => '')
             : Promise.resolve('');
         reasoning
             .then((why) => ask(base, { mode, preferred: settings.preferred }).then((a) => ({ a, why })))
             .then(({ a, why }) => {
-                setMsgs(base.concat([{ role: 'assistant' as const, text: a.text, reasoning: why || undefined }]));
+                setMsgs(base.concat([{ role: 'assistant' as const, text: a.text, reasoning: why || undefined, model: modelById(settingsRef.current.model).name }]));
                 if (voiceOpenRef.current || fromVoice) {
                     setVoiceBot(a.text);
                     setPhase('speaking');
@@ -411,10 +415,24 @@ export function App() {
     const send = () => {
         const text = draft.trim();
         if (!text || busy) return;
+        const m = modelById(settings.model);
+        if (m.id === 'boda0') {
+            setDraft('');
+            setMsgs(msgs.concat([
+                { role: 'user' as const, text },
+                { role: 'assistant' as const, text: BODA0_LINE, model: 'Boda-0' },
+            ]));
+            return;
+        }
+        if (m.id === 'vision') {
+            setErr('Vision بيشتغل على الصور: ارفع صورة من زرار +، واكتب سؤالك عليها. أو بدّل لـ Extra.');
+            return;
+        }
         setDraft('');
         const next = msgs.concat([{ role: 'user' as const, text }]);
         setMsgs(next);
-        runAsk(next, forceSearch ? 'search' : settings.mode);
+        const mode: 'auto' | 'search' | 'direct' = m.id === 'search' ? 'search' : m.id === 'flash' ? 'direct' : (forceSearch ? 'search' : settings.mode);
+        runAsk(next, mode);
     };
 
     const sendAgain = () => {
@@ -629,6 +647,7 @@ export function App() {
                                 {m.role === 'assistant'
                                     ? <RichText text={m.text} onCopy={doCopy} />
                                     : <p className="txt">{iso(m.text)}</p>}
+                                {m.role === 'assistant' && m.model ? <p className="model-tag">{iso(m.model)}</p> : null}
                                 {m.role === 'assistant' && (
                                     <div className="msg-actions">
                                         <button type="button" className="ghost tiny" onClick={() => doCopy(m.text, 'الرد')}>نسخ</button>
@@ -723,6 +742,10 @@ export function App() {
                         />
                         <div className="composer-row">
                             <div className="toggles">
+                                <button type="button" className="tg model-pill" onClick={() => setModelOpen(true)} aria-label="اختار الموديل">
+                                    <span className="model-name">{iso(modelById(settings.model).name)}</span>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                                </button>
                                 <button type="button" className={'tg' + (think ? ' on' : '')} aria-pressed={think}
                                     onClick={() => { const v = !think; setThink(v); setSettings({ ...settings, think: v }); }}>
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 3a4 4 0 0 0-4 4 3.5 3.5 0 0 0-1.5 6.6A3.5 3.5 0 0 0 12 21a3.5 3.5 0 0 0 5.5-2.4A3.5 3.5 0 0 0 16 12a4 4 0 0 0-4-9z" /></svg>
@@ -876,6 +899,32 @@ export function App() {
                         {!convs.length && <li className="side-empty">مفيش محادثات محفوظة لسه. أول رسالة بتتحفظ لوحدها.</li>}
                     </ul>
                 </aside>
+            </div>
+        )}
+
+        {modelOpen && (
+            <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label="الموديل">
+                <div className="sheet-back" onClick={() => setModelOpen(false)} />
+                <div className="sheet model-sheet">
+                    <div className="sheet-head">
+                        <h2>الموديل</h2>
+                        <button type="button" className="icon-btn" onClick={() => setModelOpen(false)} aria-label="اقفل">✕</button>
+                    </div>
+                    <div className="model-list">
+                        {MODELS.map((m) => (
+                            <button key={m.id} type="button" className={'model-row' + (settings.model === m.id ? ' on' : '')}
+                                onClick={() => { setSettings({ ...settings, model: m.id }); setModelOpen(false); }}>
+                                <span className="model-row-top">
+                                    <strong>{iso(m.name)}</strong>
+                                    <span className="model-tag-line">{iso(m.tagline)}</span>
+                                    {settings.model === m.id ? <span className="model-check" aria-hidden="true">✓</span> : null}
+                                </span>
+                                <span className="model-row-detail">{iso(m.detail)}</span>
+                            </button>
+                        ))}
+                    </div>
+                    <p className="hint">{iso(MODEL_NOTE)}</p>
+                </div>
             </div>
         )}
 
