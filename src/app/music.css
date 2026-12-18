@@ -48,7 +48,15 @@
     border: 1px solid rgba(255, 90, 110, 0.35);
     box-shadow: 0 6px 20px rgba(195, 18, 43, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
-.m-titles { min-width: 0; }
+.m-titles { min-width: 0; flex: 1 1 auto; }
+.m-favtab {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; margin-inline-start: auto;
+    padding: 6px 11px; border-radius: 999px; font: inherit; font-size: 11.5px; cursor: pointer;
+    color: #e8cdd2; background: rgba(195, 18, 43, 0.1); border: 1px solid rgba(195, 18, 43, 0.3);
+}
+.m-favtab b { font-size: 11px; color: #ffd7dd; background: rgba(195, 18, 43, 0.35); border-radius: 999px; padding: 0 6px; }
+.m-favtab:hover { background: rgba(195, 18, 43, 0.2); }
+.m-favtab.is-on { color: #fff; border-color: rgba(255, 90, 110, 0.65); background: rgba(195, 18, 43, 0.28); }
 .m-titles h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: 0.2px; }
 .m-titles p { margin: 1px 0 0; font-size: 11.5px; color: var(--m-ink3); line-height: 1.5; }
 
@@ -94,7 +102,11 @@
 .m-warn { color: #ffb3bd; }
 
 /* ---------- results ---------- */
-.m-body { flex: 1 1 auto; min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 118px; }
+.m-body { flex: 1 1 auto; min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 26px; }
+
+/* while a song is loaded the app shell lifts by the bar's height (musicBar.tsx sets the
+   variable), so the bar never covers the composer or the last row of covers */
+body.music-on .page { padding-bottom: var(--music-bar-h, 92px); }
 .m-grid { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
 @media (min-width: 620px) { .m-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .m-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -145,13 +157,16 @@
 .m-meta b { display: block; max-width: 100%; font-size: 12.5px; font-weight: 700; line-height: 1.4; color: var(--m-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-meta span { display: block; max-width: 100%; margin-top: 2px; font-size: 11px; color: var(--m-ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.m-tools { position: absolute; z-index: 4; top: 6px; left: 6px; display: flex; gap: 5px; }
 .m-dl {
-    position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 9px;
+    width: 29px; height: 29px; border-radius: 9px;
     display: inline-flex; align-items: center; justify-content: center;
     color: #ffd7dd; background: rgba(10, 7, 9, 0.62); border: 1px solid rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(4px); cursor: pointer; opacity: 0; transition: opacity 0.15s, background 0.15s;
+    backdrop-filter: blur(4px); cursor: pointer; opacity: 0; transition: opacity 0.15s, background 0.15s, color 0.15s;
 }
 .m-card:hover .m-dl, .m-card.is-on .m-dl, .m-dl.is-busy { opacity: 1; }
+.m-heart.is-fav { opacity: 1; color: #ff5568; background: rgba(60, 8, 16, 0.7); border-color: rgba(255, 90, 110, 0.55); }
+.m-heart.is-fav:hover { background: rgba(90, 12, 22, 0.8); }
 .m-dl:hover { background: rgba(195, 18, 43, 0.55); }
 /* a phone has no hover: the save control has to be visible without one */
 @media (hover: none) { .m-dl { opacity: 1; } }
@@ -241,6 +256,8 @@
 }
 .m-btn-main:hover { background: linear-gradient(180deg, #f02442, #b40e27); }
 .m-btn-x { width: 28px; color: #8a757c; }
+.m-btn-heart { color: #b58c94; }
+.m-btn-heart.is-fav { color: #ff5568; }
 
 .m-err {
     position: fixed; left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); z-index: 46;
