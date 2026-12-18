@@ -1,0 +1,40 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c0b0f"><title>𝐵𝑜𝑑𝑎 | فيديو من مشاهد</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0c0b0f;color:#f5eeee;font:16px/1.65 system-ui,sans-serif}main{width:min(100% - 32px,640px);margin:36px auto}a{color:#ffc1cc}h1{margin:16px 0 6px;line-height:1.25}p{color:#d0c5ca}form,section{padding:18px;border:1px solid #3a2c34;background:#19151b;border-radius:18px;margin:20px 0}textarea,button{font:inherit}label{display:block;margin-bottom:6px}textarea{background:#100e12;color:inherit;border:1px solid #6b5260;border-radius:10px;padding:10px;width:100%;min-height:125px;resize:vertical}button,.save{display:inline-block;padding:8px 15px;border-radius:10px;background:#a62f51;color:white;border:1px solid #d56d8a;text-decoration:none;cursor:pointer;margin-top:10px}button:disabled{opacity:.55;cursor:wait}video{width:100%;display:block;border-radius:12px;background:#000}.meta{font-size:.9rem}canvas{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}[hidden]{display:none!important}:focus-visible{outline:3px solid #ffc1cc;outline-offset:3px}</style></head><body><main><a href="./">رجوع لـ 𝐵𝑜𝑑𝑎</a><h1>فيديو من مشاهد</h1><p>اكتب وصفك، وهنعمل منه فيديو قصير من ٣ صور متولّدة، بحركة كاميرا وانتقالات. ده مش فيديو متصوّر، ومفيهوش صوت.</p><form><label for="prompt">وصف الفيديو</label><textarea id="prompt" maxlength="250" required minlength="4" placeholder="مثال: قطة ماشية على كورنيش النيل وقت الغروب"></textarea><button type="submit">اعمل الفيديو</button><p id="status" role="status" aria-live="polite"></p></form><section id="result" hidden><video controls playsinline></video><p class="meta" id="details"></p><a class="save" id="save">حفظ الفيديو</a><button id="share" type="button" hidden>مشاركة</button></section><canvas width="1280" height="720"></canvas></main><script type="module">
+const q=s=>document.querySelector(s), canvas=q('canvas'), ctx=canvas.getContext('2d',{alpha:false}), form=q('form'), status=q('#status'), result=q('#result'), player=q('video'), share=q('#share'), save=q('#save');
+const fps=24, shotSeconds=2, total=3*shotSeconds, arabic=new Intl.NumberFormat('ar-EG',{maximumFractionDigits:1});
+const shots=['Wide establishing shot with the main subject clearly visible.','Medium shot from a different angle, same scene and subject.','Close framing of the subject in the same setting, cinematic composition.'];
+async function image(prompt){
+ const r=await fetch('https://boda-ai-api.pages.dev/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt,width:768,height:432}),signal:AbortSignal.timeout(45000)});
+ if(!r.ok)throw Error('scene');const d=await r.json();if(!d.ok||!/^data:image\/(jpeg|png|webp);base64,/.test(d.image||''))throw Error('scene');
+ const img=new Image();img.src=d.image;await img.decode();return img;
+}
+function paint(frames, elapsed){
+ const i=Math.min(frames.length-1,Math.floor(elapsed/shotSeconds)),p=Math.min(1,(elapsed-i*shotSeconds)/shotSeconds),im=frames[i],w=canvas.width,h=canvas.height;
+ const base=Math.max(w/im.width,h/im.height), z=base*(1.10+0.09*(i===1?1-p:p));const dw=im.width*z,dh=im.height*z;
+ const move=(p-.5)*(i%2?-1:1);ctx.drawImage(im,(w-dw)*(.5+.50*move),(h-dh)*(.5-.20*move),dw,dh);
+}
+async function encode(frames,mime){
+ const stream=canvas.captureStream(0),rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3_600_000}),chunks=[];let raf;
+ const stopStream=()=>{clearInterval(raf);stream.getTracks().forEach(t=>t.stop());};
+ try{return await new Promise((resolve,reject)=>{
+  const begin=performance.now();let timer;
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  rec.onerror=()=>{clearTimeout(timer);reject(Error('encode'));};
+  rec.onstop=()=>{clearTimeout(timer);const blob=new Blob(chunks,{type:rec.mimeType||mime});blob.size?resolve({blob,ms:performance.now()-begin}):reject(Error('encode'));};
+  const track=stream.getVideoTracks()[0]; paint(frames,0);rec.start();track.requestFrame();raf=setInterval(()=>{paint(frames,Math.min(total-0.001,(performance.now()-begin)/1000));track.requestFrame();},1000/fps);timer=setTimeout(()=>{if(rec.state==='recording')rec.stop();},total*1000);
+ });}finally{stopStream();}
+}
+let currentUrl, currentFile;
+share.onclick=async()=>{if(currentFile)try{await navigator.share({files:[currentFile]});}catch(e){if(e.name!=='AbortError')status.textContent='المشاركة مش متاحة هنا. احفظ الملف وشاركه من التنزيلات.';}};
+form.addEventListener('submit',async e=>{
+ e.preventDefault(); const prompt=q('#prompt').value.trim(); const button=form.querySelector('button'); if(prompt.length<4||button.disabled)return;
+ const formats=['video/mp4;codecs=avc1.42001f','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+ const mime=window.MediaRecorder&&canvas.captureStream&&formats.find(x=>MediaRecorder.isTypeSupported(x));if(!mime){status.textContent='المتصفح ده مش بيدعم حفظ الفيديو. جرّب نسخة أحدث من كروم أو سفاري.';return;}
+ button.disabled=true;result.hidden=true; if(currentUrl){player.removeAttribute('src');player.load();URL.revokeObjectURL(currentUrl);currentUrl=null;}
+ try{const frames=[],started=performance.now();for(let i=0;i<shots.length;i++){status.textContent=`بنعمل المشهد ${arabic.format(i+1)} من ٣…`;frames.push(await image(`${prompt}\n${shots[i]} No text or logos.`));}
+ const scenesMs=performance.now()-started;status.textContent='بنسجّل الفيديو. سيب الصفحة مفتوحة لحد ما يخلص…';
+ const {blob,ms}=await encode(frames,mime);const ext=blob.type.startsWith('video/mp4')?'mp4':'webm';const name=`boda-scenes.${ext}`;currentFile=new File([blob],name,{type:blob.type});currentUrl=URL.createObjectURL(blob);player.src=currentUrl;save.href=currentUrl;save.download=name;share.hidden=!(navigator.share&&navigator.canShare?.({files:[currentFile]}));
+ q('#details').textContent=`٣ مشاهد · حوالي ٦ ثواني · ٧٢٠p · ${ext.toUpperCase()}`;result.hidden=false;status.textContent='الفيديو جاهز.';window.videoRun={encodeMs:ms,scenesMs,bytes:blob.size,ext,url:currentUrl};
+ }catch(e){status.textContent='مقدرناش نخلص الفيديو دلوقتي. جرّب تاني بعد شوية.';}finally{button.disabled=false;}
+});
+</script></body></html>
