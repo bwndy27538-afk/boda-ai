@@ -651,3 +651,20 @@ body {
 /* a blank line inside a reply keeps its spacing when each line is its own block */
 .txtblock { display: block; }
 .bubble .txt-gap { display: block; height: 0.55em; }
+
+/* ---------- appearance preferences: colour degree and text size ---------- */
+:root { --blood-hi: #e01b35; --blood-lo: #8d0a1e; }
+:root[data-accent="deep"] { --blood: #8d0a1e; --glow: rgba(141, 10, 30, 0.4); --blood-hi: #b01a2f; --blood-lo: #55040f; }
+:root[data-accent="fire"] { --blood: #d2531a; --glow: rgba(210, 83, 26, 0.4); --blood-hi: #ef7a34; --blood-lo: #8a2f0a; }
+:root[data-accent="crimson"] { --blood: #c3125f; --glow: rgba(195, 18, 95, 0.4); --blood-hi: #e01b78; --blood-lo: #8d0a44; }
+
+.send-round { background: linear-gradient(180deg, var(--blood-hi), var(--blood-lo)); }
+.bar span { background: linear-gradient(90deg, var(--blood-lo), var(--blood-hi)); }
+.vm-btn.end { background: linear-gradient(180deg, var(--blood-hi), var(--blood-lo)); }
+.vm-core { background: radial-gradient(circle at 34% 28%, #ff6d80, var(--blood) 52%, var(--blood-lo) 100%); }
+.art-dot { background: var(--blood); }
+
+:root[data-size="s"] .bubble .txt { font-size: 14.5px; }
+:root[data-size="l"] .bubble .txt { font-size: 18px; }
+:root[data-size="s"] .composer textarea { font-size: 14px; }
+:root[data-size="l"] .composer textarea { font-size: 17px; }
