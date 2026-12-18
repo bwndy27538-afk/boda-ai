@@ -1,5 +1,5 @@
 import React from 'react';
-import { ask, describeImage, type Msg } from './providers';
+import { ask, capState, describeImage, type Msg } from './providers';
 import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveConvs, saveHistory, saveSettings, type Conv, type Settings } from './memory';
 import { ar, countLabel, dirOf, iso } from './bidi';
 import { MARK_SVG } from './logo';
@@ -7,6 +7,7 @@ import type { Passage } from './search';
 import { VOICES, askMic, listen, micPermission, speak, speechInSupported, speechOutSupported, stopSpeaking, type Listener } from './voice';
 import { BODA0_LINE, MODELS, MODEL_NOTE, modelById } from './models';
 import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
+import { isEditAsk, makeImage, wantsImage } from './api';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -496,6 +497,25 @@ export function App() {
             setErr('Vision بيشتغل على الصور: ارفع صورة من زرار +، واكتب سؤالك عليها. أو بدّل لـ Extra.');
             return;
         }
+
+        // A picture request is answered by Boda's own Worker, not by a text model.
+        if (wantsImage(text)) {
+            setDraft('');
+            if (settings.haptics) buzz(10);
+            const next = msgs.concat([{ role: 'user' as const, text }]);
+            setMsgs(next);
+            setBusy(true);
+            setErr('');
+            const t0 = Date.now();
+            makeImage(text)
+                .then((out) => {
+                    setMsgs(next.concat([{ role: 'assistant' as const, text: 'اتفضل، الصورة جاهزة.', image: out, model: m.name }]));
+                    setMeta({ provider: 'Boda', ms: Date.now() - t0, notes: [], sources: [], route: 'image' });
+                })
+                .catch((e: Error) => setErr(e.message || 'الصور مش شغالة دلوقتي'))
+                .finally(() => { setBusy(false); scrollDown(); });
+            return;
+        }
         setDraft('');
         if (settings.haptics) buzz(10);
         const next = msgs.concat([{ role: 'user' as const, text }]);
@@ -529,6 +549,13 @@ export function App() {
                 const next = msgs.concat([{ role: 'user' as const, text: q, image: dataUrl }]);
                 setMsgs(next);
                 scrollDown();
+                if (isEditAsk(q)) {
+                    const t0 = Date.now();
+                    return makeImage(q, dataUrl).then((out) => {
+                        setMsgs(next.concat([{ role: 'assistant' as const, text: 'اتفضل، عدّلت الصورة.', image: out }]));
+                        setMeta({ provider: 'Boda', ms: Date.now() - t0, notes: [], sources: [], route: 'image' });
+                    });
+                }
                 return describeImage(dataUrl, q).then((a) => {
                     setMsgs(next.concat([{ role: 'assistant' as const, text: a.text }]));
                     setMeta({ provider: a.provider, ms: a.ms, notes: a.notes, sources: [], route: a.route });
@@ -662,6 +689,8 @@ export function App() {
     };
 
     const lastReply = [...msgs].reverse().find((m) => m.role === 'assistant');
+    const left = capState().left;
+    const cap = capState().cap;
     const transcript = msgs.map((m) => (m.role === 'user' ? 'أنا: ' : '𝐵𝑜𝑑𝑎: ') + m.text).join('\n');
     const asked = msgs.filter((m) => m.role === 'user').length;
 
@@ -706,7 +735,7 @@ export function App() {
                     {msgs.map((m, i) => (
                         <div key={i} className={'row ' + (m.role === 'user' ? 'is-user' : 'is-bot')}>
                             <div className="bubble">
-                                {m.image && <img className="thumb" src={m.image} alt="الصورة اللي بعتها" />}
+                                {m.image && <img className="thumb" src={m.image} alt="صورة" />}
                                 {m.reasoning && (
                                     <details className="reason" open>
                                         <summary>{iso('فكّر الأول — تفكير الموديل نفسه')}</summary>
@@ -1197,6 +1226,12 @@ export function App() {
                     </div>
 
                     <div className="field">
+                        <p className="label">العداد</p>
+                        <div className="bar"><span style={{ width: Math.round((left / cap) * 100) + '%' }} /></div>
+                        <p className="hint">{iso(ar(left) + ' من ' + ar(cap) + ' رسالة فاضلة في الساعة على الجهاز ده.')}</p>
+                    </div>
+
+                    <div className="field">
                         <p className="label">المحادثة</p>
                         <div className="btns">
                             <button type="button" className="ghost" onClick={() => doCopy(transcript, 'المحادثة')} disabled={!msgs.length}>نسخ المحادثة</button>
@@ -1229,4 +1264,4 @@ export function App() {
             </div>
         )}
     </div>;
-}
+                                                }
