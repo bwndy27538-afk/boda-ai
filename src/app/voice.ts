@@ -9,7 +9,7 @@ export type Voice = { id: string; label: string };
 
 // The service wants the exact option string, so the ids carry the descriptor.
 export const VOICES: Voice[] = [
-    { id: 'ar-EG-SalmaNeural - ar-EG (Female)', label: 'سلمى — مصرية' },
+    { id: 'ar-LY-ImanNeural - ar-LY (Female)', label: 'إيمان — أقرب لهجة مصرية' },
     { id: 'ar-EG-ShakirNeural - ar-EG (Male)', label: 'شاكر — مصري' },
     { id: 'ar-SA-ZariyahNeural - ar-SA (Female)', label: 'زارية — سعودية' },
     { id: 'ar-SA-HamedNeural - ar-SA (Male)', label: 'حامد — سعودي' },
@@ -17,12 +17,48 @@ export const VOICES: Voice[] = [
     { id: 'ar-MA-MounaNeural - ar-MA (Female)', label: 'منى — مغربية' },
 ];
 
+export const SOFT_FEMALE_ID = 'ar-LY-ImanNeural - ar-LY (Female)';
+
 const SPACE = 'https://innoai-edge-tts-text-to-speech.hf.space';
+
+// The phone itself often carries an Egyptian Arabic voice, which is a different voice from
+// the service's and costs nothing. It is used whenever it is there; the service answers when
+// the device has none.
+export function deviceEgyptianVoice(): any {
+    try {
+        const w: any = window;
+        if (!w.speechSynthesis || !w.SpeechSynthesisUtterance) return null;
+        const list = w.speechSynthesis.getVoices() || [];
+        for (let i = 0; i < list.length; i += 1) {
+            if (/^ar[-_]EG/i.test(String(list[i].lang || ''))) return list[i];
+        }
+    } catch (e) { /* no device voices */ }
+    return null;
+}
+
+function speakOnDevice(text: string, voice: any): Promise<void> {
+    return new Promise((resolve, reject) => {
+        try {
+            const w: any = window;
+            w.speechSynthesis.cancel();
+            const u = new w.SpeechSynthesisUtterance(text);
+            u.voice = voice;
+            u.lang = voice.lang;
+            u.rate = 0.94;
+            u.pitch = 1.04;
+            u.onend = () => resolve();
+            u.onerror = () => reject(new Error('الصوت مش شغال'));
+            w.speechSynthesis.speak(u);
+        } catch (e) {
+            reject(e);
+        }
+    });
+}
 
 // The service takes a rate in percent. A slower rate is what makes a neural voice sound soft
 // instead of clipped, so each voice carries its own: سلمى is the gentlest, the men's a touch less.
 const RATE: { [id: string]: number } = {
-    'ar-EG-SalmaNeural - ar-EG (Female)': -15,
+    'ar-LY-ImanNeural - ar-LY (Female)': -14,
     'ar-SA-ZariyahNeural - ar-SA (Female)': -12,
     'ar-SY-AmanyNeural - ar-SY (Female)': -12,
     'ar-MA-MounaNeural - ar-MA (Female)': -12,
@@ -186,6 +222,15 @@ export async function speak(text: string, voiceId: string): Promise<void> {
     if (!clean) return;
     const chunks = chunksOf(clean);
     if (!chunks.length) return;
+    if (voiceId === SOFT_FEMALE_ID) {
+        const dev = deviceEgyptianVoice();
+        if (dev) {
+            try {
+                await speakOnDevice(clean, dev);
+                return;
+            } catch (e) { /* fall through to the service */ }
+        }
+    }
     const pending: (Promise<string> | null)[] = chunks.map(() => null);
     pending[0] = synthCached(chunks[0], voiceId);
     for (let i = 0; i < chunks.length; i += 1) {
