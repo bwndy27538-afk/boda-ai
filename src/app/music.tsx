@@ -23,6 +23,8 @@ export type Track = {
     duration: number;
     stream: string;
     full: boolean;
+    plays?: number;
+    ownerId?: string;
     genre?: string;
 };
 
@@ -72,8 +74,32 @@ async function audiusSearch(q: string, limit = 30): Promise<Track[]> {
         duration: Number(t.duration) || 0,
         stream: AUDIUS + '/v1/tracks/' + t.id + '/stream?app_name=' + APP_NAME,
         full: true,
+        plays: Number(t.play_count) || 0,
+        ownerId: String((t.user && t.user.id) || ''),
         genre: String(t.genre || ''),
     }));
+}
+
+async function audiusUserTop(userId: string, limit = 50): Promise<Track[]> {
+    const res = await fetch(AUDIUS + '/v1/users/' + userId + '/tracks?app_name=' + APP_NAME + '&limit=' + limit + '&sort=plays');
+    if (!res.ok) throw new Error('audius ' + res.status);
+    const json = await res.json();
+    const list: any[] = Array.isArray(json && json.data) ? json.data : [];
+    return list.map((t) => ({
+        key: 'a:' + t.id,
+        source: 'audius' as const,
+        title: String(t.title || ''),
+        artist: String((t.user && t.user.name) || ''),
+        art: String((t.artwork && (t.artwork['480x480'] || t.artwork['150x150'])) || ''),
+        art2: String((t.artwork && (t.artwork['150x150'] || t.artwork['480x480'])) || ''),
+        art3: String((t.user && t.user.profile_picture && (t.user.profile_picture['150x150'] || t.user.profile_picture['480x480'])) || ''),
+        duration: Number(t.duration) || 0,
+        stream: AUDIUS + '/v1/tracks/' + t.id + '/stream?app_name=' + APP_NAME,
+        full: true,
+        plays: Number(t.play_count) || 0,
+        ownerId: String((t.user && t.user.id) || ''),
+        genre: String(t.genre || ''),
+    } as Track));
 }
 
 async function audiusTrending(limit = 24): Promise<Track[]> {
@@ -92,6 +118,8 @@ async function audiusTrending(limit = 24): Promise<Track[]> {
         duration: Number(t.duration) || 0,
         stream: AUDIUS + '/v1/tracks/' + t.id + '/stream?app_name=' + APP_NAME,
         full: true,
+        plays: Number(t.play_count) || 0,
+        ownerId: String((t.user && t.user.id) || ''),
         genre: String(t.genre || ''),
     }));
 }
@@ -179,12 +207,142 @@ function Art(props: { src: string; src2?: string; src3?: string; letter?: string
     );
 }
 
+
+// ---------- the same artist, in both scripts ----------
+// Audius is a text search: "Amr Diab" and "عمرو دياب" are two unrelated queries that return
+// two different, both incomplete, slices of the catalogue. He types both. So the section
+// carries the spellings of the Egyptian/Arab artists people actually search for, runs every
+// spelling, and merges the answers.
+const ARTISTS: [string, string[]][] = [
+    ['عمرو دياب', ['amr diab', 'amro diab', 'amr deab']],
+    ['محمد منير', ['mohamed mounir', 'mohamed monir', 'mohammed mounir']],
+    ['ام كلثوم', ['om kalthoum', 'umm kulthum', 'um kulthum', 'om kolthoum', 'oum kalthoum']],
+    ['عبد الحليم حافظ', ['abdel halim hafez', 'abd el halim hafez', 'abdelhalim hafez', 'abdul halim hafez']],
+    ['فيروز', ['fairuz', 'fairouz', 'fayrouz']],
+    ['تامر حسني', ['tamer hosny', 'tamer hosni', 'tamer husni']],
+    ['شيرين', ['sherine', 'shireen', 'sherin abdel wahab']],
+    ['محمد حماقي', ['mohamed hamaki', 'hamaki', 'mohamed hamaky']],
+    ['اليسا', ['elissa', 'elisa']],
+    ['نانسي عجرم', ['nancy ajram']],
+    ['وائل كفوري', ['wael kfoury', 'wael kafoury']],
+    ['رامي صبري', ['ramy sabry', 'rami sabry']],
+    ['كاظم الساهر', ['kadim al sahir', 'kadim alsaher', 'kazem al saher']],
+    ['حسين الجسمي', ['hussein al jasmi', 'husain al jasmi']],
+    ['اصالة', ['assala', 'asala', 'assala nasri']],
+    ['ماجد المهندس', ['majid al muhandis', 'majed al muhandis']],
+    ['محمد عبده', ['mohammed abdo', 'mohamed abdo']],
+    ['طلال مداح', ['talal maddah', 'talal madah']],
+    ['نجاة', ['nagat al saghira', 'najat']],
+    ['وردة', ['warda al jazairia', 'warda']],
+    ['هاني شاكر', ['hany shaker', 'hani shaker']],
+    ['بهاء سلطان', ['bahaa sultan', 'baha sultan']],
+    ['مصطفى حجازي', ['mostafa hegazy', 'mustafa hegazy']],
+    ['محمد رمضان', ['mohamed ramadan', 'mohammed ramadan']],
+    ['مروان بابلو', ['marwan pablo']],
+    ['كايروكي', ['cairokee']],
+    ['شارموفرز', ['sharmoofers']],
+    ['وسط البلد', ['wust el balad', 'wast el balad']],
+    ['مسار اجباري', ['masar egbari']],
+    ['انغام', ['angham']],
+    ['روبي', ['ruby']],
+    ['هيفاء وهبي', ['haifa wehbe', 'haifa wahbe']],
+    ['نوال الزغبي', ['nawal al zoghbi', 'nawal el zoghbi']],
+    ['ميريام فارس', ['myriam fares', 'miriam fares']],
+    ['سعد لمجرد', ['saad lamjarred', 'saad lamjared']],
+    ['جورج وسوف', ['george wassouf', 'george wassof']],
+    ['عاصي الحلاني', ['assi el hallani', 'assi al hallani']],
+    ['راغب علامة', ['ragheb alama', 'ragheb alameh']],
+    ['فضل شاكر', ['fadel shaker', 'fadl shaker']],
+    ['حمادة هلال', ['hamada helal']],
+    ['محمود العسيلي', ['mahmoud el esaily', 'mahmoud el essily']],
+    ['احمد سعد', ['ahmed saad', 'ahmad saad']],
+    ['محمد فؤاد', ['mohamed fouad', 'mohammed fuad']],
+    ['ايهاب توفيق', ['ehab tawfik', 'ihab tawfik']],
+    ['عمرو مصطفى', ['amr mostafa']],
+    ['حكيم', ['hakim']],
+    ['سميرة سعيد', ['samira said']],
+    ['مروان خوري', ['marwan khoury']],
+    ['عمر خيرت', ['omar khairat']],
+    ['داليدا', ['dalida']],
+    ['ويجز', ['wegz']],
+    ['افروتو', ['afroto']],
+];
+
+const hasArabic = (s: string) => /[\u0600-\u06FF]/.test(s);
+
+function uniq(list: string[]): string[] {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const x of list) {
+        const k = fold(x);
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        out.push(x.trim());
+    }
+    return out;
+}
+
+// every spelling worth asking for, the one he typed first
+function nameForms(q: string): string[] {
+    const f = fold(q);
+    const out: string[] = [q];
+    for (const [ar, lats] of ARTISTS) {
+        if (fold(ar) === f) { out.push(...lats); break; }
+        if (lats.some((l) => fold(l) === f)) { out.push(ar, ...lats); break; }
+    }
+    return uniq(out).slice(0, 4);
+}
+
+// For an artist nobody listed above: the results themselves carry the other spelling, because
+// a track called "Baed El Layale - Amr Diab بعد الليالى - عمرو دياب" contains both.
+const STOP = new Set(['remix', 'audio', 'lyrics', 'lyric', 'video', 'official', 'music', 'song', 'ft', 'feat', 'prod', 'original', 'mix', 'version', 'cover', 'live', 'the', 'and', 'with', 'mp3', 'new', 'album']);
+
+function deriveLatin(tracks: Track[]): string[] {
+    const counts = new Map<string, number>();
+    const bump = (text: string) => {
+        const words = (text || '').toLowerCase().match(/[a-z][a-z'’]{2,}/g) || [];
+        for (let i = 0; i < words.length; i++) {
+            if (STOP.has(words[i])) continue;
+            const one = words[i];
+            counts.set(one, (counts.get(one) || 0) + 1);
+            if (i + 1 < words.length && !STOP.has(words[i + 1])) {
+                const two = one + ' ' + words[i + 1];
+                counts.set(two, (counts.get(two) || 0) + 1);
+            }
+        }
+    };
+    for (const t of tracks.slice(0, 14)) { bump(t.artist); bump(t.title); }
+    return [...counts.entries()]
+        .filter(([k, n]) => n >= 2 && k.includes(' '))
+        .sort((a, b) => b[1] - a[1])
+        .map(([k]) => k)
+        .slice(0, 2);
+}
+
+// an uploader who is the artist himself: their whole catalogue is worth pulling in
+function artistOwners(tracks: Track[], forms: string[]): string[] {
+    const wanted = forms.map(fold);
+    const score = new Map<string, { id: string; n: number }>();
+    for (const t of tracks) {
+        const n = fold(t.artist);
+        if (!n) continue;
+        if (!wanted.some((w) => n === w || n.startsWith(w + ' ') || w.startsWith(n + ' '))) continue;
+        const id = (t as any).ownerId as string;
+        if (!id) continue;
+        const cur = score.get(id) || { id, n: 0 };
+        cur.n += 1;
+        score.set(id, cur);
+    }
+    return [...score.values()].sort((a, b) => b.n - a.n).slice(0, 3).map((x) => x.id);
+}
+
 export default function MusicSection({ onBack }: { onBack?: () => void } = {}): React.ReactElement {
     const [q, setQ] = useState('');
     const [tracks, setTracks] = useState<Track[]>([]);
     const [phase, setPhase] = useState<'idle' | 'searching' | 'done' | 'error'>('idle');
     const [seeded, setSeeded] = useState(false);
     const [audiusDown, setAudiusDown] = useState(false);
+    const [noFull, setNoFull] = useState(false);
 
     const [cur, setCur] = useState<Track | null>(null);
     const [playing, setPlaying] = useState(false);
@@ -260,6 +418,7 @@ export default function MusicSection({ onBack }: { onBack?: () => void } = {}): 
     }, []);
 
     const reseed = useCallback(() => {
+        setNoFull(false);
         audiusTrending(24)
             .then((t) => { if (t.length) { setTracks(t); setSeeded(true); setPhase('done'); } })
             .catch(() => { setAudiusDown(true); });
@@ -276,38 +435,84 @@ export default function MusicSection({ onBack }: { onBack?: () => void } = {}): 
         const mine = ++seq.current;
         setPhase('searching');
         setErr('');
-        const tasks: Promise<{ src: string; list: Track[]; ok: boolean }>[] = [
-            audiusSearch(term, 30).then((l) => ({ src: 'audius', list: l, ok: true })).catch(() => ({ src: 'audius', list: [], ok: false })),
-            itunesSearch(term, 25).then((l) => ({ src: 'itunes', list: l, ok: true })).catch(() => ({ src: 'itunes', list: [], ok: false })),
-        ];
-        // a folded second pass only when the plain search came back thin (Arabic spellings)
-        const folded = fold(term);
-        const res = await Promise.all(tasks);
+
+        // every spelling of the name, all at once
+        const forms = nameForms(term);
+        const [round, itunesList] = await Promise.all([
+            Promise.all(forms.map((f) => audiusSearch(f, 50).then((list) => ({ ok: true, list })).catch(() => ({ ok: false, list: [] as Track[] })))),
+            itunesSearch(term, 40).catch(() => [] as Track[]),
+        ]);
         if (mine !== seq.current) return;
-        const aRes = res.find((r) => r.src === 'audius')!;
-        const iRes = res.find((r) => r.src === 'itunes')!;
-        let aList = aRes.list;
-        let extra: Track[] = [];
-        if (aRes.ok && aList.length < 6 && folded !== term.toLowerCase()) {
-            try {
-                extra = await audiusSearch(folded, 20);
-            } catch (e) { extra = []; }
-            if (mine !== seq.current) return;
+
+        let anyAudius = round.some((r) => r.ok);
+        let pool: Track[] = [];
+        for (const r of round) pool = pool.concat(r.list);
+
+        // an artist nobody listed: read the other spelling off the results themselves
+        if (pool.length < 6 && hasArabic(term)) {
+            const guess = deriveLatin(pool.length ? pool : itunesList).filter((c) => fold(c) !== fold(term));
+            if (guess.length) {
+                const more = await Promise.all(guess.map((f) => audiusSearch(f, 50).catch(() => [] as Track[])));
+                if (mine !== seq.current) return;
+                for (const l of more) if (l.length) { anyAudius = true; pool = pool.concat(l); forms.push(...guess); }
+            }
         }
+
+        // the artist's own account, when the results show one: pull their catalogue too
+        const owners = artistOwners(pool, forms);
+        if (owners.length) {
+            const tops = await Promise.all(owners.map((id) => audiusUserTop(id).catch(() => [] as Track[])));
+            if (mine !== seq.current) return;
+            for (const l of tops) pool = pool.concat(l);
+        }
+
+        // full songs first, then the ones that actually carry the name, then the most played
+        const wanted = forms.map(fold);
+        // a name counts as found when a whole spelling is there, or when half its words are
+        // (that is what lets "Mohamed mouner" answer "محمد منير" without letting "AMOR TÓXICO" in)
+        const parts = wanted.map((w) => w.split(' ').filter((x) => x.length >= 3));
+        const hit = (t: Track) => {
+            const hay = fold(t.title) + ' ' + fold(t.artist);
+            for (let i = 0; i < wanted.length; i++) {
+                if (wanted[i] !== '' && hay.includes(wanted[i])) return 1;
+                const tk = parts[i];
+                if (!tk.length) continue;
+                let n = 0;
+                for (const x of tk) if (hay.includes(x)) n += 1;
+                if (n >= Math.ceil(tk.length / 2)) return 1;
+            }
+            return 0;
+        };
+        const all = pool.concat(itunesList);
+        all.sort((a, b) => {
+            if (a.full !== b.full) return a.full ? -1 : 1;
+            const d = hit(b) - hit(a);
+            if (d !== 0) return d;
+            return (b.plays || 0) - (a.plays || 0);
+        });
+
+        // fuzzy search drags in noise ("AMOR TÓXICO" for "Amr Diab"), so once there are enough
+        // real name matches the rest is dropped instead of padding the grid with strangers
+        const strong = all.filter((t) => hit(t) === 1);
+        const list = strong.length >= 6 ? strong : all;
+
         const seen = new Set<string>();
         const merged: Track[] = [];
-        for (const t of aList.concat(extra, iRes.list)) {
+        for (const t of list) {
             const k = dedupeKey(t);
             if (seen.has(k)) continue;
             seen.add(k);
             merged.push(t);
+            if (merged.length >= 90) break;
         }
-        setAudiusDown(!aRes.ok);
+
+        setAudiusDown(!anyAudius);
+        setNoFull(merged.length > 0 && !merged.some((t) => t.full));
         setTracks(merged);
         setSeeded(false);
         setPhase('done');
-        // no toast here: the empty state in the page already says it
-    }, [flash]);
+        // no toast on an empty result: the empty state in the page already says it
+    }, []);
 
     // typing searches itself, a beat after the last key, like YouTube's suggestions
     useEffect(() => {
@@ -490,6 +695,7 @@ export default function MusicSection({ onBack }: { onBack?: () => void } = {}): 
                     {phase === 'idle' && !seeded && <span>اكتب اسم الأغنية أو المغني</span>}
                     {seeded && phase === 'done' && <span>{ar(tracks.length) + ' أغنية كاملة · أشهر اللي على Audius دلوقتي'}</span>}
                     {audiusDown && <span className="m-warn">المصدر الكامل مش راضي يرد دلوقتي — دي نتائج الكتالوج بمعاينة ٣٠ ثانية.</span>}
+                    {!audiusDown && noFull && <span className="m-warn">مفيش أغاني كاملة بالاسم ده على Audius — دي معاينات ٣٠ ثانية من كتالوج iTunes.</span>}
                 </div>
             </div>
 
