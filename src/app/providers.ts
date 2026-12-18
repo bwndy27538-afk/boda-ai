@@ -142,7 +142,7 @@ export type Answer = {
     route?: Route;
 };
 
-export type AskOptions = { mode?: 'auto' | 'search' | 'direct'; preferred?: string };
+export type AskOptions = { mode?: 'auto' | 'search' | 'direct'; preferred?: string; lang?: 'ar' | 'en' | 'auto' };
 
 function order(preferred?: string): Provider[] {
     if (!preferred || preferred === 'auto') return PROVIDERS.slice();
@@ -248,7 +248,7 @@ function wireMessages(messages: Msg[], keepImage?: string): any[] {
     });
 }
 
-async function callOne(p: Provider, messages: Msg[], context: string, hasSources: boolean, lookup: boolean): Promise<string> {
+async function callOne(p: Provider, messages: Msg[], context: string, hasSources: boolean, lookup: boolean, lang?: 'ar' | 'en' | 'auto'): Promise<string> {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), p.timeoutMs);
     try {
@@ -260,6 +260,8 @@ async function callOne(p: Provider, messages: Msg[], context: string, hasSources
         } else {
             sys = DIRECT_SYSTEM;
         }
+        if (lang === 'en') sys += '\nاكتب الرد كله بالإنجليزي.';
+        else if (lang === 'ar') sys += '\nاكتب الرد كله بالعربي.';
         const payload = {
             model: p.model,
             messages: [{ role: 'system', content: sys }].concat(wireMessages(messages)),
@@ -286,7 +288,8 @@ async function callOne(p: Provider, messages: Msg[], context: string, hasSources
 
 export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
     const mode = (opts && opts.mode) || 'auto';
-    const key = cacheKey(messages) + '#' + mode + '#' + ((opts && opts.preferred) || 'auto');
+    const lang = (opts && opts.lang) || 'ar';
+    const key = cacheKey(messages) + '#' + mode + '#' + ((opts && opts.preferred) || 'auto') + '#' + lang;
     const hit = cache.get(key);
     if (hit && Date.now() - hit.at < CACHE_TTL) {
         return Object.assign({}, hit.value, { cached: true });
@@ -338,7 +341,7 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
             let lastErr: any = null;
             for (let attempt = 0; attempt < 3; attempt += 1) {
                 try {
-                    raw = await callOne(p, messages, ctx, sources.length > 0, route === 'search');
+                    raw = await callOne(p, messages, ctx, sources.length > 0, route === 'search', lang);
                     lastErr = null;
                     break;
                 } catch (e) {
