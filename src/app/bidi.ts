@@ -1,7 +1,7 @@
 // Bidi isolation for Arabic pages with Latin words inside a sentence.
 // Latin runs get wrapped in Unicode isolates (LRI ... PDI) so the browser lays them out
 // left-to-right inside the Arabic line instead of reordering the surrounding words.
-const LTR_RUN = /([A-Za-z0-9][A-Za-z0-9._:@/+#%&\-]*(?:'[A-Za-z]+)?)/g;
+const LTR_RUN = /([-/]*[A-Za-z0-9][A-Za-z0-9._:@/+#%&\-]*(?:'[A-Za-z]+)?)/g;
 const ARABIC = /[\u0600-\u06FF]/;
 
 export function iso(s: unknown): string {
