@@ -71,7 +71,7 @@ export function saveHistory(msgs: Msg[]): void {
     if (!s) return;
     try {
         // Images are never written to disk: only the text of the turn is kept.
-        const plain = msgs.slice(-MAX_TURNS).map((m) => ({ role: m.role, text: m.image ? '[صورة] ' + m.text : m.text }));
+        const plain = msgs.slice(-MAX_TURNS).map((m) => ({ role: m.role, text: (m.image ? '[صورة] ' : '') + (m.video ? '[فيديو] ' : '') + m.text, vid: m.vid }));
         s.setItem(KEY, JSON.stringify(plain));
     } catch (e) { /* quota or refused: memory stays in the page */ }
 }
@@ -172,7 +172,7 @@ export function saveConvs(list: Conv[]): void {
             id: c.id,
             title: c.title,
             at: c.at,
-            msgs: c.msgs.slice(-MAX_TURNS).map((m) => ({ role: m.role, text: m.image ? '[صورة] ' + m.text : m.text })),
+            msgs: c.msgs.slice(-MAX_TURNS).map((m) => ({ role: m.role, text: (m.image ? '[صورة] ' : '') + (m.video ? '[فيديو] ' : '') + m.text, vid: m.vid })),
         }));
         s.setItem(CKEY, JSON.stringify(plain));
     } catch (e) { /* quota or refused */ }
