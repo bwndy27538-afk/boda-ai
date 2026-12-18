@@ -5,7 +5,7 @@
 
 import { searchWorker } from './api';
 
-export type Passage = { title: string; url: string; text: string; publisher: string };
+export type Passage = { title: string; url: string; text: string; publisher: string; date?: string };
 
 const AR_API = 'https://ar.wikipedia.org/w/rest.php/v1/search/page';
 const EN_API = 'https://en.wikipedia.org/w/rest.php/v1/search/page';
@@ -204,12 +204,26 @@ export async function searchWeb(query: string): Promise<Passage[]> {
 
     // The live web search runs alongside the encyclopedic one, so a question about today has
     // somewhere real to land instead of falling back to the model's memory.
-    const workerPromise = searchWorker(raw).then((hits) => hits.map((h) => ({
-        title: h.title,
-        url: h.url,
-        text: (h.title + '. ' + h.snippet).trim().slice(0, 700),
-        publisher: (() => { try { return new URL(h.url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })(),
-    })));
+    const workerPromise = searchWorker(raw).then((hits) => {
+        const rows = hits.map((h) => ({
+            title: h.title,
+            url: h.url,
+            text: (h.title + '. ' + h.snippet).trim().slice(0, 700),
+            publisher: (() => { try { return new URL(h.url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })(),
+            date: h.date || '',
+        }));
+        // A question about today should lean on the freshest source, not the first one returned.
+        if (!wantsLive(raw)) return rows;
+        return rows
+            .map((r, i) => ({ r, i, t: Date.parse(r.date) }))
+            .sort((a, b) => {
+                const av = isNaN(a.t) ? -1 : a.t;
+                const bv = isNaN(b.t) ? -1 : b.t;
+                if (bv !== av) return bv - av;
+                return a.i - b.i;
+            })
+            .map((x) => x.r);
+    });
     const livePromise = Promise.all([workerPromise, jinaSearch(raw)]).then(([a, b]) => (a && a.length ? a : b));
 
     let out: Passage[] = [];
