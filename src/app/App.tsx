@@ -11,6 +11,7 @@ import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage 
 import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 import MusicSection from './music';
 import Gallery from './Gallery';
+import MusicBar from './musicBar';
 import { generateRealVideo, REAL_ENGINE_NOTE, STILLS_ENGINE_NOTE } from './realVideo';
 import { prepareAudio, playBytes, setSpeechRate, speakStreaming } from './voice';
 
@@ -1561,17 +1562,24 @@ export function App() {
             )}
         </section>
 
+        {/* Mounted once, outside every screen: leaving the music section must not stop the song. */}
+        <MusicBar />
+
+        {!musicOpen && (
         <section className="card facts">
             <div><span>الكتابة</span><b>{iso('محرك 𝐵𝑜𝑑𝑎')}</b></div>
             <div><span>مصادر البحث</span><b>{iso('بحث في الويب مع لينكات المصادر')}</b></div>
             <div><span>الصور</span><b>{iso('قراءة الصور')}</b></div>
             <div><span>مفتاح أو حساب</span><b>مش مطلوب</b></div>
         </section>
+        )}
 
+        {!musicOpen && (
         <footer className="foot">
             <span>مفيش دفع، مفيش حساب، ومفيش حاجة من كلامك بتتخزن عندنا.</span>
             <a className="foot-contact" href="https://wa.me/201147736503?text=%D8%AC%D8%A7%D9%8A%D9%84%D9%83%20%D9%85%D9%86%20%F0%9D%90%B5%F0%9D%91%9C%F0%9D%91%91%F0%9D%91%8E%20%F0%9D%91%8A%20%D9%82%D9%84%D8%A8%D9%8A" target="_blank" rel="noreferrer">{iso('تواصل مع المطوّر')}</a>
         </footer>
+        )}
 
         {art && (
             <section className="art" aria-label="لوحة العمل">
