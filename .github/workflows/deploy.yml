@@ -1,0 +1,53 @@
+name: Deploy site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # The PNG icons are generated here, so every file uploaded to the repo stays text.
+      - name: Make PNG icons from the SVG logo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          rsvg-convert -w 192 -h 192 public/logo.svg -o public/icon-192.png
+          rsvg-convert -w 512 -h 512 public/logo.svg -o public/icon-512.png
+          rsvg-convert -w 180 -h 180 public/logo.svg -o public/apple-touch-icon.png
+          rsvg-convert -w 32  -h 32  public/logo.svg -o public/favicon-32.png
+
+      - run: npm install --no-audit --no-fund
+
+      - run: npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
