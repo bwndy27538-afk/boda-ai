@@ -3,6 +3,8 @@
 // The microphone permission is asked for explicitly with getUserMedia before anything listens,
 // and every failure carries the sentence that tells the person what to do about it.
 
+import { tashkeel } from './tashkeel';
+
 export type Voice = { id: string; label: string };
 
 // The service wants the exact option string, so the ids carry the descriptor.
@@ -107,6 +109,7 @@ async function synthesize(text: string, voiceId: string): Promise<string> {
 }
 
 let current: HTMLAudioElement | null = null;
+const audioCache = new Map<string, string>();
 
 export function stopSpeaking(): void {
     if (current) {
@@ -119,25 +122,68 @@ export function isSpeaking(): boolean {
     return !!current;
 }
 
-// Speak the text and resolve when playback ends, so the hands-free loop can listen again.
-export async function speak(text: string, voiceId: string): Promise<void> {
-    stopSpeaking();
-    const clean = String(text || '')
-        .replace(/```[\s\S]*?```/g, ' ')
-        .replace(/[*_#`>]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 900);
-    if (!clean) return;
-    const url = await synthesize(clean, voiceId);
-    const audio = new Audio(url);
-    current = audio;
-    await new Promise<void>((resolve, reject) => {
+// Long answers are split into sentences so the first sound starts as soon as the first sentence
+// is synthesised, while the rest is synthesised during playback. That is what removes the gap
+// between the text finishing and the voice starting.
+function chunksOf(text: string, max = 150): string[] {
+    const parts = String(text || '').split(/(?<=[.!؟?،;:\n])\s+/).map((s) => s.trim()).filter(Boolean);
+    const out: string[] = [];
+    let buf = '';
+    for (const p of parts) {
+        if (!buf) buf = p;
+        else if ((buf + ' ' + p).length <= max) buf = buf + ' ' + p;
+        else { out.push(buf); buf = p; }
+    }
+    if (buf) out.push(buf);
+    const final: string[] = [];
+    for (const c of out) {
+        if (c.length <= max * 1.6) { final.push(c); continue; }
+        for (let i = 0; i < c.length; i += max) final.push(c.slice(i, i + max));
+    }
+    return final.slice(0, 8);
+}
+
+function playUrl(url: string): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+        const audio = new Audio(url);
+        current = audio;
         audio.onended = () => resolve();
         audio.onerror = () => reject(new Error('الصوت مفتحش'));
         audio.play().catch(() => reject(new Error('المتصفح منع التشغيل التلقائي للصوت')));
     });
-    if (current === audio) current = null;
+}
+
+async function synthCached(text: string, voiceId: string): Promise<string> {
+    const key = voiceId + '|' + text;
+    const hit = audioCache.get(key);
+    if (hit) return hit;
+    const url = await synthesize(text, voiceId);
+    if (audioCache.size > 40) audioCache.clear();
+    audioCache.set(key, url);
+    return url;
+}
+
+// Speak the text and resolve when playback ends, so the hands-free loop can listen again.
+export async function speak(text: string, voiceId: string): Promise<void> {
+    stopSpeaking();
+    const clean = tashkeel(String(text || '')
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/[*_#`>]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 900));
+    if (!clean) return;
+    const chunks = chunksOf(clean);
+    if (!chunks.length) return;
+    const pending: (Promise<string> | null)[] = chunks.map(() => null);
+    pending[0] = synthCached(chunks[0], voiceId);
+    for (let i = 0; i < chunks.length; i += 1) {
+        if (i + 1 < chunks.length && !pending[i + 1]) pending[i + 1] = synthCached(chunks[i + 1], voiceId);
+        const url = await (pending[i] as Promise<string>);
+        if (!current && i > 0) return; // stopped between chunks
+        await playUrl(url);
+    }
+    current = null;
 }
 
 // ---- speech in -----------------------------------------------------------------------------
