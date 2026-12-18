@@ -214,6 +214,14 @@ export function App() {
     const [panel, setPanel] = React.useState(false);
     const [installEvt, setInstallEvt] = React.useState<any>(null);
     const [installNote, setInstallNote] = React.useState('');
+    // First visit: the install button belongs in front of him, not buried in Settings.
+    const [installBar, setInstallBar] = React.useState<boolean>(() => {
+        try {
+            if (window.localStorage.getItem('boda_inst_hide') === '1') return false;
+            const standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+            return !standalone;
+        } catch (e) { return true; }
+    });
     const [copyModal, setCopyModal] = React.useState('');
     const [think, setThink] = React.useState<boolean>(() => loadSettings().think);
     const [forceSearch, setForceSearch] = React.useState<boolean>(() => loadSettings().search);
@@ -1394,6 +1402,14 @@ export function App() {
             </button>
             </div>
         </header>
+
+        {installBar && (
+            <div className="inst-bar">
+                <span className="inst-txt">{iso('ثبّت 𝐵𝑜𝑑𝑎 على شاشتك وافتحه بضغطة واحدة')}</span>
+                <button type="button" className="inst-go" onClick={doInstall}>{installEvt ? 'ثبّت' : 'إزاي؟'}</button>
+                <button type="button" className="inst-x" onClick={() => { try { window.localStorage.setItem('boda_inst_hide', '1'); } catch (e) { /* private */ } setInstallBar(false); }} aria-label="اقفل التنبيه">✕</button>
+            </div>
+        )}
 
         <section className="card chat-card">
             {galleryOpen ? <Gallery onBack={() => setGalleryOpen(false)} /> : musicOpen ? <MusicSection onBack={() => setMusicOpen(false)} /> : (
