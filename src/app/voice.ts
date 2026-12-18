@@ -19,6 +19,17 @@ export const VOICES: Voice[] = [
 
 const SPACE = 'https://innoai-edge-tts-text-to-speech.hf.space';
 
+// The service takes a rate in percent. A slower rate is what makes a neural voice sound soft
+// instead of clipped, so each voice carries its own: سلمى is the gentlest, the men's a touch less.
+const RATE: { [id: string]: number } = {
+    'ar-EG-SalmaNeural - ar-EG (Female)': -15,
+    'ar-SA-ZariyahNeural - ar-SA (Female)': -12,
+    'ar-SY-AmanyNeural - ar-SY (Female)': -12,
+    'ar-MA-MounaNeural - ar-MA (Female)': -12,
+    'ar-EG-ShakirNeural - ar-EG (Male)': -6,
+    'ar-SA-HamedNeural - ar-SA (Male)': -6,
+};
+
 export function speechInSupported(): boolean {
     const w = window as any;
     return !!(w.SpeechRecognition || w.webkitSpeechRecognition);
@@ -85,7 +96,7 @@ async function synthesize(text: string, voiceId: string): Promise<string> {
     const post = await fetch(SPACE + '/gradio_api/call/tts_interface', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: [text, voiceId, 0, 0] }),
+        body: JSON.stringify({ data: [text, voiceId, RATE[voiceId] === undefined ? -8 : RATE[voiceId], 0] }),
     });
     if (!post.ok) throw new Error('الصوت مش راضي يشتغل دلوقتي. جرّب تاني.');
     const { event_id } = await post.json();
