@@ -471,6 +471,11 @@ export function App() {
         setMicNote(res.ok ? 'المايك شغال والصلاحية مفتوحة.' : res.message);
     };
 
+    // A message sent while the last answer is still coming is held, not dropped.
+    const pendingRef = React.useRef('');
+    const sendRef = React.useRef<(t?: string, force?: boolean) => void>(() => {});
+    const retriedOnceRef = React.useRef(false);
+
     const runAsk = (base: Msg[], mode: 'auto' | 'search' | 'direct', fromVoice?: boolean) => {
         setErr('');
         setMeta(null);
@@ -515,6 +520,17 @@ export function App() {
                 setMeta({ provider: a.provider, ms: a.ms, cached: a.cached, notes: a.notes, sources: a.sources, route: a.route });
             })
             .catch((e: Error) => {
+                // One quiet retry of the same turn. A single bad minute on a phone network
+                // must not put a refusal in front of him.
+                if (!retriedOnceRef.current && base.length) {
+                    retriedOnceRef.current = true;
+                    window.setTimeout(() => {
+                        retriedOnceRef.current = false;
+                        runAsk(base, mode, fromVoice);
+                    }, 1500);
+                    return;
+                }
+                retriedOnceRef.current = false;
                 setErr(e.message || 'حصلت مشكلة');
                 // A failed turn must not leave the voice screen stuck on "thinking".
                 if (voiceOpenRef.current) {
@@ -523,7 +539,15 @@ export function App() {
                     voiceHoldRef.current = true;
                 }
             })
-            .finally(() => { setBusy(false); scrollDown(); });
+            .finally(() => {
+                setBusy(false);
+                scrollDown();
+                const queued = pendingRef.current;
+                if (queued) {
+                    pendingRef.current = '';
+                    window.setTimeout(() => sendRef.current(queued, true), 150);
+                }
+            });
     };
 
     // Go back to one of his own messages: pull it into the composer and drop it and
@@ -554,9 +578,15 @@ export function App() {
         doCopy(txt, 'الرد');
     };
 
-    const send = () => {
-        const text = draft.trim();
-        if (!text || busy) return;
+    const send = (textArg?: string, force?: boolean) => {
+        const text = (textArg !== undefined ? textArg : draft).trim();
+        if (!text) return;
+        if (busy && !force) {
+            pendingRef.current = pendingRef.current ? pendingRef.current + '\n' + text : text;
+            setDraft('');
+            setFlash('هيتبعت أول ما الرد اللي قبله يخلص');
+            return;
+        }
         const m = modelById(settings.model);
         // Identity is answered here, not by a provider, so it is the same on all five routes.
         if (isIdentityQuestion(text)) {
@@ -613,6 +643,8 @@ export function App() {
         const mode: 'auto' | 'search' | 'direct' = m.id === 'search' ? 'search' : m.id === 'flash' ? 'direct' : (forceSearch ? 'search' : settings.mode);
         runAsk(next, mode);
     };
+
+    sendRef.current = send;
 
     const sendAgain = () => {
         if (busy) return;
@@ -1003,7 +1035,7 @@ export function App() {
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                             </button>
                             <input ref={fileRef} type="file" accept="image/*" onChange={onImage} style={{ display: 'none' }} aria-label="اختار صورة" />
-                            <button type="button" className="send-round" onClick={send} disabled={busy || !draft.trim()} aria-label="إرسال">
+                            <button type="button" className="send-round" onClick={() => send()} disabled={!draft.trim()} aria-label="إرسال">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
                             </button>
                         </div>
