@@ -1,6 +1,7 @@
-// Image generation from the page itself: a keyless, CORS-enabled generator that answers with a
-// real JPEG. Verified from the deployed page: HTTP 200, image/jpeg, about 2.7 seconds.
-const GEN = 'https://image.pollinations.ai/prompt/';
+// Image generation goes to Boda's own Cloudflare Worker and nowhere else. A keyless public
+// generator was tried and rejected: it watermarked the picture and ignored the prompt, and a
+// wrong picture under his name is worse than an honest refusal.
+export const IMAGE_WORKER = 'https://boda-ai.boda-host.workers.dev';
 
 const VERBS = ['انشئ', 'أنشئ', 'انشي', 'أنشي', 'انشاء', 'إنشاء', 'اعمل', 'أعمل', 'اعملي', 'أعملي', 'اعمللي',
     'صمم', 'صممي', 'صمملي', 'ارسم', 'ارسمي', 'ارسملي', 'ولد', 'ولّد', 'ولدي', 'تخيل', 'خيال', 'صورلي',
@@ -9,7 +10,7 @@ const NOUNS = ['صورة', 'صوره', 'صور', 'رسمة', 'رسمه', 'رسم
     'image', 'picture', 'photo', 'poster', 'logo'];
 const NOT_GEN = ['وصف', 'وصفلي', 'اشرح', 'حلل', 'اقرا', 'describe', 'explain'];
 
-// "انشئ لي صورة قطة" and every other way of asking for a picture, not just one phrasing.
+// "انشئ لي صورة قطه" and every other way of asking for a picture.
 export function isImageRequest(text: string): boolean {
     const t = String(text || '').toLowerCase().replace(/[أإآ]/g, 'ا');
     if (!t.trim() || t.length > 200) return false;
@@ -21,19 +22,55 @@ export function isImageRequest(text: string): boolean {
     return wants && about;
 }
 
-export async function generateImage(prompt: string): Promise<string> {
-    const seed = Math.floor(Math.random() * 1000000);
-    const url = GEN + encodeURIComponent(String(prompt || '').slice(0, 300))
-        + '?width=768&height=768&nologo=true&seed=' + seed;
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 45000);
+function endpoint(): string {
     try {
-        const r = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
-        if (!r.ok) throw new Error('no image');
+        const custom = window.localStorage.getItem('boda_image_endpoint');
+        if (custom) return custom.replace(/\/$/, '');
+    } catch (e) { /* storage refused */ }
+    return IMAGE_WORKER;
+}
+
+// The Worker answers with an image, or with JSON holding a url or a base64 image.
+async function readImage(r: Response): Promise<string> {
+    const ct = r.headers.get('content-type') || '';
+    if (ct.indexOf('image') >= 0) {
         const blob = await r.blob();
-        if (!blob || blob.size < 1000) throw new Error('empty image');
+        if (blob.size < 1000) throw new Error('empty');
         return URL.createObjectURL(blob);
+    }
+    const txt = await r.text();
+    let data: any = null;
+    try { data = JSON.parse(txt); } catch (e) { throw new Error('not json'); }
+    const url = data && (data.url || data.image_url || data.output);
+    if (typeof url === 'string' && /^https?:\/\//.test(url)) return url;
+    const b64 = data && (data.image || data.b64 || data.base64);
+    if (typeof b64 === 'string' && b64.length > 500) {
+        return 'data:image/png;base64,' + b64.replace(/^data:image\/\w+;base64,/, '');
+    }
+    throw new Error('no image in the answer');
+}
+
+async function callWorker(path: string, payload: any): Promise<string> {
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), 60000);
+    try {
+        const r = await fetch(endpoint() + path, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: ctrl.signal,
+        });
+        if (!r.ok) throw new Error('worker ' + r.status);
+        return await readImage(r);
     } finally {
         window.clearTimeout(timer);
     }
+}
+
+export async function generateImage(prompt: string): Promise<string> {
+    return callWorker('/image', { prompt: String(prompt || '').slice(0, 400) });
+}
+
+export async function editImage(image: string, instruction: string): Promise<string> {
+    return callWorker('/edit', { image, instruction: String(instruction || '').slice(0, 400) });
 }
