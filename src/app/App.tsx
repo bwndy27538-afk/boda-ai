@@ -9,6 +9,7 @@ import { BODA0_LINE, MODELS, MODEL_NOTE, modelById } from './models';
 import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage } from './images';
 import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
+import { generateRealVideo, REAL_ENGINE_NOTE, STILLS_ENGINE_NOTE } from './realVideo';
 import { prepareAudio, playBytes } from './voice';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
@@ -642,29 +643,48 @@ export function App() {
         setBusy(true);
         setErr('');
         setVidNote('سيب الصفحة مفتوحة لحد ما الفيديو يخلص');
-        setGen({ label: 'بجهّز المشاهد…', pct: 0 });
-        generateSceneVideo(text, (st) => {
+        setGen({ label: 'بجهّز الحركة…', pct: 0 });
+        const who = () => modelById(settingsRef.current.model).name;
+        const finish = async (blob: Blob, note: string) => {
+            await putClip(id, blob);
+            const url = URL.createObjectURL(blob);
+            urlsRef.current.push(url);
+            setMsgs(next.concat([{
+                role: 'assistant' as const,
+                text: note + ' دوس عليه يفتح كبير، أو نزّله من الزرار اللي تحته.',
+                video: url,
+                vid: id,
+                model: who(),
+            }]));
+            if (settingsRef.current.haptics) buzz(18);
+        };
+        // The stills engine is only ever the fallback, and the bubble says so.
+        const stills = () => generateSceneVideo(text, (st) => {
             if (st.phase === 'scene') {
                 setGen({ label: 'المشهد ' + st.index + ' من ' + st.count, pct: Math.round(((st.index - 1) / st.count) * 70) });
             } else {
                 setGen({ label: 'بجمّع الفيديو…', pct: null });
             }
+        }).then((res) => finish(res.blob, STILLS_ENGINE_NOTE));
+        generateRealVideo(text, 5, {
+            onProgress: (st) => {
+                if (st.phase === 'clip') {
+                    setGen({ label: 'الحركة ' + st.index + ' من ' + st.count, pct: Math.round(((st.index - 1) / st.count) * 80) });
+                } else {
+                    setGen({ label: 'بجمّع الفيديو…', pct: null });
+                }
+            },
         })
-            .then(async (res) => {
-                await putClip(id, res.blob);
-                const url = URL.createObjectURL(res.blob);
-                urlsRef.current.push(url);
-                setMsgs(next.concat([{
-                    role: 'assistant' as const,
-                    text: 'الفيديو جاهز — مقطع قصير من مشاهد متولّدة، من غير صوت. دوس عليه يفتح كبير، أو نزّله من الزرار اللي تحته.',
-                    video: url,
-                    vid: id,
-                    model: modelById(settingsRef.current.model).name,
-                }]));
-                if (settingsRef.current.haptics) buzz(18);
+            .then((res) => finish(res.blob, REAL_ENGINE_NOTE))
+            .catch((e: any) => {
+                if (e && e.name === 'RealVideoUnavailable') {
+                    setGen({ label: 'بجرّب محرك تاني…', pct: null });
+                    return stills();
+                }
+                throw e;
             })
             .catch((e: Error) => {
-                setMsgs(next.concat([{ role: 'assistant' as const, text: (e && e.message) || 'مش قادر أعمل الفيديو دلوقتي. جرّب تاني.', model: modelById(settingsRef.current.model).name }]));
+                setMsgs(next.concat([{ role: 'assistant' as const, text: (e && e.message) || 'مش قادر أعمل الفيديو دلوقتي. جرّب تاني.', model: who() }]));
             })
             .finally(() => { setVidNote(''); setGen(null); setBusy(false); scrollDown(); });
     };
