@@ -80,3 +80,40 @@
 .genb-fill.indet { width: 40%; animation: genbRun 1.25s ease-in-out infinite; }
 @keyframes genbRun { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
 .genb-p { margin: 0; font-size: 11.5px; color: #b98d93; text-align: left; }
+
+/* Sources sit under the answer as one small chip, not as a card in the middle of the talk.
+   Tapping it opens the list; the answer itself is never pushed down by a block of links. */
+.cites { margin: 9px 0 1px; }
+.cites > summary {
+    list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px 5px 10px; border-radius: 999px; font-size: 12.5px;
+    color: var(--ink-3, #b9a7ae); border: 1px solid var(--line-2, #2a1c22);
+    background: rgba(184, 17, 42, 0.08); transition: color .15s, border-color .15s, background .15s;
+}
+.cites > summary::-webkit-details-marker { display: none; }
+.cites > summary::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%; background: #c21430;
+    box-shadow: 0 0 9px rgba(194, 20, 48, .85);
+}
+.cites > summary:hover { color: #fff; border-color: rgba(194, 20, 48, .5); }
+.cites[open] > summary { color: #fff; border-color: rgba(194, 20, 48, .6); background: rgba(184, 17, 42, .16); }
+.cite-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.cite {
+    display: flex; align-items: center; gap: 9px; text-decoration: none;
+    padding: 7px 10px; border-radius: 11px; border: 1px solid var(--line, #201519);
+    background: #100c0f; transition: border-color .15s, background .15s;
+}
+.cite:hover { border-color: rgba(194, 20, 48, .45); background: #150f13; }
+.cite-n {
+    flex: 0 0 auto; min-width: 19px; height: 19px; border-radius: 6px; font-size: 11px;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #ffd9df; background: rgba(184, 17, 42, .38);
+}
+.cite-t {
+    flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--ink-2, #d9c9cf);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cite-h { flex: 0 0 auto; font-size: 11px; color: var(--ink-3, #9d8b92); }
+@media (max-width: 520px) {
+    .cite-t { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
