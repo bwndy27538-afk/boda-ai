@@ -305,10 +305,15 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
             sources = [];
         }
         if (sources.length === 0) {
-            // Nothing usable came back: answer directly instead of leaving him with a dead end,
-            // and say on the page that the search found nothing.
-            route = 'direct';
-            errors.push('البحث مجابش مصادر للسؤال ده');
+            if (mode === 'search') {
+                // He picked Search on purpose, so this stays a search answer: the model is told
+                // there are no sources and says so plainly instead of answering from memory.
+                errors.push('البحث مجابش مصادر للسؤال ده');
+            } else {
+                // Automatic routing: answer directly rather than leave him with a dead end.
+                route = 'direct';
+                errors.push('البحث مجابش مصادر للسؤال ده');
+            }
         }
     }
     const ctx = contextBlock(sources);
