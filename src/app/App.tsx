@@ -168,6 +168,11 @@ function fileToDataUrl(file: File): Promise<string> {
     });
 }
 
+// How close to the end of the thread counts as "reading the live answer".
+function nearBottomOf(el: HTMLElement): boolean {
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 140;
+}
+
 async function copyText(text: string): Promise<boolean> {
     try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -201,7 +206,17 @@ type Meta = {
 };
 
 export function App() {
-    const [msgs, setMsgs] = React.useState<Msg[]>(() => loadHistory());
+    const [msgs, setMsgs] = React.useState<Msg[]>(() => {
+        // Come back to the conversation he was reading, not to an empty box.
+        try {
+            const last = window.localStorage.getItem('boda_last_conv_v1') || '';
+            if (last) {
+                const hit = loadConvs().find((c) => c.id === last);
+                if (hit && hit.msgs && hit.msgs.length) return hit.msgs;
+            }
+        } catch (e) { /* storage refused */ }
+        return loadHistory();
+    });
     const [settings, setSettings] = React.useState<Settings>(() => {
         const s0 = loadSettings();
         // A saved choice of the removed voice moves to the soft one instead of going silent.
@@ -220,14 +235,8 @@ export function App() {
     // A newer build on the server covers the screen until he updates. If the version file cannot
     // be read at all, nothing happens: a broken check must never lock him out of a working app.
     const [mustUpdate, setMustUpdate] = React.useState(false);
-    // First visit: the install button belongs in front of him, not buried in Settings.
-    const [installBar, setInstallBar] = React.useState<boolean>(() => {
-        try {
-            if (window.localStorage.getItem('boda_inst_hide') === '1') return false;
-            const standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
-            return !standalone;
-        } catch (e) { return true; }
-    });
+    // The install entry lives in Settings and in the tools menu, never as a bar over the page.
+    const [instOpen, setInstOpen] = React.useState(false);
     const [copyModal, setCopyModal] = React.useState('');
     const [think, setThink] = React.useState<boolean>(() => loadSettings().think);
     const [forceSearch, setForceSearch] = React.useState<boolean>(() => loadSettings().search);
@@ -239,6 +248,9 @@ export function App() {
         try { return JSON.parse(window.localStorage.getItem('boda_scroll_v1') || '{}') || {}; } catch (e) { return {}; }
     })());
     const scrollSaveRef = React.useRef<number>(0);
+    // True while he is reading the live end of the thread. A restored position turns it off, so a
+    // new answer arriving does not yank him away from where he was reading.
+    const stickRef = React.useRef<boolean>(true);
     const [sideOpen, setSideOpen] = React.useState(false);
     const [convQuery, setConvQuery] = React.useState('');
     const [renamingId, setRenamingId] = React.useState('');
@@ -321,27 +333,72 @@ export function App() {
         try { window.localStorage.setItem('boda_last_conv_v1', currentId); } catch (e) { /* storage refused */ }
     }, [currentId]);
 
-    // Coming back to a long conversation puts him back where he stopped, not at the top.
+    const saveScrollNow = () => {
+        const el = boxRef.current;
+        if (!el) return;
+        scrollMapRef.current[currentId] = el.scrollTop;
+        try { window.localStorage.setItem('boda_scroll_v1', JSON.stringify(scrollMapRef.current)); } catch (e) { /* storage refused */ }
+    };
+
+    // Coming back to a long conversation puts him back exactly where he stopped, on a reload and
+    // on a cold start from the home-screen icon. The position is re-applied while pictures finish
+    // loading, because every one of them changes the height of what sits above it.
     React.useEffect(() => {
+        const el = boxRef.current;
+        if (!el) return;
         const y = scrollMapRef.current[currentId];
+        const target = typeof y === 'number' ? y : null;
+        const prevSmooth = el.style.scrollBehavior;
+        // Smooth scrolling animates towards the number and never settles; the restore needs the
+        // exact pixel, so it is switched off for the duration.
+        el.style.scrollBehavior = 'auto';
         let tries = 0;
-        // The messages grow while the page renders, so the position is re-applied a few times
-        // until the box is tall enough to hold it.
-        const apply = () => {
-            const el = boxRef.current;
-            if (!el) return;
-            if (typeof y !== 'number') { el.scrollTop = el.scrollHeight; return; }
-            el.scrollTop = y;
-            tries += 1;
-            if (tries < 6 && Math.abs(el.scrollTop - y) > 4) window.setTimeout(apply, 160);
+        let settledFor = 0;
+        let done = false;
+        const put = () => {
+            const box = boxRef.current;
+            if (!box || done) return;
+            box.scrollTop = target === null ? box.scrollHeight : target;
         };
-        const t = window.setTimeout(apply, 80);
-        return () => window.clearTimeout(t);
+        const apply = () => {
+            if (done) return;
+            put();
+            tries += 1;
+            const box = boxRef.current;
+            const okNow = !box || target === null || Math.abs(box.scrollTop - target) <= 2;
+            settledFor = okNow ? settledFor + 1 : 0;
+            if (settledFor >= 3 || tries >= 20) {
+                done = true;
+                if (box) {
+                    box.style.scrollBehavior = prevSmooth;
+                    stickRef.current = nearBottomOf(box);
+                }
+                return;
+            }
+            window.setTimeout(apply, 90);
+        };
+        const t = window.setTimeout(apply, 60);
+        Array.from(el.querySelectorAll('img')).forEach((img) => {
+            if (!img.complete) img.addEventListener('load', put, { once: true });
+        });
+        // The phone can close the page without another scroll event; the position is written on
+        // the way out as well as on scroll.
+        const onHide = () => saveScrollNow();
+        const onVis = () => { if (document.visibilityState === 'hidden') saveScrollNow(); };
+        window.addEventListener('pagehide', onHide);
+        document.addEventListener('visibilitychange', onVis);
+        return () => {
+            done = true;
+            window.clearTimeout(t);
+            window.removeEventListener('pagehide', onHide);
+            document.removeEventListener('visibilitychange', onVis);
+        };
     }, [currentId]);
 
     const onScrollBox = () => {
         const el = boxRef.current;
         if (!el) return;
+        stickRef.current = nearBottomOf(el);
         const now = Date.now();
         if (now - scrollSaveRef.current < 400) return;
         scrollSaveRef.current = now;
@@ -369,7 +426,9 @@ export function App() {
 
     const scrollDown = () => {
         window.setTimeout(() => {
-            if (boxRef.current) boxRef.current.scrollTop = boxRef.current.scrollHeight;
+            const el = boxRef.current;
+            if (!el || !stickRef.current) return;
+            el.scrollTop = el.scrollHeight;
         }, 30);
     };
 
@@ -1018,6 +1077,8 @@ export function App() {
     };
 
     const send = (textArg?: string, force?: boolean) => {
+        // His own message re-attaches the view to the live end of the thread.
+        stickRef.current = true;
         // A picked picture goes out with his words, on his press, never by itself.
         if (pending && !busy) {
             const q = (textArg !== undefined ? textArg : draft).trim() || 'وصّفلي الصورة دي بالعربي';
@@ -1384,7 +1445,9 @@ export function App() {
         }
         const standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
         if (standalone) { setInstallNote('التطبيق مفتوح مثبت بالفعل.'); return; }
-        setInstallNote('المتصفح ده مش بيسمح بالتثبيت من جوه الصفحة دي. افتح اللينك في كروم على الأندرويد، وبعدين من القائمة اختار «إضافة إلى الشاشة الرئيسية».');
+        // No prompt available: real steps in a sheet, never a button that does nothing.
+        setInstallNote('');
+        setInstOpen(true);
     };
 
     const lastReply = [...msgs].reverse().find((m) => m.role === 'assistant');
@@ -1445,14 +1508,6 @@ export function App() {
             </button>
             </div>
         </header>
-
-        {installBar && (
-            <div className="inst-bar">
-                <span className="inst-txt">{iso('ثبّت 𝐵𝑜𝑑𝑎 على شاشتك وافتحه بضغطة واحدة')}</span>
-                <button type="button" className="inst-go" onClick={doInstall}>{installEvt ? 'ثبّت' : 'إزاي؟'}</button>
-                <button type="button" className="inst-x" onClick={() => { try { window.localStorage.setItem('boda_inst_hide', '1'); } catch (e) { /* private */ } setInstallBar(false); }} aria-label="اقفل التنبيه">✕</button>
-            </div>
-        )}
 
         <section className="card chat-card">
             {galleryOpen ? <Gallery onBack={() => setGalleryOpen(false)} /> : musicOpen ? <MusicSection onBack={() => setMusicOpen(false)} /> : (
@@ -1606,6 +1661,38 @@ export function App() {
                                 <button type="button" className="attach-x" onClick={() => setPending(null)} aria-label="شيل الصورة">✕</button>
                             </div>
                         )}
+                        {/* The toggles get their own line above the box. There they can scroll
+                            sideways instead of being squeezed into the mic, which is what made
+                            them collide on his phone. */}
+                        <div className="chips-row" role="toolbar" aria-label="أدوات الكتابة">
+                            <button type="button" className="tg model-pill" onClick={() => setModelOpen(true)} aria-label="اختار الموديل">
+                                <span className="model-name">{iso(modelById(settings.model).name)}</span>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                            </button>
+                            <button type="button" className={'tg' + (think ? ' on' : '')} aria-pressed={think}
+                                onClick={() => { const v = !think; setThink(v); setSettings({ ...settings, think: v }); }}>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 3a4 4 0 0 0-4 4 3.5 3.5 0 0 0-1.5 6.6A3.5 3.5 0 0 0 12 21a3.5 3.5 0 0 0 5.5-2.4A3.5 3.5 0 0 0 16 12a4 4 0 0 0-4-9z" /></svg>
+                                {iso('التفكير')}
+                            </button>
+                            <button type="button" className={'tg' + (forceSearch ? ' on' : '')} aria-pressed={forceSearch}
+                                onClick={() => { const v = !forceSearch; setForceSearch(v); setSettings({ ...settings, search: v }); }}>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                                {iso('البحث في الويب')}
+                            </button>
+                            <button type="button" className={'tg' + (showDraft ? ' on' : '')} aria-pressed={showDraft}
+                                onClick={() => setShowDraft(!showDraft)}>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 20h16M6 16l9-9 3 3-9 9H6z" /></svg>
+                                {iso('مسودة')}
+                            </button>
+                            <button type="button" className="tg" onClick={openVoice} aria-label="وضع الصوت: كلام من الاتجاهين">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 11v2" /></svg>
+                                {iso('وضع الصوت')}
+                            </button>
+                            <button type="button" className="tg" onClick={() => window.location.assign('./video.html')} aria-label="فيديو من وصفك">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 7h11v10H4zM15 10l5-3v10l-5-3" /></svg>
+                                {iso('فيديو')}
+                            </button>
+                        </div>
                         <textarea
                             value={draft}
                             onChange={(e) => setDraft(e.target.value)}
@@ -1615,40 +1702,6 @@ export function App() {
                             aria-label="رسالتك"
                         />
                         <div className="composer-row">
-                            <div className="toggles">
-                                <button type="button" className="tg model-pill" onClick={() => setModelOpen(true)} aria-label="اختار الموديل">
-                                    <span className="model-name">{iso(modelById(settings.model).name)}</span>
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                                </button>
-                                <button type="button" className={'tg' + (think ? ' on' : '')} aria-pressed={think}
-                                    onClick={() => { const v = !think; setThink(v); setSettings({ ...settings, think: v }); }}>
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 3a4 4 0 0 0-4 4 3.5 3.5 0 0 0-1.5 6.6A3.5 3.5 0 0 0 12 21a3.5 3.5 0 0 0 5.5-2.4A3.5 3.5 0 0 0 16 12a4 4 0 0 0-4-9z" /></svg>
-                                    {iso('التفكير')}
-                                </button>
-                                <button type="button" className={'tg' + (showDraft ? ' on' : '')} aria-pressed={showDraft}
-                                    onClick={() => setShowDraft(!showDraft)}>
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 20h16M6 16l9-9 3 3-9 9H6z" /></svg>
-                                    {iso('مسودة')}
-                                </button>
-                                <button type="button" className={'tg' + (forceSearch ? ' on' : '')} aria-pressed={forceSearch}
-                                    onClick={() => { const v = !forceSearch; setForceSearch(v); setSettings({ ...settings, search: v }); }}>
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-                                    {iso('البحث في الويب')}
-                                </button>
-                            </div>
-                            <button type="button" className={'tg iconic' + (dictating ? ' on' : '')} onClick={toggleDictate}
-                                aria-pressed={dictating} aria-label="إملاء بالصوت: الكلام بيتحول لكتابة في الخانة">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
-                                <span className="tg-lbl">{iso(dictating ? 'بسمع…' : 'إملاء')}</span>
-                            </button>
-                            <button type="button" className="tg iconic voice-open" onClick={openVoice} aria-label="وضع الصوت: كلام من الاتجاهين">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 11v2" /></svg>
-                                <span className="tg-lbl">{iso('وضع الصوت')}</span>
-                            </button>
-                            <button type="button" className="tg iconic" onClick={() => window.location.assign('./video.html')} aria-label="فيديو من وصفك">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 7h11v10H4zM15 10l5-3v10l-5-3" /></svg>
-                                <span className="tg-lbl">{iso('فيديو')}</span>
-                            </button>
                             <div className="plus-wrap">
                                 <button type="button" className={'attach' + (plusOpen ? ' on' : '')} onClick={() => setPlusOpen((v) => !v)} disabled={busy}
                                     aria-label="أدوات" aria-expanded={plusOpen}>
@@ -1678,13 +1731,22 @@ export function App() {
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 7h11v10H4zM15 10l5-3v10l-5-3" /></svg>
                                                 <span>فيديو من وصفك</span>
                                             </button>
+                                            <button type="button" role="menuitem" onClick={() => { setPlusOpen(false); doInstall(); }}>
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M12 4v10M8 10.5l4 4 4-4" /><path d="M5 19h14" /></svg>
+                                                <span>ثبّت التطبيق</span>
+                                            </button>
                                         </div>
                                     </>
                                 )}
                                 <input ref={camRef} type="file" accept="image/*" capture="environment" onChange={onImage} style={{ display: 'none' }} aria-label="التقط صورة" />
                                 <input ref={anyRef} type="file" onChange={onAnyFile} style={{ display: 'none' }} aria-label="اختار ملف" />
                             </div>
+                            <span className="composer-gap" aria-hidden="true" />
                             <input ref={fileRef} type="file" accept="image/*" onChange={onImage} style={{ display: 'none' }} aria-label="اختار صورة" />
+                            <button type="button" className={'tg iconic mic-round' + (dictating ? ' on' : '')} onClick={toggleDictate}
+                                aria-pressed={dictating} aria-label="إملاء بالصوت: الكلام بيتحول لكتابة في الخانة">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+                            </button>
                             <button type="button" className="send-round" onClick={() => send()} disabled={!draft.trim() && !pending} aria-label="إرسال">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
                             </button>
@@ -2153,11 +2215,11 @@ export function App() {
                     <div className="field">
                         <p className="label">التطبيق</p>
                         <button type="button" className="ghost wide" onClick={doInstall}>
-                            {installEvt ? 'ثبّت التطبيق على الشاشة' : 'إزاي أثبّت التطبيق؟'}
+                            {installEvt ? 'ثبّت التطبيق على الشاشة الرئيسية' : 'ثبّت التطبيق'}
                         </button>
                         <p className="hint">{installNote || (installEvt
                             ? 'التثبيت بيشتغل من المتصفح على طول، من غير ملف APK.'
-                            : 'مفيش ملف APK هنا. التثبيت من المتصفح مباشرة: الصفحة بتتثبت كتطبيق وبتفتح على طول من غير شريط العنوان.')}</p>
+                            : 'لو المتصفح مش عارض التثبيت، هتلاقي هنا الخطوات بالتفصيل. مفيش ملف APK: الصفحة بتتثبت كتطبيق وبتفتح من غير شريط العنوان.')}</p>
                     </div>
 
                     <div className="field">
@@ -2203,6 +2265,29 @@ export function App() {
                 </div>
             </div>
         ) : null}
+
+        {instOpen && (
+            <div className="inst-sheet" role="dialog" aria-modal="true" aria-label="تثبيت التطبيق" onClick={() => setInstOpen(false)}>
+                <div className="inst-card" onClick={(e) => e.stopPropagation()}>
+                    <h3>ثبّت 𝐵𝑜𝑑𝑎 على شاشتك</h3>
+                    <p className="hint">{iso('مفيش ملف تحميل. الصفحة نفسها بتتثبت كتطبيق وبتفتح من غير شريط العنوان.')}</p>
+                    <p className="label" style={{ marginTop: 12 }}>أندرويد — كروم</p>
+                    <ol>
+                        <li>افتح اللينك في كروم.</li>
+                        <li>دوس على النقط التلاتة فوق على اليمين.</li>
+                        <li>اختار «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».</li>
+                        <li>دوس «إضافة»، وهتلاقي الأيقونة على شاشتك.</li>
+                    </ol>
+                    <p className="label" style={{ marginTop: 12 }}>آيفون — سفاري</p>
+                    <ol>
+                        <li>افتح اللينك في سفاري.</li>
+                        <li>دوس على زر المشاركة اللي تحت.</li>
+                        <li>اختار «إضافة إلى الشاشة الرئيسية».</li>
+                    </ol>
+                    <button type="button" className="inst-ok" onClick={() => setInstOpen(false)}>تمام</button>
+                </div>
+            </div>
+        )}
 
         {mustUpdate && (
             <div className="upd" role="dialog" aria-modal="true" aria-label="تحديث مطلوب">
