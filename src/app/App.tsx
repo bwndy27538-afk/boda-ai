@@ -9,6 +9,7 @@ import { BODA0_LINE, MODELS, MODEL_NOTE, modelById } from './models';
 import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage } from './images';
 import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
+import MusicSection from './music';
 import { generateRealVideo, REAL_ENGINE_NOTE, STILLS_ENGINE_NOTE } from './realVideo';
 import { prepareAudio, playBytes, setSpeechRate, speakStreaming } from './voice';
 
@@ -493,6 +494,7 @@ export function App() {
         } catch (e) { return []; }
     });
     const [palette, setPalette] = React.useState(false);
+    const [musicOpen, setMusicOpen] = React.useState(false);
     const [vidNote, setVidNote] = React.useState('');
     // One cinematic progress row sits where the result will land, then hands over to it.
     const [gen, setGen] = React.useState<{ label: string; pct: number | null } | null>(null);
@@ -608,6 +610,71 @@ export function App() {
         a.download = 'boda-' + Date.now() + '.json';
         a.click();
         window.setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) { /* gone */ } }, 5000);
+    };
+
+    // A reply as a picture he can send to anyone: dark, blood-red, his name on it.
+    // No server, no account, works with the phone's share sheet or a plain download.
+    const shareAsImage = async (text: string) => {
+        const t = String(text || '').trim();
+        if (!t) return;
+        const W = 1080;
+        const pad = 64;
+        const body = '400 34px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+        const cv = document.createElement('canvas');
+        const measure = cv.getContext('2d');
+        if (!measure) return;
+        measure.font = body;
+        const maxW = W - pad * 2;
+        const lines: string[] = [];
+        for (const para of t.split('\n')) {
+            if (!para.trim()) { lines.push(''); continue; }
+            let cur = '';
+            for (const word of para.split(/\s+/)) {
+                const test = cur ? cur + ' ' + word : word;
+                if (measure.measureText(test).width > maxW && cur) { lines.push(cur); cur = word; } else { cur = test; }
+            }
+            if (cur) lines.push(cur);
+        }
+        const cap = 56;
+        const shown = lines.slice(0, cap);
+        const lh = 52;
+        const H = 300 + shown.length * lh + 110;
+        cv.width = W; cv.height = H;
+        const c = cv.getContext('2d');
+        if (!c) return;
+        const g = c.createLinearGradient(0, 0, W, H);
+        g.addColorStop(0, '#120a0d'); g.addColorStop(0.55, '#1a0b11'); g.addColorStop(1, '#2a0710');
+        c.fillStyle = g; c.fillRect(0, 0, W, H);
+        const rg = c.createRadialGradient(W * 0.86, 40, 8, W * 0.86, 40, 640);
+        rg.addColorStop(0, 'rgba(195,18,43,.40)'); rg.addColorStop(1, 'rgba(195,18,43,0)');
+        c.fillStyle = rg; c.fillRect(0, 0, W, 640);
+        c.fillStyle = '#c3122b';
+        c.beginPath(); c.arc(pad + 24, 96, 24, 0, Math.PI * 2); c.fill();
+        c.textAlign = 'right';
+        c.direction = 'rtl';
+        c.fillStyle = '#ffffff';
+        c.font = '700 46px Georgia, "Times New Roman", serif';
+        c.fillText('Boda', W - pad, 112);
+        c.strokeStyle = 'rgba(195,18,43,.55)'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(pad, 158); c.lineTo(W - pad, 158); c.stroke();
+        c.fillStyle = '#f3e9ec'; c.font = body;
+        shown.forEach((ln, i) => { if (ln) c.fillText(ln, W - pad, 226 + i * lh); });
+        if (lines.length > cap) { c.fillStyle = '#a98d95'; c.fillText('…', W - pad, 226 + cap * lh); }
+        c.fillStyle = '#8d7b82'; c.font = '400 26px system-ui, sans-serif';
+        c.fillText('مساعد عربي من صنع Boda', W - pad, H - 52);
+        const blob: Blob | null = await new Promise((res) => { cv.toBlob((b) => res(b), 'image/png'); });
+        if (!blob) { setFlash('مقدرتش أطلع الصورة'); return; }
+        const file = new File([blob], 'boda-' + Date.now() + '.png', { type: 'image/png' });
+        const nav: any = navigator;
+        if (nav && nav.canShare && nav.canShare({ files: [file] })) {
+            try { await nav.share({ files: [file] }); setFlash('اتبعتت'); return; } catch (e) { /* he cancelled or refused: fall back to a download */ }
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = file.name;
+        a.click();
+        window.setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) { /* gone */ } }, 5000);
+        setFlash('الرد اتحفظ كصورة');
     };
 
     const putClip = async (id: string, blob: Blob) => {
@@ -1248,6 +1315,13 @@ export function App() {
                 </div>
             </div>
             <div className="top-actions">
+            <button type="button" className={'icon-btn' + (musicOpen ? ' on' : '')} onClick={() => setMusicOpen((v) => !v)} aria-label="أغاني">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" strokeWidth="1.7" />
+                    <circle cx="12" cy="12" r="2" fill="currentColor" />
+                    <path d="M12 3.6v4M12 16.4v4M3.6 12h4M16.4 12h4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+                </svg>
+            </button>
             <button type="button" className="icon-btn" onClick={() => setPalette(true)} aria-label="أوامر سريعة">
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                     <path d="M13 3 4 14h6l-1 7 9-11h-6z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
@@ -1269,6 +1343,7 @@ export function App() {
         </header>
 
         <section className="card chat-card">
+            {musicOpen ? <MusicSection onBack={() => setMusicOpen(false)} /> : (
             <div className="chat" dir="rtl">
                 <div className="msgs" ref={boxRef} onScroll={onScrollBox} aria-live="polite">
                     {msgs.length === 0 && (
@@ -1325,6 +1400,7 @@ export function App() {
                                     <div className="msg-actions">
                                         <button type="button" className="ghost tiny" onClick={() => doCopy(m.text, 'الرد')}>نسخ</button>
                                         <button type="button" className="ghost tiny" onClick={() => shareMsg(m.text)}>مشاركة</button>
+                                        <button type="button" className="ghost tiny" onClick={() => { shareAsImage(m.text); }}>صورة</button>
                                         <button type="button" className="ghost tiny" onClick={() => { sayReply(m.text, midOf(m, i)); }}>اقرأ{keptAudio.indexOf(midOf(m, i)) >= 0 ? ' ✓' : ''}</button>
                                         <button type="button" className="ghost tiny" onClick={() => { if (busy) return; runAsk(msgs.slice(0, i + 1).concat([{ role: 'user' as const, text: 'اشرح نفس الفكرة دي أبسط وأقصر، بعربي مصري واضح، ومن غير أي معلومة جديدة:\n' + m.text }]), 'direct'); }}>أبسط</button>
                                         <button type="button" className="ghost tiny" onClick={() => { if (busy) return; const head = m.text.slice(0, 80); const latin = /[a-zA-Z]/.test(head) && !/[\u0621-\u064A]/.test(head); runAsk(msgs.slice(0, i + 1).concat([{ role: 'user' as const, text: (latin ? 'ترجم الرد ده للعربي المصري في سطرين بالكتير:\n' : 'Translate this reply into natural English, two lines at most:\n') + m.text }]), 'direct'); }}>ترجم</button>
@@ -1473,6 +1549,7 @@ export function App() {
                     <span className="mem-where">{store.available ? 'محفوظة على الجهاز' : 'في الجلسة بس (مفيش تخزين)'}</span>
                 </div>
             </div>
+            )}
         </section>
 
         <section className="card facts">
@@ -1567,7 +1644,7 @@ export function App() {
                         item says plainly that it is not ready instead of opening an empty page. */}
                     <div className="side-tools" aria-label="أقسام التطبيق">
                         <button type="button" className="seg-b on">الشات</button>
-                        <button type="button" className="seg-b" disabled title="قسم الأغاني لسه بيتجهز">الأغاني · قريب</button>
+                        <button type="button" className={'seg-b' + (musicOpen ? ' on' : '')} onClick={() => { setMusicOpen(true); setSideOpen(false); }}>الأغاني</button>
                     </div>
                     <input className="side-search" value={convQuery} onChange={(e) => setConvQuery(e.target.value)}
                         placeholder="دوّر في محادثاتك…" aria-label="دوّر في المحادثات" />
