@@ -7,7 +7,7 @@ import type { Passage } from './search';
 import { VOICES, askMic, listen, micPermission, speak, speechInSupported, speechOutSupported, stopSpeaking, type Listener } from './voice';
 import { BODA0_LINE, MODELS, MODEL_NOTE, modelById } from './models';
 import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
-import { generateImage, isImageRequest } from './images';
+import { editImage, generateImage, isImageRequest } from './images';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -608,6 +608,16 @@ export function App() {
                 const next = msgs.concat([{ role: 'user' as const, text: q, image: dataUrl }]);
                 setMsgs(next);
                 scrollDown();
+                if (isImageRequest(q)) {
+                    // A picture plus an instruction is an edit, not a description.
+                    return editImage(dataUrl, q)
+                        .then((url) => {
+                            setMsgs(next.concat([{ role: 'assistant' as const, text: 'الصورة بعد التعديل جاهزة.', image: url, model: modelById(settingsRef.current.model).name }]));
+                        })
+                        .catch(() => {
+                            setMsgs(next.concat([{ role: 'assistant' as const, text: 'مش قادر أعدّل الصورة دلوقتي. جرّب تاني بعد شوية.', model: modelById(settingsRef.current.model).name }]));
+                        });
+                }
                 return describeImage(dataUrl, q).then((a) => {
                     setMsgs(next.concat([{ role: 'assistant' as const, text: a.text }]));
                     setMeta({ provider: a.provider, ms: a.ms, notes: a.notes, sources: [], route: a.route });
