@@ -3,7 +3,7 @@
 // Wikipedia and DuckDuckGo lookups. The model writes; the sources carry the facts.
 import { contextBlock, searchWeb, type Passage } from './search';
 
-export type Msg = { role: 'user' | 'assistant'; text: string; image?: string; reasoning?: string };
+export type Msg = { role: 'user' | 'assistant'; text: string; image?: string; reasoning?: string; model?: string };
 
 type Provider = {
     id: string;
