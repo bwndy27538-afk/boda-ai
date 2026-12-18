@@ -12,6 +12,36 @@ import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 // speaking plays the answer back, error means the microphone did not open.
 type VoicePhase = 'idle' | 'listening' | 'thinking' | 'speaking' | 'error';
 
+// A short two-tone chime built in the browser: no audio file, no request.
+function chime(): void {
+    try {
+        const w = window as any;
+        const Ctx = w.AudioContext || w.webkitAudioContext;
+        if (!Ctx) return;
+        const ac = new Ctx();
+        const now = ac.currentTime;
+        [880, 1180].forEach((freq, i) => {
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.0001, now + i * 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.12 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.12 + 0.16);
+            osc.connect(gain); gain.connect(ac.destination);
+            osc.start(now + i * 0.12); osc.stop(now + i * 0.12 + 0.2);
+        });
+        window.setTimeout(() => { try { ac.close(); } catch (e) { /* already closed */ } }, 700);
+    } catch (e) { /* no audio here */ }
+}
+
+function buzz(ms: number): void {
+    try {
+        const n = navigator as any;
+        if (n && typeof n.vibrate === 'function') n.vibrate(ms);
+    } catch (e) { /* no haptics here */ }
+}
+
 // Every line gets its own direction, so an English sentence inside an Arabic reply reads
 // left to right instead of having its words reordered by the right-to-left paragraph.
 function TextLines({ text }: { text: string }) {
@@ -207,6 +237,14 @@ export function App() {
         micPermission().then(setMicWhere);
     }, []);
 
+    // Accent and text size are attributes on the document, so every surface follows them.
+    React.useEffect(() => {
+        document.documentElement.setAttribute('data-accent', settings.accent || 'blood');
+        document.documentElement.setAttribute('data-size', settings.size || 'm');
+        document.documentElement.setAttribute('dir', 'rtl');
+        document.documentElement.setAttribute('lang', 'ar');
+    }, [settings.accent, settings.size]);
+
     React.useEffect(() => {
         saveHistory(msgs);
         if (!msgs.length) return;
@@ -391,12 +429,14 @@ export function App() {
         }]);
         const fast = settingsRef.current.model === 'flash';
         const reasoning = think && !fast
-            ? ask(thinkTurn, { mode: 'direct', preferred: settings.preferred }).then((a) => a.text.trim()).catch(() => '')
+            ? ask(thinkTurn, { mode: 'direct', preferred: settings.preferred, lang: settingsRef.current.lang }).then((a) => a.text.trim()).catch(() => '')
             : Promise.resolve('');
         reasoning
-            .then((why) => ask(base, { mode, preferred: settings.preferred }).then((a) => ({ a, why })))
+            .then((why) => ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }).then((a) => ({ a, why })))
             .then(({ a, why }) => {
                 setMsgs(base.concat([{ role: 'assistant' as const, text: a.text, reasoning: why || undefined, model: modelById(settingsRef.current.model).name }]));
+                if (settingsRef.current.sound) chime();
+                if (settingsRef.current.haptics) buzz(18);
                 if (voiceOpenRef.current || fromVoice) {
                     setVoiceBot(a.text);
                     setPhase('speaking');
@@ -457,6 +497,7 @@ export function App() {
             return;
         }
         setDraft('');
+        if (settings.haptics) buzz(10);
         const next = msgs.concat([{ role: 'user' as const, text }]);
         setMsgs(next);
         const mode: 'auto' | 'search' | 'direct' = m.id === 'search' ? 'search' : m.id === 'flash' ? 'direct' : (forceSearch ? 'search' : settings.mode);
@@ -498,7 +539,10 @@ export function App() {
     };
 
     const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if (e.key !== 'Enter') return;
+        const withMod = e.ctrlKey || e.metaKey;
+        const shouldSend = settings.enterSend ? (!e.shiftKey || withMod) : withMod;
+        if (shouldSend) {
             e.preventDefault();
             send();
         }
@@ -1068,6 +1112,54 @@ export function App() {
                                 ? 'صلاحية المايك مقفولة للموقع ده. ' + 'دوس على علامة القفل جنب اللينك ← الأذونات ← الميكروفون ← سماح.'
                                 : 'صلاحية المايك لسه مش مطلوبة. أول ما تدوس «إملاء» أو «وضع الصوت» المتصفح هيسألك.')}</p>
                         {micNote ? <p className="hint">{iso(micNote)}</p> : null}
+                    </div>
+
+                    <div className="field">
+                        <p className="label">درجة اللون</p>
+                        <div className="seg">
+                            {([['blood', 'دمائي'], ['deep', 'نبيتي غامق'], ['fire', 'ناري'], ['crimson', 'قرمزي']] as const).map(([id, name]) => (
+                                <button key={id} type="button" className={'seg-b' + (settings.accent === id ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, accent: id })}>{iso(name)}</button>
+                            ))}
+                        </div>
+                        <p className="label" style={{ marginTop: 12 }}>حجم الخط</p>
+                        <div className="seg">
+                            {([['s', 'صغير'], ['m', 'عادي'], ['l', 'كبير']] as const).map(([id, name]) => (
+                                <button key={id} type="button" className={'seg-b' + (settings.size === id ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, size: id })}>{iso(name)}</button>
+                            ))}
+                        </div>
+                        <p className="hint">{iso('الدرجة بتغيّر لون الزراير والدواير والنور في الصفحة كلها، والحجم بيكبّر كلام المحادثة وخانة الكتابة.')}</p>
+                    </div>
+
+                    <div className="field">
+                        <p className="label">لغة الرد</p>
+                        <div className="seg">
+                            {([['ar', 'عربي'], ['en', 'إنجليزي'], ['auto', 'زي ما السؤال']] as const).map(([id, name]) => (
+                                <button key={id} type="button" className={'seg-b' + (settings.lang === id ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, lang: id })}>{iso(name)}</button>
+                            ))}
+                        </div>
+                        <p className="hint">{iso('الإجابة بتتكتب باللغة اللي تختارها، مهما كانت لغة سؤالك.')}</p>
+                    </div>
+
+                    <div className="field">
+                        <p className="label">الإرسال والتنبيه</p>
+                        <div className="seg">
+                            <button type="button" className={'seg-b' + (settings.enterSend ? ' on' : '')}
+                                onClick={() => setSettings({ ...settings, enterSend: !settings.enterSend })}>
+                                {settings.enterSend ? 'Enter يرسل' : 'Ctrl+Enter يرسل'}
+                            </button>
+                            <button type="button" className={'seg-b' + (settings.sound ? ' on' : '')}
+                                onClick={() => { const v = !settings.sound; setSettings({ ...settings, sound: v }); if (v) chime(); }}>
+                                {settings.sound ? 'نغمة الرد مفتوحة' : 'نغمة الرد مقفولة'}
+                            </button>
+                            <button type="button" className={'seg-b' + (settings.haptics ? ' on' : '')}
+                                onClick={() => { const v = !settings.haptics; setSettings({ ...settings, haptics: v }); if (v) buzz(20); }}>
+                                {settings.haptics ? 'الاهتزاز مفتوح' : 'الاهتزاز مقفول'}
+                            </button>
+                        </div>
+                        <p className="hint">{iso('لو قفلت Enter، الإرسال بيبقى بـ Ctrl+Enter عشان تكتب براحتك. النغمة والاهتزاز بيشتغلوا لما الرد يوصل.')}</p>
                     </div>
 
                     <div className="field">
