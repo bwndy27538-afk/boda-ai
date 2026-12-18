@@ -1,5 +1,5 @@
 import React from 'react';
-import { ask, capState, describeImage, providersInfo, type Msg } from './providers';
+import { ask, capState, describeImage, type Msg } from './providers';
 import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveConvs, saveHistory, saveSettings, type Conv, type Settings } from './memory';
 import { ar, countLabel, dirOf, iso } from './bidi';
 import { MARK_SVG } from './logo';
@@ -664,7 +664,6 @@ export function App() {
     const lastReply = [...msgs].reverse().find((m) => m.role === 'assistant');
     const left = capState().left;
     const cap = capState().cap;
-    const providers = providersInfo();
     const transcript = msgs.map((m) => (m.role === 'user' ? 'أنا: ' : '𝐵𝑜𝑑𝑎: ') + m.text).join('\n');
     const asked = msgs.filter((m) => m.role === 'user').length;
 
@@ -755,13 +754,10 @@ export function App() {
                         <p className="meta">
                             {meta.route === 'search' ? 'مسار: بحث في الويب + مصادر'
                                 : meta.route === 'image' ? 'مسار: وصف صورة'
-                                    : 'مسار: جاوب مباشرة من غير بحث'} · كتبها <b>{iso(meta.provider)}</b> · {meta.cached ? 'من الكاش' : iso(ar(Number((meta.ms / 1000).toFixed(1))) + ' ثانية')}
+                                    : 'مسار: جاوب مباشرة من غير بحث'} · {meta.cached ? 'من الكاش' : iso(ar(Number((meta.ms / 1000).toFixed(1))) + ' ثانية')}
                         </p>
                         {meta.route === 'direct' && (
                             <button type="button" className="ghost" onClick={sendAgain}>دوّر على مصادر للسؤال ده</button>
-                        )}
-                        {meta.notes && meta.notes.length > 0 && (
-                            <p className="note">{iso('خدمات اتخطت: ' + meta.notes.join(' · '))}</p>
                         )}
                         {meta.sources && meta.sources.length > 0 ? (
                             <div className="srcs">
@@ -868,13 +864,16 @@ export function App() {
         </section>
 
         <section className="card facts">
-            <div><span>الكتابة</span><b>{iso(providers.map((p) => p.label).join(' ثم '))}</b></div>
-            <div><span>مصادر البحث</span><b>{iso('ar.wikipedia.org · en.wikipedia.org · api.duckduckgo.com')}</b></div>
-            <div><span>الصور</span><b>{iso('موديلات nvidia على Kilo ثم GrexLabs')}</b></div>
+            <div><span>الكتابة</span><b>{iso('محرك 𝐵𝑜𝑑𝑎')}</b></div>
+            <div><span>مصادر البحث</span><b>{iso('بحث في الويب مع لينكات المصادر')}</b></div>
+            <div><span>الصور</span><b>{iso('قراءة الصور')}</b></div>
             <div><span>مفتاح أو حساب</span><b>مش مطلوب</b></div>
         </section>
 
-        <footer className="foot">نسخة تجريبية ليك أنت. مفيش دفع، مفيش حساب، ومفيش حاجة من كلامك بتتخزن عندنا.</footer>
+        <footer className="foot">
+            <span>نسخة تجريبية ليك أنت. مفيش دفع، مفيش حساب، ومفيش حاجة من كلامك بتتخزن عندنا.</span>
+            <a className="foot-contact" href="https://wa.me/201147736503?text=%D8%AC%D8%A7%D9%8A%D9%84%D9%83%20%D9%85%D9%86%20%F0%9D%90%B5%F0%9D%91%9C%F0%9D%91%91%F0%9D%91%8E%20%F0%9D%91%8A%20%D9%82%D9%84%D8%A8%D9%8A" target="_blank" rel="noreferrer">{iso('تواصل مع المطوّر')}</a>
+        </footer>
 
         {art && (
             <section className="art" aria-label="لوحة العمل">
@@ -1070,6 +1069,15 @@ export function App() {
                         <button type="button" className="icon-btn" onClick={() => setPanel(false)} aria-label="اقفل">✕</button>
                     </div>
 
+                    <div className="field contact-field">
+                        <p className="label">تواصل مع المطوّر</p>
+                        <a className="contact-btn" href="https://wa.me/201147736503?text=%D8%AC%D8%A7%D9%8A%D9%84%D9%83%20%D9%85%D9%86%20%F0%9D%90%B5%F0%9D%91%9C%F0%9D%91%91%F0%9D%91%8E%20%F0%9D%91%8A%20%D9%82%D9%84%D8%A8%D9%8A" target="_blank" rel="noreferrer">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-5.3A8.5 8.5 0 1 1 21 11.5z" /></svg>
+                            {iso('كلّم 𝐵𝑜𝑑𝑎 على واتساب')}
+                        </a>
+                        <p className="hint">{iso('بيفتحلك محادثة واتساب مع مطوّر التطبيق، والرسالة مكتوبة جاهزة.')}</p>
+                    </div>
+
                     <div className="field">
                         <p className="label">طريقة الإجابة</p>
                         <div className="seg">
@@ -1105,7 +1113,7 @@ export function App() {
                             ? 'المتصفح ده مش بيدعم تحويل الكلام. افتح اللينك في كروم على أندرويد.'
                             : !speechOutSupported()
                                 ? 'المتصفح بيدعم الكلام، بس مش بيدعم تشغيل الصوت.'
-                                : '«إملاء» بيحول كلامك لكتابة في خانة الرسالة، وانت تعدّلها قبل ما تبعتها. «وضع الصوت» شاشة كاملة بتسمعك وترد عليك بصوت وتفضل تسمعك لوحدها. الأصوات دي مش أصوات جوجل.'}</p>
+                                : '«إملاء» بيحول كلامك لكتابة في خانة الرسالة، وانت تعدّلها قبل ما تبعتها. «وضع الصوت» شاشة كاملة بتسمعك وترد عليك بصوت وتفضل تسمعك لوحدها.'}</p>
                         <p className="hint">{iso(micWhere === 'granted'
                             ? 'صلاحية المايك مفتوحة للموقع ده.'
                             : micWhere === 'denied'
@@ -1191,19 +1199,6 @@ export function App() {
                     </div>
 
                     <div className="field">
-                        <p className="label">الخدمة المفضلة للكتابة</p>
-                        <div className="seg">
-                            <button type="button" className={'seg-b' + (settings.preferred === 'auto' ? ' on' : '')}
-                                onClick={() => setSettings({ ...settings, preferred: 'auto' })}>تلقائي</button>
-                            {providers.map((p) => (
-                                <button key={p.id} type="button" className={'seg-b' + (settings.preferred === p.id ? ' on' : '')}
-                                    onClick={() => setSettings({ ...settings, preferred: p.id })}>{iso(p.label)}</button>
-                            ))}
-                        </div>
-                        <p className="hint">لو الخدمة المختارة وقعت، اللي بعدها بتكمل لوحدها.</p>
-                    </div>
-
-                    <div className="field">
                         <p className="label">العداد</p>
                         <div className="bar"><span style={{ width: Math.round((left / cap) * 100) + '%' }} /></div>
                         <p className="hint">{iso(ar(left) + ' من ' + ar(cap) + ' رسالة فاضلة في الساعة على الجهاز ده.')}</p>
@@ -1231,12 +1226,12 @@ export function App() {
 
                     <div className="field">
                         <p className="label">اقرأ ده قبل ما تعتمد عليه</p>
-                        <p className="hint">{iso('الإجابات بتتكتب بخدمات AI مجانية، وممكن توقف في أي وقت. البحث من ويكيبيديا وDuckDuckGo بس، ومتفوتش فيها بيانات شخصية.')}</p>
+                        <p className="hint">{iso('الإجابات ممكن توقف لحظة لو النت قطع أو حصلت مشكلة، وساعتها جرّب تاني. متفوتش بيانات شخصية حساسة.')}</p>
                     </div>
 
                     <div className="field">
-                        <p className="label">الخدمات</p>
-                        <p className="hint">{iso(providers.map((p) => p.label).join(' ثم ') + ' للكتابة، وموديلات nvidia للصور. كلها مجانية ومن غير مفتاح.')}</p>
+                        <p className="label">عن التطبيق</p>
+                        <p className="hint">{iso('𝐵𝑜𝑑𝑎 مساعد عربي بيكتب ويبحث ويجيب المصادر ويقرا الصور ويتكلم. مطوّره 𝐵𝑜𝑑𝑎، وكل حاجة هنا من صنعه.')}</p>
                     </div>
                 </div>
             </div>
