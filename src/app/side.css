@@ -246,3 +246,56 @@
     font-weight: 700; color: #fff; cursor: pointer; background: linear-gradient(180deg, #d8152f, #a80d22);
     box-shadow: 0 10px 26px rgba(195, 18, 43, .35);
 }
+
+/* ---- Composer, rebuilt after his phone screenshot -------------------------------
+   The chips live on their own line above the box, so the thinking and search toggles
+   can never be squeezed on top of the mic: they scroll sideways instead. The bottom
+   row holds only the plus button on one side and mic + send pinned on the other. */
+.composer-inner { display: flex; flex-direction: column; }
+.chips-row {
+    display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+    overflow-x: auto; overflow-y: hidden; padding: 3px 4px 1px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.chips-row::-webkit-scrollbar { display: none; }
+.chips-row .tg { flex: 0 0 auto; white-space: nowrap; }
+.composer-row { display: flex; align-items: center; gap: 8px; padding: 1px 2px; }
+.composer-gap { flex: 1 1 auto; min-width: 0; }
+.composer-row > .plus-wrap,
+.composer-row > .mic-round,
+.composer-row > .send-round { flex: 0 0 auto; }
+.mic-round {
+    width: 34px; height: 34px; padding: 0; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.mic-round svg { width: 17px; height: 17px; }
+@media (max-width: 520px) {
+    .chips-row { gap: 5px; padding: 2px 3px 0; }
+    .chips-row .tg { padding: 5px 9px; font-size: 12px; }
+    /* the composer grew a line, so the thread keeps a little more room underneath */
+    .msgs { padding-bottom: 236px; }
+}
+@media (max-width: 380px) {
+    .chips-row .tg { padding: 4px 8px; font-size: 11.5px; }
+    .mic-round { width: 32px; height: 32px; }
+}
+
+/* Install steps: a sheet with the real browser steps, opened when the browser has no
+   install prompt to give. No dead button anywhere. */
+.inst-sheet {
+    position: fixed; inset: 0; z-index: 320; display: flex; align-items: flex-end;
+    justify-content: center; background: rgba(5, 4, 7, .74);
+}
+.inst-card {
+    width: 100%; max-width: 470px; padding: 20px 20px 26px;
+    background: #14101a; border: 1px solid var(--line-2); border-bottom: 0;
+    border-radius: 24px 24px 0 0; box-shadow: 0 -22px 60px rgba(0, 0, 0, .6);
+}
+.inst-card h3 { margin: 0 0 6px; font-size: 17px; color: #fff; }
+.inst-card ol { margin: 8px 0 0; padding-inline-start: 20px; color: var(--ink-2); font-size: 13.5px; line-height: 1.95; }
+.inst-ok {
+    width: 100%; margin-top: 18px; padding: 12px; border-radius: 14px;
+    border: 1px solid rgba(195, 18, 43, .8); background: #c3122b; color: #fff;
+    font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.inst-ok:hover { background: #d8152f; }
