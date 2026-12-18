@@ -538,7 +538,13 @@ export function App() {
             setErr('');
             setMeta(null);
             scrollDown();
-            generateImage(text)
+            // The picture itself is made from an English description of what he asked for: the
+            // Arabic request word for word is what produced the wrong subject.
+            ask([{ role: 'user' as const, text: 'حوّل الطلب ده لوصف صورة بالإنجليزي، كلمات مفتاحية بس من غير جملة ولا شرح: ' + text }],
+                { mode: 'direct', lang: 'en', preferred: settingsRef.current.preferred })
+                .then((a) => (a.text || '').replace(/["\n]/g, ' ').trim().slice(0, 200) || text)
+                .catch(() => text)
+                .then((en) => generateImage(en))
                 .catch(() => new Promise<string>((res, rej) => {
                     window.setTimeout(() => { generateImage(text).then(res).catch(rej); }, 1200);
                 }))
