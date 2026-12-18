@@ -1,7 +1,7 @@
 // Image generation goes to Boda's own Cloudflare Worker and nowhere else. A keyless public
 // generator was tried and rejected: it watermarked the picture and ignored the prompt, and a
 // wrong picture under his name is worse than an honest refusal.
-export const IMAGE_WORKER = 'https://boda-ai.boda-host.workers.dev';
+export const IMAGE_WORKER = 'https://boda-ai-api.pages.dev';
 
 const VERBS = ['انشئ', 'أنشئ', 'انشي', 'أنشي', 'انشاء', 'إنشاء', 'اعمل', 'أعمل', 'اعملي', 'أعملي', 'اعمللي',
     'صمم', 'صممي', 'صمملي', 'ارسم', 'ارسمي', 'ارسملي', 'ولد', 'ولّد', 'ولدي', 'تخيل', 'خيال', 'صورلي',
@@ -45,16 +45,17 @@ async function readImage(r: Response): Promise<string> {
     if (typeof url === 'string' && /^https?:\/\//.test(url)) return url;
     const b64 = data && (data.image || data.b64 || data.base64);
     if (typeof b64 === 'string' && b64.length > 500) {
-        return 'data:image/png;base64,' + b64.replace(/^data:image\/\w+;base64,/, '');
+        if (b64.indexOf('data:') === 0) return b64;
+        return 'data:image/jpeg;base64,' + b64;
     }
     throw new Error('no image in the answer');
 }
 
-async function callWorker(path: string, payload: any): Promise<string> {
+async function callWorker(payload: any): Promise<string> {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), 60000);
     try {
-        const r = await fetch(endpoint() + path, {
+        const r = await fetch(endpoint() + '/', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
@@ -68,9 +69,10 @@ async function callWorker(path: string, payload: any): Promise<string> {
 }
 
 export async function generateImage(prompt: string): Promise<string> {
-    return callWorker('/image', { prompt: String(prompt || '').slice(0, 400) });
+    return callWorker({ prompt: String(prompt || '').slice(0, 400), width: 768, height: 768 });
 }
 
+// The same endpoint edits: the picture plus the instruction as the prompt.
 export async function editImage(image: string, instruction: string): Promise<string> {
-    return callWorker('/edit', { image, instruction: String(instruction || '').slice(0, 400) });
+    return callWorker({ image, prompt: String(instruction || '').slice(0, 400) });
 }
