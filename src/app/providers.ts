@@ -2,6 +2,7 @@
 // No accounts, no keys: free keyless endpoints called from the browser, plus CORS-enabled
 // Wikipedia and DuckDuckGo lookups. The model writes; the sources carry the facts.
 import { contextBlock, searchWeb, type Passage } from './search';
+import { IDENTITY_RULE } from './identity';
 
 export type Msg = { role: 'user' | 'assistant'; text: string; image?: string; reasoning?: string; model?: string };
 
@@ -73,6 +74,7 @@ const VISION_PROVIDERS: Provider[] = [
 ];
 
 const VISION_SYSTEM = [
+    IDENTITY_RULE,
     'أنت بتوصف صورة للمستخدم بالعربي المصري الواضح.',
     'قول الصورة فيها إيه: الأشكال والألوان والحيوانات أو الناس أو الحاجات اللي فيها، وأي كلام مكتوب جواها اكتبه زي ما هو.',
     'من سطرين لتلاتة، من غير مقدمات ولا خاتمة، ومن غير ماركداون ولا قوائم.',
@@ -80,6 +82,7 @@ const VISION_SYSTEM = [
 ].join(' ');
 
 const SYSTEM = [
+    IDENTITY_RULE,
     'أنت كاتب عربي فقط. عندك مقتطفات من مصادر تحت، وهي المصدر الوحيد للحقائق.',
     'استخدم المعلومات اللي في المقتطفات بس. ممنوع تزوّد معلومة من دماغك أو تخمّن.',
     'اكتب من سطرين لتلاتة، عربي واضح ومباشر، من غير مقدمات ولا خاتمة.',
@@ -89,6 +92,7 @@ const SYSTEM = [
 ].join(' ');
 
 const DIRECT_SYSTEM = [
+    IDENTITY_RULE,
     'أنت مساعد عربي. السؤال ده سؤال عادي، جاوب من معرفتك العامة.',
     'اكتب من سطرين لتلاتة، عربي واضح ومباشر، من غير مقدمات ولا خاتمة.',
     'ممنوع قوائم مرقّمة أو نقط إلا لو المستخدم طلب قائمة صراحةً.',
