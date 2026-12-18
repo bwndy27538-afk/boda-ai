@@ -758,13 +758,14 @@ export function App() {
         reasoning
             .then((why) => ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }).then((a) => ({ a, why })))
             .then(({ a, why }) => {
-                setMsgs(base.concat([{ role: 'assistant' as const, text: a.text, reasoning: why || undefined, model: modelById(settingsRef.current.model).name }]));
+                const botMid = 'q' + Date.now().toString(36);
+                setMsgs(base.concat([{ role: 'assistant' as const, text: a.text, reasoning: why || undefined, model: modelById(settingsRef.current.model).name, mid: botMid }]));
                 if (settingsRef.current.sound) chime();
                 if (settingsRef.current.haptics) buzz(18);
                 if (voiceOpenRef.current || fromVoice) {
                     setVoiceBot(a.text);
                     setPhase('speaking');
-                    speak(a.text, settingsRef.current.voice)
+                    sayReply(a.text, botMid)
                         .catch((e: Error) => {
                             setVoiceErr(e.message || 'الصوت مش شغال');
                             setPhase('idle');
@@ -777,7 +778,7 @@ export function App() {
                             startVoiceListen();
                         });
                 } else if (settingsRef.current.voiceMode) {
-                    speak(a.text, settingsRef.current.voice).catch((e: Error) => setMicNote(e.message || 'الصوت مش شغال'));
+                    sayReply(a.text, botMid);
                 }
                 const found = findArtifact(a.text);
                 if (found) { setArt(found); setArtTab('preview'); }
