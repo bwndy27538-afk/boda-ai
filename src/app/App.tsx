@@ -1,5 +1,5 @@
 import React from 'react';
-import { ask, capState, describeImage, type Msg } from './providers';
+import { ask, describeImage, type Msg } from './providers';
 import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveConvs, saveHistory, saveSettings, type Conv, type Settings } from './memory';
 import { ar, countLabel, dirOf, iso } from './bidi';
 import { MARK_SVG } from './logo';
@@ -7,7 +7,7 @@ import type { Passage } from './search';
 import { VOICES, askMic, listen, micPermission, speak, speechInSupported, speechOutSupported, stopSpeaking, type Listener } from './voice';
 import { BODA0_LINE, MODELS, MODEL_NOTE, modelById } from './models';
 import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
-import { isEditAsk, makeImage, wantsImage } from './api';
+import { generateImage, isImageRequest } from './images';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -45,6 +45,19 @@ function buzz(ms: number): void {
 
 // Every line gets its own direction, so an English sentence inside an Arabic reply reads
 // left to right instead of having its words reordered by the right-to-left paragraph.
+// The name is drawn with the page's own font, not with special Unicode letters that some phones
+// render as a broken glyph.
+function renderBrand(line: string): React.ReactNode {
+    const parts = String(line).split('Boda');
+    if (parts.length === 1) return line;
+    const out: React.ReactNode[] = [];
+    parts.forEach((piece, i) => {
+        if (piece) out.push(<React.Fragment key={'p' + i}>{piece}</React.Fragment>);
+        if (i < parts.length - 1) out.push(<span className="brand" key={'b' + i}>Boda</span>);
+    });
+    return out;
+}
+
 function TextLines({ text }: { text: string }) {
     const lines = String(text || '').split('\n');
     return <>
@@ -54,7 +67,7 @@ function TextLines({ text }: { text: string }) {
             return (
                 <span className="txt" key={i} dir={d}
                     style={{ display: 'block', textAlign: d === 'ltr' ? 'left' : 'right' }}>
-                    {d === 'ltr' ? line : iso(line)}
+                    {renderBrand(d === 'ltr' ? line : iso(line))}
                 </span>
             );
         })}
@@ -189,7 +202,13 @@ export function App() {
     const [think, setThink] = React.useState<boolean>(() => loadSettings().think);
     const [forceSearch, setForceSearch] = React.useState<boolean>(() => loadSettings().search);
     const [convs, setConvs] = React.useState<Conv[]>(() => loadConvs());
-    const [currentId, setCurrentId] = React.useState<string>(() => 'c' + Date.now());
+    const [currentId, setCurrentId] = React.useState<string>(() => {
+        try { return window.localStorage.getItem('boda_last_conv_v1') || 'c' + Date.now(); } catch (e) { return 'c' + Date.now(); }
+    });
+    const scrollMapRef = React.useRef<Record<string, number>>((() => {
+        try { return JSON.parse(window.localStorage.getItem('boda_scroll_v1') || '{}') || {}; } catch (e) { return {}; }
+    })());
+    const scrollSaveRef = React.useRef<number>(0);
     const [sideOpen, setSideOpen] = React.useState(false);
     const [convQuery, setConvQuery] = React.useState('');
     const [art, setArt] = React.useState<Artifact | null>(null);
@@ -259,6 +278,31 @@ export function App() {
         });
     }, [msgs]);
     React.useEffect(() => { saveSettings(settings); }, [settings]);
+
+    React.useEffect(() => {
+        try { window.localStorage.setItem('boda_last_conv_v1', currentId); } catch (e) { /* storage refused */ }
+    }, [currentId]);
+
+    // Coming back to a long conversation puts him back where he stopped, not at the top.
+    React.useEffect(() => {
+        const y = scrollMapRef.current[currentId];
+        const t = window.setTimeout(() => {
+            const el = boxRef.current;
+            if (!el) return;
+            el.scrollTop = typeof y === 'number' ? y : el.scrollHeight;
+        }, 80);
+        return () => window.clearTimeout(t);
+    }, [currentId]);
+
+    const onScrollBox = () => {
+        const el = boxRef.current;
+        if (!el) return;
+        const now = Date.now();
+        if (now - scrollSaveRef.current < 400) return;
+        scrollSaveRef.current = now;
+        scrollMapRef.current[currentId] = el.scrollTop;
+        try { window.localStorage.setItem('boda_scroll_v1', JSON.stringify(scrollMapRef.current)); } catch (e) { /* storage refused */ }
+    };
 
     React.useEffect(() => {
         const onPrompt = (e: any) => { e.preventDefault(); setInstallEvt(e); };
@@ -485,6 +529,30 @@ export function App() {
             ]));
             return;
         }
+        if (isImageRequest(text)) {
+            setDraft('');
+            if (settings.haptics) buzz(10);
+            const next = msgs.concat([{ role: 'user' as const, text }]);
+            setMsgs(next);
+            setBusy(true);
+            setErr('');
+            setMeta(null);
+            scrollDown();
+            generateImage(text)
+                .catch(() => new Promise<string>((res, rej) => {
+                    window.setTimeout(() => { generateImage(text).then(res).catch(rej); }, 1200);
+                }))
+                .then((url) => {
+                    setMsgs(next.concat([{ role: 'assistant' as const, text: 'الصورة جاهزة. قوللي لو عايز أغيّر فيها حاجة.', image: url, model: m.name }]));
+                    if (settings.sound) chime();
+                    if (settings.haptics) buzz(18);
+                })
+                .catch(() => {
+                    setMsgs(next.concat([{ role: 'assistant' as const, text: 'مش قادر أطلع صورة دلوقتي. جرّب تاني بعد شوية.', model: m.name }]));
+                })
+                .finally(() => { setBusy(false); scrollDown(); });
+            return;
+        }
         if (m.id === 'boda0') {
             setDraft('');
             setMsgs(msgs.concat([
@@ -495,25 +563,6 @@ export function App() {
         }
         if (m.id === 'vision') {
             setErr('Vision بيشتغل على الصور: ارفع صورة من زرار +، واكتب سؤالك عليها. أو بدّل لـ Extra.');
-            return;
-        }
-
-        // A picture request is answered by Boda's own Worker, not by a text model.
-        if (wantsImage(text)) {
-            setDraft('');
-            if (settings.haptics) buzz(10);
-            const next = msgs.concat([{ role: 'user' as const, text }]);
-            setMsgs(next);
-            setBusy(true);
-            setErr('');
-            const t0 = Date.now();
-            makeImage(text)
-                .then((out) => {
-                    setMsgs(next.concat([{ role: 'assistant' as const, text: 'اتفضل، الصورة جاهزة.', image: out, model: m.name }]));
-                    setMeta({ provider: 'Boda', ms: Date.now() - t0, notes: [], sources: [], route: 'picture' });
-                })
-                .catch((e: Error) => setErr(e.message || 'الصور مش شغالة دلوقتي'))
-                .finally(() => { setBusy(false); scrollDown(); });
             return;
         }
         setDraft('');
@@ -549,13 +598,6 @@ export function App() {
                 const next = msgs.concat([{ role: 'user' as const, text: q, image: dataUrl }]);
                 setMsgs(next);
                 scrollDown();
-                if (isEditAsk(q)) {
-                    const t0 = Date.now();
-                    return makeImage(q, dataUrl).then((out) => {
-                        setMsgs(next.concat([{ role: 'assistant' as const, text: 'اتفضل، عدّلت الصورة.', image: out }]));
-                        setMeta({ provider: 'Boda', ms: Date.now() - t0, notes: [], sources: [], route: 'picture' });
-                    });
-                }
                 return describeImage(dataUrl, q).then((a) => {
                     setMsgs(next.concat([{ role: 'assistant' as const, text: a.text }]));
                     setMeta({ provider: a.provider, ms: a.ms, notes: a.notes, sources: [], route: a.route });
@@ -689,8 +731,6 @@ export function App() {
     };
 
     const lastReply = [...msgs].reverse().find((m) => m.role === 'assistant');
-    const left = capState().left;
-    const cap = capState().cap;
     const transcript = msgs.map((m) => (m.role === 'user' ? 'أنا: ' : '𝐵𝑜𝑑𝑎: ') + m.text).join('\n');
     const asked = msgs.filter((m) => m.role === 'user').length;
 
@@ -725,7 +765,7 @@ export function App() {
 
         <section className="card chat-card">
             <div className="chat" dir="rtl">
-                <div className="msgs" ref={boxRef} aria-live="polite">
+                <div className="msgs" ref={boxRef} onScroll={onScrollBox} aria-live="polite">
                     {msgs.length === 0 && (
                         <div className="empty">
                             <Mark size={56} />
@@ -735,7 +775,7 @@ export function App() {
                     {msgs.map((m, i) => (
                         <div key={i} className={'row ' + (m.role === 'user' ? 'is-user' : 'is-bot')}>
                             <div className="bubble">
-                                {m.image && <img className="thumb" src={m.image} alt="صورة" />}
+                                {m.image && <img className="thumb" src={m.image} alt="الصورة اللي بعتها" />}
                                 {m.reasoning && (
                                     <details className="reason" open>
                                         <summary>{iso('فكّر الأول — تفكير الموديل نفسه')}</summary>
@@ -780,9 +820,8 @@ export function App() {
                     <div className="meta-wrap">
                         <p className="meta">
                             {meta.route === 'search' ? 'مسار: بحث في الويب + مصادر'
-                                : meta.route === 'picture' ? 'مسار: صورة جديدة'
-                                    : meta.route === 'image' ? 'مسار: وصف صورة'
-                                        : 'مسار: جاوب مباشرة من غير بحث'} · {meta.cached ? 'من الكاش' : iso(ar(Number((meta.ms / 1000).toFixed(1))) + ' ثانية')}
+                                : meta.route === 'image' ? 'مسار: وصف صورة'
+                                    : 'مسار: جاوب مباشرة من غير بحث'} · {meta.cached ? 'من الكاش' : iso(ar(Number((meta.ms / 1000).toFixed(1))) + ' ثانية')}
                         </p>
                         {meta.route === 'direct' && (
                             <button type="button" className="ghost" onClick={sendAgain}>دوّر على مصادر للسؤال ده</button>
@@ -899,7 +938,7 @@ export function App() {
         </section>
 
         <footer className="foot">
-            <span>نسخة تجريبية ليك أنت. مفيش دفع، مفيش حساب، ومفيش حاجة من كلامك بتتخزن عندنا.</span>
+            <span>مفيش دفع، مفيش حساب، ومفيش حاجة من كلامك بتتخزن عندنا.</span>
             <a className="foot-contact" href="https://wa.me/201147736503?text=%D8%AC%D8%A7%D9%8A%D9%84%D9%83%20%D9%85%D9%86%20%F0%9D%90%B5%F0%9D%91%9C%F0%9D%91%91%F0%9D%91%8E%20%F0%9D%91%8A%20%D9%82%D9%84%D8%A8%D9%8A" target="_blank" rel="noreferrer">{iso('تواصل مع المطوّر')}</a>
         </footer>
 
@@ -1041,9 +1080,14 @@ export function App() {
                         <span className="vm-ring r1" aria-hidden="true" />
                         <span className="vm-ring r2" aria-hidden="true" />
                         <span className="vm-core" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                                <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-                            </svg>
+                            <span className="vm-heart">
+                                <svg viewBox="0 0 32 32" aria-hidden="true">
+                                    <path d="M16 28S4 20.4 4 12.6C4 8.4 7.2 5 11.3 5c2.3 0 4 1 4.7 2.4C16.7 6 18.4 5 20.7 5 24.8 5 28 8.4 28 12.6 28 20.4 16 28 16 28z" fill="currentColor" />
+                                </svg>
+                            </span>
+                            <span className="vm-drop d1" />
+                            <span className="vm-drop d2" />
+                            <span className="vm-drop d3" />
                         </span>
                     </button>
                     <p className="vm-state">{iso(voicePhase === 'listening' ? 'بسمعك… اتكلم عادي'
@@ -1224,12 +1268,6 @@ export function App() {
                             </button>
                         </div>
                         <p className="hint">ده الوضع اللي الصفحة بتفتح بيه كل مرة. وتقدر تغيّرهم من تحت خالص في أي وقت.</p>
-                    </div>
-
-                    <div className="field">
-                        <p className="label">العداد</p>
-                        <div className="bar"><span style={{ width: Math.round((left / cap) * 100) + '%' }} /></div>
-                        <p className="hint">{iso(ar(left) + ' من ' + ar(cap) + ' رسالة فاضلة في الساعة على الجهاز ده.')}</p>
                     </div>
 
                     <div className="field">
