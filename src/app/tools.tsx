@@ -480,10 +480,22 @@ function Qr() {
         setBusy(true); setNote('');
         try {
             const w = window as any;
-            if (!w.QRCode) await loadScript('https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js');
-            const lib = (window as any).QRCode;
-            if (!lib || !canvasRef.current) throw new Error('no lib');
-            await lib.toCanvas(canvasRef.current, q, { width: 480, margin: 2, color: { dark: '#0b0709', light: '#ffffff' } });
+            if (!w.qrcode) await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');
+            const gen = (window as any).qrcode;
+            const c = canvasRef.current;
+            if (!gen || !c) throw new Error('no lib');
+            const qr = gen(0, 'M');
+            qr.addData(q);
+            qr.make();
+            const url = qr.createDataURL(10, 4);
+            const img = new Image();
+            await new Promise((res, rej) => { img.onload = () => res(null); img.onerror = () => rej(new Error('bad qr')); img.src = url; });
+            const g = c.getContext('2d');
+            if (!g) throw new Error('no canvas');
+            g.fillStyle = '#ffffff';
+            g.fillRect(0, 0, c.width, c.height);
+            g.imageSmoothingEnabled = false;
+            g.drawImage(img, 0, 0, c.width, c.height);
         } catch (e) {
             setNote('مولّد الكود مش راضي ينزل دلوقتي. اتأكد من النت وجرّب تاني.');
         }
