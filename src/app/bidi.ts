@@ -13,6 +13,15 @@ export function iso(s: unknown): string {
     return ARABIC.test(t) ? '\u200F' + wrapped : wrapped;
 }
 
+// A whole Latin sentence inside an Arabic paragraph is laid out right-to-left and its words
+// come out reversed. Each line is therefore given its own direction.
+export function dirOf(text: string): 'ltr' | 'rtl' {
+    const t = String(text == null ? '' : text);
+    const latin = (t.match(/[A-Za-z]/g) || []).length;
+    const arabic = (t.match(/[\u0600-\u06FF]/g) || []).length;
+    return latin > arabic ? 'ltr' : 'rtl';
+}
+
 const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
 export function ar(n: number): string {
