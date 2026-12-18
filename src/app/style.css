@@ -647,3 +647,7 @@ body {
     display: inline-flex; align-items: center; gap: 5px;
 }
 .model-tag::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--blood); }
+
+/* a blank line inside a reply keeps its spacing when each line is its own block */
+.txtblock { display: block; }
+.bubble .txt-gap { display: block; height: 0.55em; }
