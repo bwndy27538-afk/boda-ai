@@ -31,3 +31,7 @@
 .shot { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .shot .thumb { margin: 0; }
 .shot .ghost.tiny { align-self: flex-start; }
+
+/* a newer build is waiting: one line at the top, one tap to take it */
+.upd { position: fixed; top: 0; left: 0; right: 0; z-index: 60; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 7px 12px; background: #2a0d10; border-bottom: 1px solid rgba(210,40,60,.45); color: #f7efee; font-size: 13px; }
+.upd button { flex: 0 0 auto; }
