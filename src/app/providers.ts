@@ -2,7 +2,6 @@
 // No accounts, no keys: free keyless endpoints called from the browser, plus CORS-enabled
 // Wikipedia and DuckDuckGo lookups. The model writes; the sources carry the facts.
 import { contextBlock, searchWeb, type Passage } from './search';
-import { API } from './api';
 import { IDENTITY_RULE } from './identity';
 
 export type Msg = { role: 'user' | 'assistant'; text: string; image?: string; reasoning?: string; model?: string };
@@ -16,14 +15,62 @@ type Provider = {
     maxTokens: number;
 };
 
-// The browser knows one address: Boda's own Worker. Which model answers, and who runs it,
-// stays behind that door, so nothing here can be read out of the bundle.
 const PROVIDERS: Provider[] = [
-    { id: 'boda', label: 'Boda', url: API + '/chat', model: '', timeoutMs: 45000, maxTokens: 500 },
+    {
+        id: 'kilo',
+        label: 'Kilo',
+        url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+        // Verified from the page today: z-ai/glm-5.3:free now answers 404 "unavailable model".
+        // This one returned a real Arabic sentence in 1.5s.
+        model: 'upstage/solar-mini-4-5-free',
+        timeoutMs: 25000,
+        maxTokens: 500,
+    },
+    {
+        id: 'kilo-nemotron',
+        label: 'Kilo (nemotron)',
+        url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+        model: 'nvidia/nemotron-3.5-lightning:free',
+        timeoutMs: 25000,
+        maxTokens: 500,
+    },
+    {
+        id: 'grex',
+        label: 'GrexLabs',
+        url: 'https://www.grexlabs.in/api/v1/chat/completions',
+        model: 'auto:free',
+        timeoutMs: 20000,
+        maxTokens: 500,
+    },
 ];
 
+// Models that actually take an image. Verified from the browser today: both send
+// Access-Control-Allow-Origin: * and answered a real picture in Arabic.
 const VISION_PROVIDERS: Provider[] = [
-    { id: 'boda-vl', label: 'Boda', url: API + '/vision', model: '', timeoutMs: 60000, maxTokens: 900 },
+    {
+        id: 'kilo-vl-nano',
+        label: 'Kilo (nemotron omni)',
+        url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+        model: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+        timeoutMs: 30000,
+        maxTokens: 900,
+    },
+    {
+        id: 'kilo-vl',
+        label: 'Kilo (nemotron VL)',
+        url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+        model: 'nvidia/nemotron-3.5-super-vl:free',
+        timeoutMs: 30000,
+        maxTokens: 900,
+    },
+    {
+        id: 'grex-vl',
+        label: 'GrexLabs (nemotron VL)',
+        url: 'https://www.grexlabs.in/api/v1/chat/completions',
+        model: 'nvidia/nemotron-3.5-super-vl:free',
+        timeoutMs: 30000,
+        maxTokens: 900,
+    },
 ];
 
 const VISION_SYSTEM = [
@@ -56,7 +103,7 @@ const DIRECT_SYSTEM = [
 const CACHE_TTL = 10 * 60 * 1000;
 
 // ---- intent routing: ordinary question vs lookup ----
-export type Route = 'direct' | 'search' | 'image' | 'picture';
+export type Route = 'direct' | 'search' | 'image';
 
 const SEARCH_WORDS = ['ابحث', 'ابحثلي', 'دور', 'دوّر', 'مصادر', 'مصدر', 'لينك', 'رابط', 'بحث', 'هاتلي', 'جيبلي'];
 const RECENT_WORDS = ['أحدث', 'احدث', 'سعر', 'أسعار', 'اسعار', 'نتيجة', 'نتائج', 'مباراة', 'ماتش',
@@ -77,12 +124,10 @@ export function isLookup(text: string): boolean {
 }
 
 const CACHE_MAX = 40;
-const HOURLY_CAP = 40;
 
 const cache = new Map<string, { at: number; value: Answer }>();
 const health = new Map<string, { at: number; ok: boolean }>();
-let windowStart = Date.now();
-let windowCount = 0;
+// No per-hour or per-day counter: a visitor can send as much as they like.
 
 export type Answer = {
     text: string;
@@ -113,13 +158,9 @@ function disabled(): string[] {
     }
 }
 
+// There is deliberately no limit here. If a route is busy the chain moves on to the next one.
 function capLeft(): number {
-    const now = Date.now();
-    if (now - windowStart > 60 * 60 * 1000) {
-        windowStart = now;
-        windowCount = 0;
-    }
-    return Math.max(0, HOURLY_CAP - windowCount);
+    return Number.POSITIVE_INFINITY;
 }
 
 function cacheKey(messages: Msg[]): string {
@@ -188,10 +229,16 @@ function wireMessages(messages: Msg[], keepImage?: string): any[] {
     return recent.map((m, i) => {
         const isLast = i === recent.length - 1;
         if (m.image && isLast && keepImage) {
-            return { role: m.role, text: m.text || 'وصّفلي الصورة دي', image: m.image };
+            return {
+                role: m.role,
+                content: [
+                    { type: 'text', text: m.text || 'وصّفلي الصورة دي' },
+                    { type: 'image_url', image_url: { url: m.image } },
+                ],
+            };
         }
         const text = m.image ? '[المستخدم بعت صورة] ' + (m.text || '') : m.text;
-        return { role: m.role, text: text };
+        return { role: m.role, content: text };
     });
 }
 
@@ -209,16 +256,24 @@ async function callOne(p: Provider, messages: Msg[], context: string, hasSources
         }
         if (lang === 'en') sys += '\nاكتب الرد كله بالإنجليزي.';
         else if (lang === 'ar') sys += '\nاكتب الرد كله بالعربي.';
+        const payload = {
+            model: p.model,
+            messages: [{ role: 'system', content: sys }].concat(wireMessages(messages)),
+            max_tokens: p.maxTokens,
+            temperature: 0.25,
+        };
         const r = await fetch(p.url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ system: sys, messages: wireMessages(messages), maxTokens: p.maxTokens }),
+            body: JSON.stringify(payload),
             signal: ctrl.signal,
         });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const json = await r.json();
-        const text = String((json && json.text) || '').trim();
+        const text = extract(json).trim();
         if (!text) throw new Error('رد فاضي');
+        const fin = json && json.choices && json.choices[0] && json.choices[0].finish_reason;
+        if (fin === 'length' && !/[.؟!،:]\s*$/.test(text)) throw new Error('رد مقطوع');
         return text;
     } finally {
         window.clearTimeout(timer);
@@ -232,9 +287,6 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
     const hit = cache.get(key);
     if (hit && Date.now() - hit.at < CACHE_TTL) {
         return Object.assign({}, hit.value, { cached: true });
-    }
-    if (capLeft() <= 0) {
-        throw new Error('وصلت لحد الرسايل في الساعة. جرّب بعد شوية.');
     }
     const off = disabled();
     const errors: string[] = [];
@@ -264,13 +316,22 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
     }
     const ctx = contextBlock(sources);
 
+    let skipHealth = false;
+    for (let pass = 0; pass < 2; pass += 1) {
+    if (pass === 1) {
+        // Every route just failed. Wait a moment and walk the whole chain again before
+        // telling him anything: one bad minute is not an outage.
+        skipHealth = true;
+        await new Promise((r) => window.setTimeout(r, 1500));
+        errors.push('محاولة تانية');
+    }
     for (const p of order(opts && opts.preferred)) {
         if (off.indexOf(p.id) >= 0) {
             errors.push(p.label + ': متوقف للاختبار');
             continue;
         }
         const h = health.get(p.id);
-        if (h && !h.ok && Date.now() - h.at < 20 * 1000) {
+        if (h && !h.ok && !skipHealth && Date.now() - h.at < 6 * 1000) {
             errors.push(p.label + ': فشل قبل كده');
             continue;
         }
@@ -299,7 +360,6 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
                     const t2 = shorten(clean(bare));
                     if (t2 && t2.replace(/\s/g, '').length >= 12) {
                         const ms2 = Date.now() - t0;
-                        windowCount += 1;
                         health.set(p.id, { at: Date.now(), ok: true });
                         return { text: t2, provider: p.label, ms: ms2, notes: errors.slice(), retried: true, sources: [], route: 'direct' as Route };
                     }
@@ -315,7 +375,6 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
                 continue;
             }
             const ms = Date.now() - t0;
-            windowCount += 1;
             health.set(p.id, { at: Date.now(), ok: true });
             // Only show the sources the answer actually leaned on.
             const cited = new Set<number>();
@@ -336,40 +395,52 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
             errors.push(p.label + ': ' + ((e as Error).message || 'فشل'));
         }
     }
+    }
     throw new Error('مش قادر أجيب رد دلوقتي. جرّب تاني بعد شوية.');
 }
 
 export async function describeImage(image: string, question: string): Promise<Answer> {
-    if (capLeft() <= 0) {
-        throw new Error('وصلت لحد الرسايل في الساعة. جرّب بعد شوية.');
+    const errors: string[] = [];
+    for (const p of VISION_PROVIDERS) {
+        const t0 = Date.now();
+        const ctrl = new AbortController();
+        const timer = window.setTimeout(() => ctrl.abort(), p.timeoutMs);
+        try {
+            const payload = {
+                model: p.model,
+                messages: [
+                    { role: 'system', content: VISION_SYSTEM },
+                    {
+                        role: 'user',
+                        content: [
+                            { type: 'text', text: question || 'وصّفلي الصورة دي بالعربي' },
+                            { type: 'image_url', image_url: { url: image } },
+                        ],
+                    },
+                ],
+                max_tokens: p.maxTokens,
+                temperature: 0.3,
+            };
+            const r = await fetch(p.url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+                signal: ctrl.signal,
+            });
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const json = await r.json();
+            const text = shorten(clean(extract(json)), 700);
+            if (!text) throw new Error('رد فاضي');
+            const fin = json && json.choices && json.choices[0] && json.choices[0].finish_reason;
+            if (fin === 'length' && !/[.؟!،:]\s*$/.test(text)) throw new Error('رد مقطوع');
+            return { text, provider: p.label, ms: Date.now() - t0, notes: errors.slice(), route: 'image' };
+        } catch (e) {
+            errors.push(p.label + ': ' + ((e as Error).message || 'فشل'));
+        } finally {
+            window.clearTimeout(timer);
+        }
     }
-    const t0 = Date.now();
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 60000);
-    try {
-        const r = await fetch(VISION_PROVIDERS[0].url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                system: VISION_SYSTEM,
-                question: question || 'وصّفلي الصورة دي بالعربي',
-                image: image,
-            }),
-            signal: ctrl.signal,
-        });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const json = await r.json();
-        const raw = String((json && json.text) || '');
-        const text = shorten(clean(raw), 700);
-        // A reply that cleans down to nothing is a failure, not an empty bubble on screen.
-        if (!text || text.replace(/\s/g, '').length < 6) throw new Error('رد فاضي');
-        windowCount += 1;
-        return { text, provider: 'Boda', ms: Date.now() - t0, notes: [], route: 'image' };
-    } catch (e) {
-        throw new Error('قراءة الصور واقفة دلوقتي. جرّب تاني بعد شوية.');
-    } finally {
-        window.clearTimeout(timer);
-    }
+    throw new Error('قراءة الصور واقفة دلوقتي. جرّب تاني بعد شوية.');
 }
 
 export function providersInfo() {
@@ -377,5 +448,5 @@ export function providersInfo() {
 }
 
 export function capState() {
-    return { left: capLeft(), cap: HOURLY_CAP };
+    return { left: capLeft(), cap: 0 };
 }
