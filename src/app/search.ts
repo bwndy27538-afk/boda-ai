@@ -3,6 +3,8 @@
 // and the DuckDuckGo Instant Answer API. General web search (SearXNG, Google, Bing) sends no
 // CORS headers, so it cannot be used from a page like this one.
 
+import { searchWorker } from './api';
+
 export type Passage = { title: string; url: string; text: string; publisher: string };
 
 const AR_API = 'https://ar.wikipedia.org/w/rest.php/v1/search/page';
@@ -202,7 +204,13 @@ export async function searchWeb(query: string): Promise<Passage[]> {
 
     // The live web search runs alongside the encyclopedic one, so a question about today has
     // somewhere real to land instead of falling back to the model's memory.
-    const livePromise = jinaSearch(raw);
+    const workerPromise = searchWorker(raw).then((hits) => hits.map((h) => ({
+        title: h.title,
+        url: h.url,
+        text: (h.title + '. ' + h.snippet).trim().slice(0, 700),
+        publisher: (() => { try { return new URL(h.url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })(),
+    })));
+    const livePromise = Promise.all([workerPromise, jinaSearch(raw)]).then(([a, b]) => (a && a.length ? a : b));
 
     let out: Passage[] = [];
     for (const q of attempts) {
