@@ -283,6 +283,7 @@ function cleanText(text: string): string {
         .replace(/\[#\]\([^)]*\)/g,'')
         .replace(/\[([^\]]*)\]\((?:https?:\/\/|\/)[^)]*\)/g,'$1')
         .replace(/^\s{0,3}#{1,6}\s*/gm,'')
+        .replace(/\s#{1,6}(?=\s)/g,' ')
         .replace(/`/g,'')
         .replace(/\*\*([^*]+)\*\*/g,'$1')
         .replace(/\s*\|\s*/g,' \u00b7 ')
