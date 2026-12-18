@@ -299,3 +299,10 @@
     font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
 }
 .inst-ok:hover { background: #d8152f; }
+
+/* The chip row runs off the edge on a narrow phone; the fade says "there is more this way"
+   instead of leaving a word sliced in half. */
+.chips-row {
+    mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 16px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 16px), transparent 100%);
+}
