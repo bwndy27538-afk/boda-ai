@@ -22,6 +22,37 @@ export function isImageRequest(text: string): boolean {
     return wants && about;
 }
 
+// With a photo attached, his own words decide what happens to it. A question about the
+// picture gets described; anything else is an instruction to change it, in his phrasing,
+// with no fixed wording and no required keywords.
+const ASK_WORDS = ['ايه', 'إيه', 'مين', 'كام', 'فين', 'ليه', 'لماذا', 'ازاي', 'إزاي', 'هل', 'وصف',
+    'وصفلي', 'اشرح', 'اشرحلي', 'حلل', 'اقرا', 'اقرأ', 'describe', 'what', 'who',
+    'where', 'why', 'how', 'explain', 'read'];
+export function isDescribeRequest(text: string): boolean {
+    const t = String(text || '').toLowerCase().replace(/[أإآ]/g, 'ا').trim();
+    if (!t) return true;
+    return ASK_WORDS.some((w) => t.indexOf(w.replace(/[أإآ]/g, 'ا')) >= 0);
+}
+
+// Saving the real file, not opening the data URL in a tab: fetch the bytes and hand the
+// browser a download with a name, which works on a phone and on a desktop.
+export async function saveImage(src: string, name?: string): Promise<void> {
+    let href = src;
+    try {
+        const r = await fetch(src);
+        const b = await r.blob();
+        href = URL.createObjectURL(b);
+    } catch (e) { /* fall back to the raw source */ }
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = name || ('boda-' + Date.now() + '.jpg');
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => { if (href.indexOf('blob:') === 0) URL.revokeObjectURL(href); }, 8000);
+}
+
 function endpoint(): string {
     try {
         const custom = window.localStorage.getItem('boda_image_endpoint');
