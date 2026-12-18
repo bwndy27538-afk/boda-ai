@@ -1,6 +1,7 @@
 // Voice: speech in through the browser's own recognition, speech out through a free keyless
 // text-to-speech service with real voice variety (Microsoft Edge voices, not Google's).
-// Everything degrades to "not available here" instead of breaking the text chat.
+// The microphone permission is asked for explicitly with getUserMedia before anything listens,
+// and every failure carries the sentence that tells the person what to do about it.
 
 export type Voice = { id: string; label: string };
 
@@ -24,6 +25,58 @@ export function speechInSupported(): boolean {
 export function speechOutSupported(): boolean {
     return typeof window !== 'undefined' && typeof window.Audio === 'function';
 }
+
+// ---- microphone permission ----------------------------------------------------------------
+// Chrome on Android asks once per origin. When it is refused, the only way back is the lock
+// icon in the address bar, so the refusal sentence says exactly that instead of "error".
+
+export type MicReason = 'granted' | 'denied' | 'no-device' | 'busy' | 'insecure' | 'unsupported' | 'error';
+export type MicResult = { ok: boolean; reason: MicReason; message: string };
+
+export const MIC_HOWTO = 'دوس على علامة القفل اللي جنب اللينك فوق ← الأذونات ← الميكروفون ← سماح، وبعدها اعمل ريفريش للصفحة وجرّب تاني.';
+
+export async function askMic(): Promise<MicResult> {
+    const w = window as any;
+    if (typeof w.isSecureContext === 'boolean' && !w.isSecureContext) {
+        return { ok: false, reason: 'insecure', message: 'المتصفح مش بيسمح بالمايك غير على https. افتح اللينك زي ما هو.' };
+    }
+    const md = w.navigator && w.navigator.mediaDevices;
+    if (!md || !md.getUserMedia) {
+        return { ok: false, reason: 'unsupported', message: 'المتصفح ده مش بيعرف يطلب المايك.' };
+    }
+    try {
+        const stream = await md.getUserMedia({ audio: true });
+        try { stream.getTracks().forEach((t: any) => t.stop()); } catch (e) { /* tracks already gone */ }
+        return { ok: true, reason: 'granted', message: '' };
+    } catch (e: any) {
+        const name = e && e.name ? String(e.name) : '';
+        if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') {
+            return { ok: false, reason: 'denied', message: 'المتصفح رفض المايك. ' + MIC_HOWTO };
+        }
+        if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') {
+            return { ok: false, reason: 'no-device', message: 'مفيش ميكروفون متوصل بالجهاز ده. لو بتجرب على كمبيوتر، وصّل مايك الأول.' };
+        }
+        if (name === 'NotReadableError' || name === 'TrackStartError') {
+            return { ok: false, reason: 'busy', message: 'المايك مشغول بتطبيق تاني. اقفله وجرّب تاني.' };
+        }
+        return { ok: false, reason: 'error', message: 'مشكلة في المايك' + (name ? ' (' + name + ')' : '') + '. ' + MIC_HOWTO };
+    }
+}
+
+// The browser's own record of the permission, when it exposes one.
+export async function micPermission(): Promise<'granted' | 'denied' | 'prompt' | 'unknown'> {
+    try {
+        const w = window as any;
+        if (!w.navigator || !w.navigator.permissions || !w.navigator.permissions.query) return 'unknown';
+        const st = await w.navigator.permissions.query({ name: 'microphone' });
+        const s = String(st && st.state ? st.state : '');
+        return s === 'granted' || s === 'denied' || s === 'prompt' ? s : 'unknown';
+    } catch (e) {
+        return 'unknown';
+    }
+}
+
+// ---- speech out ----------------------------------------------------------------------------
 
 // One request to the Space: it answers with a file URL we then fetch and play.
 async function synthesize(text: string, voiceId: string): Promise<string> {
@@ -62,6 +115,10 @@ export function stopSpeaking(): void {
     }
 }
 
+export function isSpeaking(): boolean {
+    return !!current;
+}
+
 // Speak the text and resolve when playback ends, so the hands-free loop can listen again.
 export async function speak(text: string, voiceId: string): Promise<void> {
     stopSpeaking();
@@ -83,10 +140,12 @@ export async function speak(text: string, voiceId: string): Promise<void> {
     if (current === audio) current = null;
 }
 
+// ---- speech in -----------------------------------------------------------------------------
+
 type ListenHandlers = {
     onPartial: (text: string) => void;
     onFinal: (text: string) => void;
-    onError: (message: string) => void;
+    onError: (message: string, code?: string) => void;
     onEnd: () => void;
 };
 
@@ -96,7 +155,7 @@ export function listen(handlers: ListenHandlers): Listener {
     const w = window as any;
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!Ctor) {
-        handlers.onError('المتصفح ده مش بيدعم الكلام. جرّب كروم على أندرويد.');
+        handlers.onError('المتصفح ده مش بيدعم تحويل الكلام لكلام مكتوب. جرّب كروم على أندرويد.', 'unsupported');
         return { stop: () => undefined };
     }
     const rec = new Ctor();
@@ -105,6 +164,7 @@ export function listen(handlers: ListenHandlers): Listener {
     rec.continuous = false;
     rec.maxAlternatives = 1;
     let finalText = '';
+    let ended = false;
     rec.onresult = (e: any) => {
         let interim = '';
         for (let i = e.resultIndex; i < e.results.length; i += 1) {
@@ -116,11 +176,14 @@ export function listen(handlers: ListenHandlers): Listener {
     };
     rec.onerror = (e: any) => {
         const code = e && e.error ? String(e.error) : 'unknown';
-        if (code === 'no-speech') handlers.onError('مسمعتش حاجة، جرّب تاني');
-        else if (code === 'not-allowed' || code === 'service-not-allowed') handlers.onError('المتصفح رافض يستخدم الميكروفون. لازم تسمح بالصلاحية.');
-        else handlers.onError('الميكروفون وقف (' + code + ')');
+        if (code === 'no-speech') handlers.onError('مسمعتش حاجة، جرّب تاني', code);
+        else if (code === 'not-allowed' || code === 'service-not-allowed') handlers.onError('المتصفح رافض يستخدم الميكروفون. ' + MIC_HOWTO, code);
+        else if (code === 'aborted') handlers.onError('', code);
+        else handlers.onError('الميكروفون وقف (' + code + ')', code);
     };
     rec.onend = () => {
+        if (ended) return;
+        ended = true;
         if (finalText.trim()) handlers.onFinal(finalText.trim());
         handlers.onEnd();
     };
@@ -129,5 +192,9 @@ export function listen(handlers: ListenHandlers): Listener {
     } catch (e) {
         handlers.onError('مقدرتش أبدأ الاستماع');
     }
-    return { stop: () => { try { rec.stop(); } catch (e) { /* already stopped */ } } };
+    return {
+        stop: () => {
+            try { rec.stop(); } catch (e) { /* already stopped */ }
+        },
+    };
 }
