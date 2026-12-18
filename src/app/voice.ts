@@ -269,6 +269,48 @@ export async function prepareAudio(text: string, voiceId: string): Promise<Blob[
     return out;
 }
 
+// Speech that starts on the first sentence instead of the last one.
+//
+// prepareAudio waits for every chunk before a single sound is heard. In voice mode that is the
+// whole gap between him finishing the question and the answer starting. Here the first chunk is
+// synthesised and played at once, and each following chunk is synthesised while the one before it
+// is still playing, so the wait is one sentence, not the whole reply.
+export async function speakStreaming(
+    text: string,
+    voiceId: string,
+    onStart?: () => void,
+): Promise<Blob[]> {
+    const clean = String(text || '')
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/[*_#`>]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 900);
+    if (!clean) return [];
+    const chunks = chunksOf(clean);
+    if (!chunks.length) return [];
+    const out: Blob[] = [];
+    const synth = async (c: string): Promise<Blob> => {
+        const spoken = await diacritise(c);
+        return await fetchBytes(await synthesize(spoken, voiceId));
+    };
+    let next: Promise<Blob> | null = null;
+    let started = false;
+    for (let i = 0; i < chunks.length; i += 1) {
+        const blob = next ? await next : await synth(chunks[i]);
+        next = i + 1 < chunks.length ? synth(chunks[i + 1]).catch(() => null as any) : null;
+        out.push(blob);
+        if (!started) { started = true; try { onStart?.(); } catch (e) { /* label only */ } }
+        const url = URL.createObjectURL(blob);
+        try {
+            await playUrl(url);
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+    return out;
+}
+
 export async function playBytes(blobs: Blob[]): Promise<void> {
     for (const b of blobs) {
         const url = URL.createObjectURL(b);
