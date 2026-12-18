@@ -8,7 +8,7 @@ import { IDENTITY_RULE } from './identity';
 let EXTRA = '';
 export function setExtra(v: string) { EXTRA = String(v || ''); }
 
-export type Msg = { role: 'user' | 'assistant'; text: string; image?: string; reasoning?: string; model?: string };
+export type Msg = { role: 'user' | 'assistant'; text: string; image?: string; video?: string; vid?: string; reasoning?: string; model?: string };
 
 type Provider = {
     id: string;
@@ -241,7 +241,7 @@ function wireMessages(messages: Msg[], keepImage?: string): any[] {
                 ],
             };
         }
-        const text = m.image ? '[المستخدم بعت صورة] ' + (m.text || '') : m.text;
+        const text = m.image ? '[المستخدم بعت صورة] ' + (m.text || '') : (m.video ? '[فيديو] ' + (m.text || '') : m.text);
         return { role: m.role, content: text };
     });
 }
