@@ -276,6 +276,22 @@ async function primary(q: string): Promise<Passage[]> {
     const rows = await searchWorker(q);
     return rows.map(r=>({title:r.title, url:r.url, text:strip(r.snippet).slice(0,820), date:r.date, publisher:domainOf(r.url)}));
 }
+function cleanText(text: string): string {
+    return text
+        .replace(/\r/g,'')
+        .replace(/^[\s|:\-]+$/gm,'')
+        .replace(/\[#\]\([^)]*\)/g,'')
+        .replace(/\[([^\]]*)\]\((?:https?:\/\/|\/)[^)]*\)/g,'$1')
+        .replace(/^\s{0,3}#{1,6}\s*/gm,'')
+        .replace(/`/g,'')
+        .replace(/\*\*([^*]+)\*\*/g,'$1')
+        .replace(/\s*\|\s*/g,' \u00b7 ')
+        .replace(/(?:\u00b7\s*){2,}/g,'\u00b7 ')
+        .replace(/^\s*\u00b7\s*|\s*\u00b7\s*$/g,'')
+        .replace(/\s+/g,' ')
+        .trim();
+}
+
 export function mergeSources(query: string, rows: Passage[]): Passage[] {
     const keyTerms = [...new Set(words(query))].filter(w=>w.length>=3 || /^\d+$/.test(w));
     const live = wantsLive(query), asksToday = /(?:النهارده|النهاردة|اليوم|دلوقتي|\btoday\b)/.test(fold(query)), seen = new Map<string, Passage>();
@@ -283,7 +299,9 @@ export function mergeSources(query: string, rows: Passage[]): Passage[] {
         const url = canonical(p.url);
         if (!url || !p.title || !p.text || p.text.trim().length < 35) continue;
         const old = seen.get(url);
-        if (!old || ((!old.date && p.date) || (p.text.length > old.text.length * 1.4 && (!old.date || p.date)))) seen.set(url,{...p,url,publisher:domainOf(url)});
+        const text=cleanText(p.text);
+        if (text.length < 35) continue;
+        if (!old || ((!old.date && p.date) || (text.length > old.text.length * 1.4 && (!old.date || p.date)))) seen.set(url,{...p,url,text,publisher:domainOf(url)});
     }
     const preferred = languageOf(query) || 'en', docDomain=technical(query);
     const ranked=[...seen.values()].map((r,i)=>{
