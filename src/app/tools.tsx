@@ -668,10 +668,24 @@ function Reminders() {
     };
 
     const del = (id: string) => setList((cur) => cur.filter((r) => r.id !== id));
-    const fmt = (t: number) => {
+    // Egyptian display: 12-hour clock with ص/م, and النهاردة / بكرة instead of a bare date.
+    const clock = (t: number) => {
         const d = new Date(t);
-        return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' · ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        const h24 = d.getHours();
+        const h = h24 % 12 === 0 ? 12 : h24 % 12;
+        return h + ':' + pad(d.getMinutes()) + ' ' + (h24 < 12 ? 'ص' : 'م');
     };
+    const day = (t: number) => {
+        const d = new Date(t);
+        const now = new Date();
+        const one = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+        const diff = Math.round((one(d) - one(now)) / 86400000);
+        if (diff === 0) return 'النهاردة';
+        if (diff === 1) return 'بكرة';
+        if (diff === -1) return 'امبارح';
+        return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
+    };
+    const fmt = (t: number) => day(t) + ' · ' + clock(t);
 
     return (
         <div className="tool-wrap">
@@ -682,6 +696,7 @@ function Reminders() {
                 <input className="t-sel" style={{ flex: '1 1 150px' }} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} aria-label="وقت التذكير" />
                 <button type="button" className="t-btn" onClick={add}>ضيف</button>
             </div>
+            <p className="hint">{'هيطلع: ' + fmt(new Date(when).getTime() || Date.now())}</p>
             {note ? <p className="g-note">{note}</p> : null}
             <div className="t-out">
                 {list.length === 0 ? <p className="hint">مفيش تذكيرات لسه.</p> : list.map((r) => (
@@ -831,7 +846,7 @@ function Pdf() {
                 <button type="button" className="t-btn" onClick={() => inputRef.current && inputRef.current.click()} disabled={busy}>اختار صور</button>
                 <button type="button" className="t-btn" onClick={build} disabled={busy || !pics.length}>{busy ? 'بيبني…' : 'اعمل PDF'}</button>
                 {pics.length ? <button type="button" className="t-chip-btn" onClick={() => { setPics([]); setMade(''); setNote(''); }}>امسح الكل</button> : null}
-                <input ref={inputRef} type="file" accept="image/*" multiple onChange={pick} style={{ display: 'none' }} aria-label="صور" />
+                <input ref={inputRef} type="file" accept="image/*" multiple onChange={pick} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }} aria-label="صور" />
             </div>
             {note ? <p className="g-note">{note}</p> : null}
             {made ? (
