@@ -1017,7 +1017,7 @@ export function App() {
                     why = soFar;
                     if (!answerBegan) setThinkLive(soFar);
                 }).then((a) => a.text.trim()).catch(() => ''),
-                new Promise<string>((res) => window.setTimeout(() => res(''), 25000)),
+                new Promise<string>((res) => window.setTimeout(() => res(''), 9000)),
             ])
             : Promise.resolve('');
         // With the voice on, the answer is written and spoken at the same time: the words appear
