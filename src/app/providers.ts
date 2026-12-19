@@ -487,8 +487,10 @@ export async function askStream(
             }
             const out = clean(text).trim();
             if (!out || out.replace(/\s/g, '').length < 3) throw new Error('رد فاضي');
+            try { (window as any).__stream = { ok: true, chars: out.length, provider: p.label }; } catch (e2) { /* debug only */ }
             return { text: shorten(out), provider: p.label, model: used, ms: Date.now() - started, notes: errors.slice(), sources: [], route: 'direct' };
         } catch (e) {
+            try { (window as any).__stream = { ok: false, err: String((e as Error).message || e), provider: p.label }; } catch (e2) { /* debug only */ }
             errors.push(p.label + ': ' + ((e as Error).message || 'فشل'));
         } finally {
             window.clearTimeout(timer);
