@@ -428,11 +428,15 @@ export function App() {
     }, [flash]);
 
     const scrollDown = () => {
-        window.setTimeout(() => {
+        const pin = () => {
             const el = boxRef.current;
             if (!el || !stickRef.current) return;
             el.scrollTop = el.scrollHeight;
-        }, 30);
+        };
+        // Twice: once as the new bubble lands, once after the pictures and the fonts have
+        // taken their height, so the end of the answer is what he is looking at.
+        window.setTimeout(pin, 30);
+        window.setTimeout(pin, 400);
     };
 
     const setPhase = (p: VoicePhase) => { voicePhaseRef.current = p; setVoicePhase(p); };
@@ -1624,7 +1628,7 @@ export function App() {
                                     </div>
                                 )}
                                 {m.reasoning && (
-                                    <details className="reason" open>
+                                    <details className="reason">
                                         <summary>{iso('خطة الرد — إزاي وصل للإجابة')}</summary>
                                         <p className="reason-body">{iso(m.reasoning)}</p>
                                     </details>
