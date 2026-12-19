@@ -382,7 +382,13 @@ export function createDeviceSpeech(onFirstSound?: () => void): SpeechQueue {
     };
 }
 
+// One entry point for callers: the phone's own voice when it has Arabic, the service otherwise.
 export function createSpeechQueue(voiceId: string, onFirstSound?: () => void): SpeechQueue {
+    if (deviceSpeechAvailable()) return createDeviceSpeech(onFirstSound);
+    return createCloudSpeech(voiceId, onFirstSound);
+}
+
+function createCloudSpeech(voiceId: string, onFirstSound?: () => void): SpeechQueue {
     const order: string[] = [];
     const jobs = new Map<string, Promise<Blob>>();
     let stopped = false;
