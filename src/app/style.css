@@ -1091,3 +1091,13 @@ body {
     .sec-lbl { font-size: 10px; }
     .sec-b, .sec-all { padding: 8px 3px; border-radius: 14px; }
 }
+
+/* ---- the chip row on a narrow phone -------------------------------------
+   Six chips do not fit 390 px, so the row scrolls sideways. Fade the end it
+   runs off, otherwise the last chip looks chopped rather than scrollable. */
+.chips-row {
+    -webkit-mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 26px), transparent 100%);
+    mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 26px), transparent 100%);
+    scrollbar-width: none;
+}
+.chips-row::-webkit-scrollbar { display: none; }
