@@ -1035,3 +1035,59 @@ body {
     .composer-inner { border-radius: 22px; }
     .sec-b, .sec-all { height: 32px; padding: 0 12px; font-size: 12.5px; }
 }
+
+/* ---- section strip, corrected ----------------------------------------
+   side.css lays the five sections out as a grid with an icon above a label.
+   Keep that structure, but hold it to the reading column so a wide screen
+   does not stretch five buttons across the whole window. */
+.secbar {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    max-width: var(--col);
+    margin: 0 auto 6px;
+    padding: 0 var(--pad);
+    width: 100%;
+}
+
+.sec-b, .sec-all {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: auto;
+    min-width: 0;
+    padding: 9px 4px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.025);
+    color: var(--ink-2);
+    font-size: inherit;
+    overflow: hidden;
+}
+
+.sec-b.on, .sec-all.on {
+    border-color: rgba(212, 20, 47, 0.5);
+    background: var(--blood-soft);
+    color: #ffe4e8;
+}
+
+.sec-ic svg { width: 19px; height: 19px; display: block; }
+
+.sec-lbl {
+    font-size: 11px;
+    line-height: 1.2;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* the top bar and the composer share the same rhythm as the column */
+.top { padding-inline: max(var(--pad), calc((100vw - var(--col)) / 2 + var(--pad))); }
+
+@media (max-width: 380px) {
+    .sec-lbl { font-size: 10px; }
+    .sec-b, .sec-all { padding: 8px 3px; border-radius: 14px; }
+}
