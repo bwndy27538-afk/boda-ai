@@ -17,7 +17,7 @@ import Gallery from './Gallery';
 import { TOOL_META, ToolScreen, type ToolId } from './tools';
 import MusicBar from './musicBar';
 import { generateRealVideo, REAL_ENGINE_NOTE, STILLS_ENGINE_NOTE } from './realVideo';
-import { createSpeechQueue, prepareAudio, playBytes, setSpeechRate, speakStreaming } from './voice';
+import { createDeviceSpeech, createSpeechQueue, deviceSpeechAvailable, prepareAudio, playBytes, setSpeechRate, speakStreaming } from './voice';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -1000,7 +1000,13 @@ export function App() {
         const speakAlong = settingsRef.current.voiceMode && mode === 'direct' && !fast;
         const liveMid = 'q' + Date.now().toString(36);
         const liveName = modelById(settingsRef.current.model).name;
-        const queue = speakAlong ? createSpeechQueue(settingsRef.current.voice, () => setPhase('speaking')) : null;
+        // The phone's own voice answers first because it starts instantly; the cloud voice is the
+        // fallback for phones with no Arabic voice installed.
+        const queue = speakAlong
+            ? (deviceSpeechAvailable()
+                ? createDeviceSpeech(() => setPhase('speaking'))
+                : createSpeechQueue(settingsRef.current.voice, () => setPhase('speaking')))
+            : null;
         speechRef.current = queue;
         let fed = 0;
         const liveFeed = (soFar: string) => {
