@@ -437,6 +437,7 @@ export function App() {
         // taken their height, so the end of the answer is what he is looking at.
         window.setTimeout(pin, 30);
         window.setTimeout(pin, 400);
+        window.setTimeout(pin, 900);
     };
 
     const setPhase = (p: VoicePhase) => { voicePhaseRef.current = p; setVoicePhase(p); };
@@ -1082,6 +1083,9 @@ export function App() {
             .finally(() => {
                 setBusy(false);
                 setThinkLive('');
+                // The answer belongs at the end of the thread: the reflow while it lands can
+                // read as a scroll-up, so the view is re-attached before it is pinned.
+                stickRef.current = true;
                 scrollDown();
                 const queued = pendingRef.current;
                 if (queued) {
