@@ -17,7 +17,7 @@ import Gallery from './Gallery';
 import { TOOL_META, ToolScreen, type ToolId } from './tools';
 import MusicBar from './musicBar';
 import { generateRealVideo, REAL_ENGINE_NOTE, STILLS_ENGINE_NOTE } from './realVideo';
-import { prepareAudio, playBytes, setSpeechRate, speakStreaming } from './voice';
+import { createSpeechQueue, prepareAudio, playBytes, setSpeechRate, speakStreaming } from './voice';
 
 // Voice mode is its own surface: idle waits, listening hears, thinking waits on the model,
 // speaking plays the answer back, error means the microphone did not open.
@@ -974,6 +974,7 @@ export function App() {
 
     // A message sent while the last answer is still coming is held, not dropped.
     const pendingRef = React.useRef('');
+    const speechRef = React.useRef<any>(null);
     const sendRef = React.useRef<(t?: string, force?: boolean) => void>(() => {});
     const retriedOnceRef = React.useRef(false);
 
@@ -992,12 +993,36 @@ export function App() {
         const reasoning = think && !fast
             ? ask(thinkTurn, { mode: 'direct', preferred: settings.preferred, lang: settingsRef.current.lang }).then((a) => a.text.trim()).catch(() => '')
             : Promise.resolve('');
+        // With the voice on, the answer is written and spoken at the same time: the words appear
+        // as they arrive and each finished sentence goes to the speaker while the next one is
+        // still being written, so he hears the start of the reply instead of waiting for its end.
+        if (speechRef.current) { try { speechRef.current.stop(); } catch (e) { /* already stopped */ } }
+        const speakAlong = settingsRef.current.voiceMode && mode === 'direct' && !fast;
+        const liveMid = 'q' + Date.now().toString(36);
+        const liveName = modelById(settingsRef.current.model).name;
+        const queue = speakAlong ? createSpeechQueue(settingsRef.current.voice, () => setPhase('speaking')) : null;
+        speechRef.current = queue;
+        let fed = 0;
+        const liveFeed = (soFar: string) => {
+            setMsgs(base.concat([{ role: 'assistant' as const, text: soFar, model: liveName, mid: liveMid }]));
+            if (!queue) return;
+            const cut = Math.max(soFar.lastIndexOf('. '), soFar.lastIndexOf('؟ '), soFar.lastIndexOf('! '), soFar.lastIndexOf('\n'), soFar.lastIndexOf('، '));
+            if (cut > fed) { queue.push(soFar.slice(fed, cut + 1)); fed = cut + 1; }
+        };
+        const answer = queue
+            ? askStream(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }, liveFeed)
+            : ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang });
         reasoning
-            .then((why) => ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }).then((a) => ({ a, why })))
+            .then((why) => answer.then((a) => ({ a, why })))
             .then(({ a, why }) => {
-                const botMid = 'q' + Date.now().toString(36);
+                const botMid = queue ? liveMid : 'q' + Date.now().toString(36);
                 const withSrc: any = a.sources && a.sources.length ? { srcs: a.sources } : {};
                 setMsgs(base.concat([{ role: 'assistant' as const, text: a.text, reasoning: why || undefined, model: modelById(settingsRef.current.model).name, mid: botMid, ...withSrc }]));
+                if (queue) {
+                    const tail = a.text.slice(fed);
+                    if (tail.trim()) queue.push(tail);
+                    queue.end().finally(() => { if (speechRef.current === queue) speechRef.current = null; });
+                }
                 if (settingsRef.current.sound) chime();
                 if (settingsRef.current.haptics) buzz(18);
                 if (voiceOpenRef.current || fromVoice) {
@@ -1015,7 +1040,7 @@ export function App() {
                             if (voiceMutedRef.current) { setPhase('idle'); return; }
                             startVoiceListen();
                         });
-                } else if (settingsRef.current.voiceMode) {
+                } else if (settingsRef.current.voiceMode && !queue) {
                     sayReply(a.text, botMid);
                 }
                 const found = findArtifact(a.text);

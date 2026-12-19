@@ -429,6 +429,75 @@ async function investigate(question: string, lang: string, startingTime: number)
         : 'دوّرت بأكتر من صياغة، بس المصادر اللي وصلت لها ما أكدتش الإجابة. لو عندك اسم أدق أو تاريخ أو لينك، أقدر أضيّق البحث.'};
 }
 
+// The same chain, but the answer arrives as it is written: every provider that speaks
+// /chat/completions with stream:true is read chunk by chunk, and each piece is handed to onText
+// so the page can show the words and start speaking the first sentence instead of waiting for
+// the last one. Anything that cannot stream falls back to one normal call for that route.
+export async function askStream(
+    messages: Msg[],
+    opts: AskOptions | undefined,
+    onText: (soFar: string) => void,
+): Promise<Answer> {
+    const lang = (opts && opts.lang) || 'ar';
+    const started = Date.now();
+    const errors: string[] = [];
+    for (const p of order(opts && opts.preferred)) {
+        if (p.kind === 'boda') continue; // our Worker answers in one piece
+        const ctrl = new AbortController();
+        const timer = window.setTimeout(() => ctrl.abort(), p.timeoutMs);
+        try {
+            const payload = {
+                model: p.model,
+                messages: [{ role: 'system', content: DIRECT_SYSTEM + (EXTRA ? '\n' + EXTRA : '') + (lang === 'ar' ? '\nاكتب الرد كله بالعربي.' : lang === 'en' ? '\nاكتب الرد كله بالإنجليزي.' : '') }]
+                    .concat(wireMessages(messages)),
+                max_tokens: p.maxTokens,
+                temperature: 0.25,
+                stream: true,
+            };
+            const r = await fetch(p.url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+                signal: ctrl.signal,
+            });
+            if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
+            const reader = r.body.getReader();
+            const dec = new TextDecoder();
+            let buf = '';
+            let text = '';
+            let used = p.model;
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buf += dec.decode(value, { stream: true });
+                const lines = buf.split('\n');
+                buf = lines.pop() || '';
+                for (const line of lines) {
+                    const l = line.trim();
+                    if (!l.startsWith('data:')) continue;
+                    const data = l.slice(5).trim();
+                    if (!data || data === '[DONE]') continue;
+                    try {
+                        const j = JSON.parse(data);
+                        if (j && j.model) used = String(j.model);
+                        const d = (j.choices && j.choices[0] && (j.choices[0].delta || {}).content) || '';
+                        if (d) { text += d; onText(text); }
+                    } catch (e) { /* a partial line, keep reading */ }
+                }
+            }
+            const out = clean(text).trim();
+            if (!out || out.replace(/\s/g, '').length < 3) throw new Error('رد فاضي');
+            return { text: shorten(out), provider: p.label, model: used, ms: Date.now() - started, notes: errors.slice(), sources: [], route: 'direct' };
+        } catch (e) {
+            errors.push(p.label + ': ' + ((e as Error).message || 'فشل'));
+        } finally {
+            window.clearTimeout(timer);
+        }
+    }
+    // Nothing streamed: use the ordinary chain so the answer still arrives.
+    return ask(messages, opts);
+}
+
 export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
     const mode = (opts && opts.mode) || 'auto';
     const lang = (opts && opts.lang) || 'ar';
