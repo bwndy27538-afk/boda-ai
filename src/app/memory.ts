@@ -127,7 +127,12 @@ export function loadSettings(): Settings {
             think: !!(v && v.think),
             search: !!(v && v.search),
             look: v && v.look === 'calm' ? 'calm' : 'blood',
-            voice: v && typeof v.voice === 'string' && v.voice ? v.voice : DEFAULT_SETTINGS.voice,
+            // The voice that used to be the default was the Libyan one, labelled "closest to
+            // Egyptian". Salma is the real Egyptian voice, so a stored default moves to her once;
+            // anyone who wants the old one can still pick it in Settings.
+            voice: v && typeof v.voice === 'string' && v.voice
+                ? (v.voice === 'ar-LY-ImanNeural - ar-LY (Female)' ? 'ar-EG-SalmaNeural - ar-EG (Female)' : v.voice)
+                : DEFAULT_SETTINGS.voice,
             voiceMode: !!(v && v.voiceMode),
             model: v && typeof v.model === 'string' && v.model ? v.model : 'extra',
             accent: v && ['blood', 'deep', 'fire', 'crimson'].indexOf(v.accent) >= 0 ? v.accent : 'blood',
