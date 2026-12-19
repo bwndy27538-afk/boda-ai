@@ -163,6 +163,14 @@ body {
     content: ""; width: 8px; height: 8px; border-radius: 50%;
     background: var(--blood); box-shadow: 0 0 10px var(--glow); flex: 0 0 auto;
 }
+.reason.live > summary::before { animation: why-breathe 1.4s ease-in-out infinite; }
+@keyframes why-breathe { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+.reason:not(.live) > summary::before {
+    width: 0; height: 0; border-radius: 0; background: none; box-shadow: none;
+    border-left: 4px solid transparent; border-right: 4px solid transparent;
+    border-top: 5px solid #e5a9b3; transition: transform .16s ease;
+}
+.reason:not(.live)[open] > summary::before { transform: rotate(180deg); }
 .reason .reason-body {
     margin: 0; padding: 12px 14px 14px; font-size: 14px; line-height: 1.8; color: var(--ink-2);
     white-space: pre-wrap; border-top: 1px solid rgba(195, 18, 43, 0.18);
