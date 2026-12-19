@@ -281,46 +281,123 @@ export async function prepareAudio(text: string, voiceId: string): Promise<Blob[
     return out;
 }
 
-// Speech that starts on the first sentence instead of the last one.
+// Speech that keeps up with the writing.
 //
-// prepareAudio waits for every chunk before a single sound is heard. In voice mode that is the
-// whole gap between him finishing the question and the answer starting. Here the first chunk is
-// synthesised and played at once, and each following chunk is synthesised while the one before it
-// is still playing, so the wait is one sentence, not the whole reply.
+// A reply is spoken sentence by sentence: each sentence is diacritised and synthesised as soon
+// as it exists, while the sentence before it is still playing, so the wait before the first word
+// is one sentence rather than the whole answer. The queue keeps the order, never repeats a
+// sentence, and stops dead when he sends something new or turns the voice off. Synthesised
+// sentences are kept by text and voice, so replaying the same answer costs nothing.
+const sentenceAudio = new Map<string, Blob>();
+
+function spokenForm(text: string): string {
+    return String(text || '')
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/[*_#`>]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+async function audioForSentence(sentence: string, voiceId: string): Promise<Blob> {
+    const key = voiceId + '|' + sentence;
+    const hit = sentenceAudio.get(key);
+    if (hit) return hit;
+    const spoken = await diacritise(sentence);
+    const blob = await fetchBytes(await synthesize(spoken, voiceId));
+    if (sentenceAudio.size > 240) sentenceAudio.clear();
+    sentenceAudio.set(key, blob);
+    return blob;
+}
+
+export type SpeechQueue = {
+    push: (text: string) => void;
+    end: () => Promise<void>;
+    stop: () => void;
+    spoke: () => boolean;
+};
+
+export function createSpeechQueue(voiceId: string, onFirstSound?: () => void): SpeechQueue {
+    const order: string[] = [];
+    const jobs = new Map<string, Promise<Blob>>();
+    let stopped = false;
+    let running = false;
+    let said = false;
+    let drained: (() => void) | null = null;
+
+    const settle = () => {
+        if (running || order.length || !drained) return;
+        const d = drained; drained = null; d();
+    };
+
+    const pump = async () => {
+        if (running) return;
+        running = true;
+        try {
+            while (!stopped && order.length) {
+                const sentence = order.shift() as string;
+                let blob: Blob | null = null;
+                try {
+                    blob = await (jobs.get(sentence) || audioForSentence(sentence, voiceId));
+                } catch (e) {
+                    blob = null;
+                }
+                if (stopped) break;
+                if (!blob) continue;
+                if (!said) { said = true; try { onFirstSound?.(); } catch (e) { /* label only */ } }
+                const url = URL.createObjectURL(blob);
+                try {
+                    await playUrl(url);
+                } finally {
+                    URL.revokeObjectURL(url);
+                }
+                if (!stopped && order.length) await new Promise((r) => window.setTimeout(r, 260));
+            }
+        } finally {
+            running = false;
+            settle();
+        }
+    };
+
+    return {
+        push(text: string) {
+            if (stopped) return;
+            const clean = spokenForm(text);
+            if (!clean) return;
+            for (const part of chunksOf(clean)) {
+                if (order.indexOf(part) >= 0) continue;
+                order.push(part);
+                if (!jobs.has(part)) jobs.set(part, audioForSentence(part, voiceId));
+            }
+            pump();
+        },
+        end() {
+            if (stopped || (!running && !order.length)) return Promise.resolve();
+            return new Promise<void>((resolve) => { drained = resolve; settle(); });
+        },
+        stop() {
+            stopped = true;
+            order.length = 0;
+            jobs.clear();
+            stopSpeaking();
+            settle();
+        },
+        spoke() { return said; },
+    };
+}
+
+// The whole reply at once, still spoken sentence by sentence so it starts on the first one.
 export async function speakStreaming(
     text: string,
     voiceId: string,
     onStart?: () => void,
 ): Promise<Blob[]> {
-    const clean = String(text || '')
-        .replace(/```[\s\S]*?```/g, ' ')
-        .replace(/[*_#`>]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 900);
+    const clean = spokenForm(text).slice(0, 900);
     if (!clean) return [];
     const chunks = chunksOf(clean);
-    if (!chunks.length) return [];
-    const out: Blob[] = [];
-    const synth = async (c: string): Promise<Blob> => {
-        const spoken = await diacritise(c);
-        return await fetchBytes(await synthesize(spoken, voiceId));
-    };
-    let next: Promise<Blob> | null = null;
-    let started = false;
-    for (let i = 0; i < chunks.length; i += 1) {
-        const blob = next ? await next : await synth(chunks[i]);
-        next = i + 1 < chunks.length ? synth(chunks[i + 1]).catch(() => null as any) : null;
-        out.push(blob);
-        if (!started) { started = true; try { onStart?.(); } catch (e) { /* label only */ } }
-        const url = URL.createObjectURL(blob);
-        try {
-            await playUrl(url);
-        } finally {
-            URL.revokeObjectURL(url);
-        }
-    }
-    return out;
+    const q = createSpeechQueue(voiceId, onStart);
+    for (const c of chunks) q.push(c);
+    await q.end();
+    return chunks.map((c) => sentenceAudio.get(voiceId + '|' + c)).filter(Boolean) as Blob[];
 }
 
 export async function playBytes(blobs: Blob[]): Promise<void> {
