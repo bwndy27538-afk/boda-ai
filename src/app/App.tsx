@@ -997,7 +997,7 @@ export function App() {
         // as they arrive and each finished sentence goes to the speaker while the next one is
         // still being written, so he hears the start of the reply instead of waiting for its end.
         if (speechRef.current) { try { speechRef.current.stop(); } catch (e) { /* already stopped */ } }
-        const speakAlong = settingsRef.current.voiceMode && mode === 'direct' && !fast;
+        const speakAlong = settingsRef.current.voiceMode && !fast;
         const liveMid = 'q' + Date.now().toString(36);
         const liveName = modelById(settingsRef.current.model).name;
         // The phone's own voice answers first because it starts instantly; the cloud voice is the
@@ -1015,7 +1015,7 @@ export function App() {
             const cut = Math.max(soFar.lastIndexOf('. '), soFar.lastIndexOf('؟ '), soFar.lastIndexOf('! '), soFar.lastIndexOf('\n'), soFar.lastIndexOf('، '));
             if (cut > fed) { queue.push(soFar.slice(fed, cut + 1)); fed = cut + 1; }
         };
-        const answer = queue
+        const answer = queue && mode === 'direct'
             ? askStream(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }, liveFeed)
             : ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang });
         reasoning
