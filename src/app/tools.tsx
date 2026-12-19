@@ -5,7 +5,7 @@
 import React from 'react';
 import { ask } from './providers';
 
-export type ToolId = 'translate' | 'summary' | 'ocr' | 'tts' | 'calc' | 'qr';
+export type ToolId = 'translate' | 'summary' | 'ocr' | 'tts' | 'calc' | 'qr' | 'remind' | 'weather' | 'pdf' | 'dict' | 'fetch';
 
 export type ToolMeta = { id: ToolId; name: string; short: string; hint: string; icon: React.ReactNode };
 
@@ -37,6 +37,26 @@ export const TOOL_META: ToolMeta[] = [
     {
         id: 'qr', name: 'كود QR', short: 'QR', hint: 'اعمل كود من لينك أو نص، واقرا كود بكاميرا',
         icon: ic(<><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><path d="M14 14h3v3h-3zM20 14v.01M14 20h6" /></>),
+    },
+    {
+        id: 'remind', name: 'تذكيرات', short: 'تذكيرات', hint: 'اكتب حاجة ووقّتها، وهيطلعلك تذكير في وقته',
+        icon: ic(<><circle cx="12" cy="12" r="8" /><path d="M12 7.5V12l3 2" /></>),
+    },
+    {
+        id: 'weather', name: 'طقس', short: 'طقس', hint: 'الطقس دلوقتي في أي مدينة، من غير مفتاح ولا حساب',
+        icon: ic(<><path d="M7 17h9a3.4 3.4 0 0 0 .3-6.8A5 5 0 0 0 7 9.4 3.9 3.9 0 0 0 7 17z" /><path d="M12 4.5V3M5.5 6.5l-1-1M18.5 6.5l1-1" /></>),
+    },
+    {
+        id: 'pdf', name: 'صور تبقى PDF', short: 'صور→PDF', hint: 'اختار كام صورة وطلع منهم ملف PDF واحد',
+        icon: ic(<><path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5A1.5 1.5 0 0 1 7.5 3.5z" /><path d="M14 3.5V8h4" /><path d="M9 13h6M9 16.5h4" /></>),
+    },
+    {
+        id: 'dict', name: 'قاموس', short: 'قاموس', hint: 'معنى كلمة عربي-إنجليزي ومعاها مثال',
+        icon: ic(<><path d="M5 4.5h9a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z" /><path d="M17 7.5h2v12.5h-2" /><path d="M8.5 9h5M8.5 12h4" /></>),
+    },
+    {
+        id: 'fetch', name: 'تحميل من لينك', short: 'تحميل لينك', hint: 'حط لينك ملف مباشر ونزّله على جهازك',
+        icon: ic(<><path d="M12 4v10" /><path d="M8 10.5l4 4 4-4" /><path d="M5 18.5h14" /></>),
     },
 ];
 
@@ -586,6 +606,372 @@ function Qr() {
     );
 }
 
+/* -------------------------------- تذكيرات -------------------------------- */
+type Rem = { id: string; text: string; at: number; done: boolean };
+
+function Reminders() {
+    const base = load('remind', { list: [] as Rem[] });
+    const [list, setList] = React.useState<Rem[]>(Array.isArray(base.list) ? base.list : []);
+    const [text, setText] = React.useState('');
+    const [fired, setFired] = React.useState('');
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const soon = () => {
+        const d = new Date(Date.now() + 10 * 60000);
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    };
+    const [when, setWhen] = React.useState(soon);
+    const [note, setNote] = React.useState('');
+    const timers = React.useRef<Record<string, number>>({});
+
+    React.useEffect(() => { save('remind', { list }); }, [list]);
+
+    // Armed again after every reload, so a reminder set at noon still fires at nine.
+    React.useEffect(() => {
+        list.filter((r) => !r.done).forEach((r) => {
+            const left = r.at - Date.now();
+            if (left <= 0 || left > 24 * 3600 * 1000 || timers.current[r.id]) return;
+            timers.current[r.id] = window.setTimeout(() => {
+                setList((cur) => cur.map((x) => (x.id === r.id ? { ...x, done: true } : x)));
+                setFired(r.text);
+                try { (navigator as any).vibrate && (navigator as any).vibrate(250); } catch (e) { /* no motor */ }
+                try {
+                    const AC: any = (window as any).AudioContext || (window as any).webkitAudioContext;
+                    if (AC) {
+                        const c = new AC();
+                        const o = c.createOscillator();
+                        const g = c.createGain();
+                        o.connect(g); g.connect(c.destination);
+                        o.frequency.value = 880; g.gain.value = 0.12;
+                        o.start();
+                        window.setTimeout(() => { try { o.stop(); c.close(); } catch (e) { /* closed */ } }, 700);
+                    }
+                } catch (e) { /* no audio */ }
+                try {
+                    if ('Notification' in window && Notification.permission === 'granted') new Notification('تذكير من 𝐵𝑜𝑑𝑎', { body: r.text });
+                } catch (e) { /* notifications refused */ }
+            }, left);
+        });
+    }, [list]);
+
+    const add = async () => {
+        const t = text.trim();
+        if (!t) { setNote('اكتب التذكير الأول'); return; }
+        const at = new Date(when).getTime();
+        if (!isFinite(at)) { setNote('اختار وقت صحيح'); return; }
+        if (at < Date.now() - 60000) { setNote('الوقت ده عدّى. اختار وقت جاي.'); return; }
+        setList((cur) => [{ id: 'r' + Date.now(), text: t, at, done: false }, ...cur]);
+        setText('');
+        setNote('اتحفظ. هيفضل محفوظ حتى لو قفلت الصفحة ورجعت.');
+        try {
+            if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+        } catch (e) { /* he can refuse */ }
+    };
+
+    const del = (id: string) => setList((cur) => cur.filter((r) => r.id !== id));
+    const fmt = (t: number) => {
+        const d = new Date(t);
+        return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' · ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    };
+
+    return (
+        <div className="tool-wrap">
+            <Head title="تذكيرات" hint="اكتب التذكير ووقّته. بيشتغل والتطبيق مفتوح، ويفضل محفوظ بعد ما تقفل." />
+            {fired ? <p className="t-out" dir="auto">{'⏰ ' + fired}</p> : null}
+            <textarea className="t-in" value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="مثال: أكلّم ماما الساعة ٨" />
+            <div className="t-row">
+                <input className="t-sel" style={{ flex: '1 1 150px' }} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} aria-label="وقت التذكير" />
+                <button type="button" className="t-btn" onClick={add}>ضيف</button>
+            </div>
+            {note ? <p className="g-note">{note}</p> : null}
+            <div className="t-out">
+                {list.length === 0 ? <p className="hint">مفيش تذكيرات لسه.</p> : list.map((r) => (
+                    <div key={r.id} className="t-row" style={{ alignItems: 'center', opacity: r.done ? 0.55 : 1 }}>
+                        <span style={{ flex: '1 1 auto', textDecoration: r.done ? 'line-through' : 'none' }} dir="auto">{r.text}</span>
+                        <span className="t-chip" dir="ltr">{fmt(r.at)}</span>
+                        <button type="button" className="t-chip-btn" onClick={() => del(r.id)} aria-label="امسح">✕</button>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/* ---------------------------------- طقس ---------------------------------- */
+function wcode(c: number): string {
+    if (c === 0) return 'صافي';
+    if (c <= 3) return 'غيوم خفيفة';
+    if (c <= 48) return 'شبورة';
+    if (c <= 57) return 'رذاذ';
+    if (c <= 67) return 'مطر';
+    if (c <= 77) return 'تلج';
+    if (c <= 82) return 'مطر متقطع';
+    if (c <= 86) return 'تلج متقطع';
+    return 'عاصفة رعدية';
+}
+
+function Weather() {
+    const base = load('weather', { city: 'القاهرة', out: null as any });
+    const [city, setCity] = React.useState(base.city || 'القاهرة');
+    const [out, setOut] = React.useState<any>(base.out || null);
+    const [busy, setBusy] = React.useState(false);
+    const [note, setNote] = React.useState('');
+
+    const run = async () => {
+        const q = city.trim();
+        if (!q) { setNote('اكتب اسم المدينة'); return; }
+        setBusy(true); setNote('');
+        try {
+            const g = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=ar&name=' + encodeURIComponent(q))).json();
+            const place = g && g.results && g.results[0];
+            if (!place) { setNote('مالقيتش المدينة دي. جرّب اسمها بالإنجليزي.'); setBusy(false); return; }
+            const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + place.latitude + '&longitude=' + place.longitude
+                + '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto';
+            const w = await (await fetch(u)).json();
+            const c = w && w.current;
+            if (!c) { setNote('خدمة الطقس مش راضية ترد دلوقتي. جرّب تاني.'); setBusy(false); return; }
+            const o = {
+                city: (place.name || q) + (place.country ? '، ' + place.country : ''),
+                temp: Math.round(c.temperature_2m),
+                hum: Math.round(c.relative_humidity_2m),
+                wind: Math.round(c.wind_speed_10m),
+                desc: wcode(Number(c.weather_code)),
+                at: String(w.current.time || '').replace('T', ' '),
+            };
+            setOut(o);
+            save('weather', { city, out: o });
+        } catch (e) {
+            setNote('خدمة الطقس مش راضية ترد دلوقتي. جرّب تاني.');
+        }
+        setBusy(false);
+    };
+
+    return (
+        <div className="tool-wrap">
+            <Head title="طقس" hint="اكتب اسم المدينة، وهيطلعلك الطقس دلوقتي مع اليوم." />
+            <div className="t-row">
+                <input className="t-sel" style={{ flex: '1 1 140px' }} value={city} onChange={(e) => setCity(e.target.value)} placeholder="القاهرة" aria-label="المدينة" />
+                <button type="button" className="t-btn" onClick={run} disabled={busy}>{busy ? '…' : 'هات الطقس'}</button>
+            </div>
+            {note ? <p className="g-note">{note}</p> : null}
+            {out ? (
+                <div className="t-out">
+                    <p style={{ fontSize: 20, fontWeight: 700 }} dir="auto">{out.city}</p>
+                    <p style={{ fontSize: 30, fontWeight: 800 }} dir="ltr">{out.temp + '°'}</p>
+                    <p>{out.desc + ' · ريح ' + out.wind + ' كم/س · رطوبة ' + out.hum + '%'}</p>
+                    <p className="hint" dir="ltr">{out.at}</p>
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+/* ------------------------------- صور تبقى PDF ------------------------------- */
+function Pdf() {
+    const [pics, setPics] = React.useState<{ src: string; name: string }[]>([]);
+    const [busy, setBusy] = React.useState(false);
+    const [note, setNote] = React.useState('');
+    const [made, setMade] = React.useState('');
+    const inputRef = React.useRef<HTMLInputElement | null>(null);
+
+    const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const fs = Array.from(e.target.files || []);
+        if (e.target) e.target.value = '';
+        fs.forEach((f) => {
+            if (!/^image\//.test(f.type)) return;
+            const r = new FileReader();
+            r.onload = () => setPics((cur) => cur.concat([{ src: String(r.result || ''), name: f.name }]));
+            r.readAsDataURL(f);
+        });
+    };
+
+    const build = async () => {
+        if (!pics.length) { setNote('اختار صورة واحدة على الأقل'); return; }
+        setBusy(true); setNote('');
+        try {
+            await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+            const JsPDF = (window as any).jspdf && (window as any).jspdf.jsPDF;
+            if (!JsPDF) throw new Error('no jspdf');
+            const doc = new JsPDF({ unit: 'pt', format: 'a4' });
+            const PW = doc.internal.pageSize.getWidth();
+            const PH = doc.internal.pageSize.getHeight();
+            const M = 24;
+            for (let i = 0; i < pics.length; i += 1) {
+                const img = await new Promise<HTMLImageElement>((res, rej) => {
+                    const im = new Image();
+                    im.onload = () => res(im);
+                    im.onerror = rej;
+                    im.src = pics[i].src;
+                });
+                const scale = Math.min((PW - M * 2) / img.width, (PH - M * 2) / img.height);
+                const w = img.width * scale;
+                const h = img.height * scale;
+                if (i > 0) doc.addPage();
+                doc.addImage(pics[i].src, 'JPEG', (PW - w) / 2, (PH - h) / 2, w, h);
+            }
+            const url = doc.output('bloburl');
+            setMade(String(url));
+            const a = document.createElement('a');
+            a.href = String(url);
+            a.download = 'boda-' + Date.now() + '.pdf';
+            a.rel = 'noopener';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setNote('الملف جاهز: ' + pics.length + ' صفحة.');
+        } catch (e) {
+            setNote('مقدرتش أطلع الـ PDF دلوقتي. جرّب تاني، أو صوّر عدد أقل.');
+        }
+        setBusy(false);
+    };
+
+    return (
+        <div className="tool-wrap">
+            <Head title="صور تبقى PDF" hint="اختار كام صورة بالترتيب اللي تحبه، وهيطلعلك ملف PDF واحد تنزّله." />
+            <div className="t-row">
+                <button type="button" className="t-btn" onClick={() => inputRef.current && inputRef.current.click()} disabled={busy}>اختار صور</button>
+                <button type="button" className="t-btn" onClick={build} disabled={busy || !pics.length}>{busy ? 'بيبني…' : 'اعمل PDF'}</button>
+                {pics.length ? <button type="button" className="t-chip-btn" onClick={() => { setPics([]); setMade(''); setNote(''); }}>امسح الكل</button> : null}
+                <input ref={inputRef} type="file" accept="image/*" multiple onChange={pick} style={{ display: 'none' }} aria-label="صور" />
+            </div>
+            {note ? <p className="g-note">{note}</p> : null}
+            {made ? (
+                <div className="t-row">
+                    <a className="t-btn" href={made} download={'boda-' + Date.now() + '.pdf'}>نزّل الـ PDF تاني</a>
+                </div>
+            ) : null}
+            <div className="t-row" style={{ flexWrap: 'wrap' }}>
+                {pics.map((p, i) => (
+                    <span key={i} className="t-row" style={{ width: 'auto', gap: 6, alignItems: 'center' }}>
+                        <img src={p.src} alt={p.name} style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 8 }} />
+                        <button type="button" className="t-chip-btn" onClick={() => setPics((cur) => cur.filter((_, k) => k !== i))} aria-label="شيل">✕</button>
+                    </span>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/* --------------------------------- قاموس --------------------------------- */
+function Dict() {
+    const base = load('dict', { word: '', out: null as any });
+    const [word, setWord] = React.useState(base.word || '');
+    const [out, setOut] = React.useState<any>(base.out || null);
+    const [busy, setBusy] = React.useState(false);
+    const [note, setNote] = React.useState('');
+
+    const run = async () => {
+        const w = word.trim();
+        if (!w) { setNote('اكتب كلمة'); return; }
+        setBusy(true); setNote('');
+        const latin = /^[a-zA-Z][a-zA-Z' -]*$/.test(w);
+        try {
+            if (latin) {
+                const d = await (await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(w))).json();
+                const e = Array.isArray(d) && d[0];
+                const m = e && e.meanings && e.meanings[0];
+                if (m && m.definitions && m.definitions[0]) {
+                    const o = {
+                        word: e.word,
+                        pos: m.partOfSpeech || '',
+                        def: m.definitions[0].definition || '',
+                        example: m.definitions[0].example || '',
+                        ar: '',
+                    };
+                    // the meaning in Arabic comes from the chat route, which costs nothing
+                    try {
+                        const a = await ask([{ role: 'user', text: 'اكتب معنى الكلمة الإنجليزية دي بالعربي المصري في كلمة أو اتنين بس، من غير أي كلام زيادة: ' + w }], { mode: 'direct' });
+                        if (a && a.text) o.ar = a.text.trim().slice(0, 120);
+                    } catch (err) { /* the English meaning is enough */ }
+                    setOut(o);
+                    save('dict', { word, out: o });
+                    setBusy(false);
+                    return;
+                }
+            }
+            const a = await ask([{
+                role: 'user',
+                text: 'انت قاموس. الكلمة: ' + w + '. اكتب بالشكل ده بالظبط وبس: السطر الأول: المعنى بالعربي في كلمة أو اتنين. السطر التاني: معناها بالإنجليزي. السطر التالت: مثال قصير.',
+            }], { mode: 'direct' });
+            const lines = String((a && a.text) || '').split('\n').map((x) => x.trim()).filter(Boolean);
+            if (!lines.length) { setNote('مالقيتش معنى للكلمة دي.'); setBusy(false); return; }
+            const o = { word: w, pos: '', ar: lines[0] || '', def: lines[1] || '', example: lines[2] || '', viaChat: true };
+            setOut(o);
+            save('dict', { word, out: o });
+        } catch (e) {
+            setNote('القاموس مش راضي يرد دلوقتي. جرّب تاني.');
+        }
+        setBusy(false);
+    };
+
+    return (
+        <div className="tool-wrap">
+            <Head title="قاموس" hint="كلمة عربي أو إنجليزي، وتطلعلك معناها ومعاها مثال." />
+            <div className="t-row">
+                <input className="t-sel" style={{ flex: '1 1 140px' }} value={word} onChange={(e) => setWord(e.target.value)} placeholder="كلمة…" aria-label="الكلمة" />
+                <button type="button" className="t-btn" onClick={run} disabled={busy}>{busy ? '…' : 'دوّر'}</button>
+            </div>
+            {note ? <p className="g-note">{note}</p> : null}
+            {out ? (
+                <div className="t-out">
+                    <p style={{ fontSize: 20, fontWeight: 700 }} dir="auto">{out.word}{out.pos ? ' · ' + out.pos : ''}</p>
+                    {out.ar ? <p dir="auto">{out.ar}</p> : null}
+                    {out.def ? <p dir="auto" style={{ opacity: 0.9 }}>{out.def}</p> : null}
+                    {out.example ? <p className="hint" dir="auto">{'مثال: ' + out.example}</p> : null}
+                    <div className="t-row"><CopyBtn text={[out.word, out.ar, out.def, out.example].filter(Boolean).join(' — ')} /></div>
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+/* ----------------------------- تحميل من لينك ----------------------------- */
+function FetchFile() {
+    const base = load('fetch', { url: '' });
+    const [url, setUrl] = React.useState(base.url || '');
+    const [busy, setBusy] = React.useState(false);
+    const [note, setNote] = React.useState('');
+    const [ok, setOk] = React.useState('');
+    React.useEffect(() => { save('fetch', { url }); }, [url]);
+
+    const run = async () => {
+        const u = url.trim();
+        if (!/^https?:\/\//i.test(u)) { setNote('حط لينك كامل يبدأ بـ http أو https'); return; }
+        setBusy(true); setNote(''); setOk('');
+        try {
+            const r = await fetch(u, { mode: 'cors' });
+            if (!r.ok) { setNote('السيرفر رد بـ ' + r.status + '. مفيش ملف اتنزّل.'); setBusy(false); return; }
+            const b = await r.blob();
+            const name = (u.split('/').pop() || 'file').split('?')[0].slice(0, 60) || 'file';
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(b);
+            a.download = name;
+            a.rel = 'noopener';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setOk(name + ' · ' + Math.round(b.size / 1024) + ' كيلوبايت');
+        } catch (e) {
+            // An honest refusal: most sites do not allow another page to read their files.
+            setNote('الموقع ده مش بيسمح لصفحة تانية تنزّل منه (حماية CORS). افتح اللينك بنفسك من الزرار اللي تحت.');
+        }
+        setBusy(false);
+    };
+
+    return (
+        <div className="tool-wrap">
+            <Head title="تحميل من لينك" hint="حط لينك ملف مباشر (صورة، PDF، صوت) وهيحصلك على الجهاز." />
+            <textarea className="t-in" value={url} onChange={(e) => setUrl(e.target.value)} rows={2} dir="ltr" placeholder="https://example.com/file.pdf" />
+            <div className="t-row">
+                <button type="button" className="t-btn" onClick={run} disabled={busy}>{busy ? 'بينزّل…' : 'نزّل'}</button>
+                {/^https?:\/\//i.test(url.trim()) ? <a className="t-chip" href={url.trim()} target="_blank" rel="noopener noreferrer">افتح اللينك</a> : null}
+            </div>
+            {note ? <p className="g-note">{note}</p> : null}
+            {ok ? <p className="t-out" dir="ltr">{'✓ ' + ok}</p> : null}
+            <p className="hint">مش كل المواقع بتسمح بالتحميل من صفحة تانية، وده مش عيب في التطبيق: اللينك اللي مش بيتحمّل بيتفتح من الزرار اللي جنبه.</p>
+        </div>
+    );
+}
+
 /* --------------------------------- الغلاف --------------------------------- */
 export function ToolScreen({ id, onBack }: { id: ToolId; onBack: () => void }) {
     if (id === 'translate') return <Translate />;
@@ -594,5 +980,10 @@ export function ToolScreen({ id, onBack }: { id: ToolId; onBack: () => void }) {
     if (id === 'tts') return <Tts />;
     if (id === 'calc') return <Calc />;
     if (id === 'qr') return <Qr />;
+    if (id === 'remind') return <Reminders />;
+    if (id === 'weather') return <Weather />;
+    if (id === 'pdf') return <Pdf />;
+    if (id === 'dict') return <Dict />;
+    if (id === 'fetch') return <FetchFile />;
     return <div className="tool-wrap"><Head title="قسم" hint="" onBack={onBack} /></div>;
 }
