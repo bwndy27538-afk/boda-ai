@@ -27,7 +27,7 @@ export const MODELS: ModelEntry[] = [
     },
     {
         id: 'flash',
-        name: 'Flash',
+        name: 'سريع',
         tagline: 'أسرع واحد',
         detail: 'بيسيب مرحلة التفكير ويجاوب على طول في نداء واحد، فالرد بييجي أسرع للأسئلة القصيرة.',
     },
