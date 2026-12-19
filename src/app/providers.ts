@@ -8,6 +8,19 @@ import { IDENTITY_RULE } from './identity';
 let EXTRA = '';
 export function setExtra(v: string) { EXTRA = String(v || ''); }
 
+// The picker's strongest tier ("Boda Pro"). It only changes the order of the same free routes:
+// the biggest model first, everything else still behind it, so a busy day never leaves the
+// answer empty. Read from the saved settings so the picker needs no second wiring.
+function tier(): 'auto' | 'pro' {
+    try {
+        const raw = window.localStorage.getItem('boda_settings_v1');
+        const v = raw ? JSON.parse(raw) : null;
+        return v && v.model === 'pro' ? 'pro' : 'auto';
+    } catch (e) {
+        return 'auto';
+    }
+}
+
 export type Msg = { role: 'user' | 'assistant'; text: string; image?: string; video?: string; vid?: string; reasoning?: string; model?: string };
 
 type Provider = {
@@ -44,6 +57,16 @@ const PROVIDERS: Provider[] = [
         timeoutMs: 20000,
         maxTokens: 640,
         kind: 'boda',
+    },
+    {
+        // Kilo's auto route picks the strongest free model it has at that moment (it answered
+        // as nemotron-3.5-super in 6.9s when tested). This is what Boda Pro asks first.
+        id: 'kilo-auto',
+        label: 'Kilo Auto',
+        url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+        model: 'kilo-auto/free',
+        timeoutMs: 45000,
+        maxTokens: 900,
     },
     {
         id: 'kilo',
@@ -160,9 +183,16 @@ export type Answer = {
 export type AskOptions = { mode?: 'auto' | 'search' | 'direct'; preferred?: string; lang?: 'ar' | 'en' | 'auto'; forceLookup?: boolean };
 
 function order(preferred?: string): Provider[] {
-    if (!preferred || preferred === 'auto') return PROVIDERS.slice();
-    const first = PROVIDERS.filter((p) => p.id === preferred);
-    return first.concat(PROVIDERS.filter((p) => p.id !== preferred));
+    const list = PROVIDERS.slice();
+    if (tier() === 'pro') {
+        const head = list.filter((p) => p.id === 'kilo-auto');
+        const rest = list.filter((p) => p.id !== 'kilo-auto');
+        list.length = 0;
+        list.push(...head, ...rest);
+    }
+    if (!preferred || preferred === 'auto') return list;
+    const first = list.filter((p) => p.id === preferred);
+    return first.concat(list.filter((p) => p.id !== preferred));
 }
 
 function disabled(): string[] {

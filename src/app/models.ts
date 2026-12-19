@@ -3,7 +3,7 @@
 // glass. They are different routes and models behind one interface, and the trained one
 // (Boda-0) is small and still learning, so it does not answer yet.
 
-export type ModelId = 'extra' | 'flash' | 'search' | 'vision' | 'boda0';
+export type ModelId = 'pro' | 'extra' | 'flash' | 'search' | 'vision' | 'boda0';
 
 export type ModelEntry = {
     id: ModelId;
@@ -13,6 +13,12 @@ export type ModelEntry = {
 };
 
 export const MODELS: ModelEntry[] = [
+    {
+        id: 'pro',
+        name: 'Boda Pro',
+        tagline: 'أقوى رد عندنا',
+        detail: 'بيبدأ بأكبر موديل مجاني متاح، فبيفهم الأسئلة الطويلة واللي فيها أكتر من خطوة أحسن من Extra، وبيرد في وقت أطول شوية. لو الموديل ده مش متاح بيرجع لوحده لـ Extra.',
+    },
     {
         id: 'extra',
         name: 'Extra',
@@ -45,7 +51,7 @@ export const MODELS: ModelEntry[] = [
     },
 ];
 
-export const MODEL_NOTE = 'خمس طرق للرد في مكان واحد: Extra هو أقوى طريق، وBoda-0 لسه بيتدرب ومش بيرد.';
+export const MODEL_NOTE = 'ست طرق للرد في مكان واحد: Boda Pro أقواهم، Extra أسرع، وBoda-0 لسه بيتدرب ومش بيرد.';
 
 export const BODA0_LINE = 'Boda-0 لسه بيتدرب. بيكتب عربي سليم، بس لسه معندوش معلومات يرد بيها على سؤال. لما يبقى جاهز هيتحط هنا بدل الموديلات المجانية.';
 
