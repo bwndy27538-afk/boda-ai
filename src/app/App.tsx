@@ -2,7 +2,7 @@ import React from 'react';
 
 // Bumped with public/version.json on every release. A mismatch means a newer build exists.
 const BUILD_ID = '2026-12-18-2045';
-import { ask, describeImage, type Msg, setExtra } from './providers';
+import { ask, askStream, describeImage, type Msg, setExtra } from './providers';
 import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveConvs, saveHistory, saveSettings, type Conv, type Settings } from './memory';
 import { ar, countLabel, dirOf, iso } from './bidi';
 import { MARK_SVG } from './logo';
