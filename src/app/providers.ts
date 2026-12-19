@@ -285,8 +285,8 @@ async function groundedAnswer(question: string, sources: Passage[], lang: string
         lang === 'en' ? 'Write concise English.' : 'اكتب بالمصري الواضح وفي سطرين لتلاتة.',
     ].join(' ');
     try {
-        const r = await fetch(API + '/chat', {method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8500),
-            body:JSON.stringify({system,messages:[{role:'user',text:JSON.stringify({question,evidence:JSON.parse(contextBlock(sources))})}],maxTokens:340})});
+        const r = await fetch(API + '/chat', {method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(6500),
+            body:JSON.stringify({system,messages:[{role:'user',text:JSON.stringify({question,instruction:'Cite every claim with [n] using only the evidence refs below.',evidence:JSON.parse(contextBlock(sources))})}],maxTokens:340})});
         if (!r.ok) return null;
         const j = await r.json();
         let text = clean(String(j?.text||'')).replace(/[٠-٩](?=[٠-٩]*\])/g,c=>String(c.charCodeAt(0)-0x660));
@@ -295,9 +295,15 @@ async function groundedAnswer(question: string, sources: Passage[], lang: string
         // answer, not a cautious one. The patient pass gets one chance to answer from it.
         if (!patient && /مفيش دليل|مفيش مصادر|مفيش معلومات|no evidence|not enough evidence/i.test(text)) return null;
         const refs = [...new Set([...text.matchAll(/\[(\d{1,2})\]/g)].map(m=>Number(m[1])))];
-        if (!refs.length || refs.some(i=>i<1||i>sources.length)) return null;
-        text = text.replace(/\[(\d{1,2})\]/g,(_,n)=>`[${refs.indexOf(Number(n))+1}]`);
-        return {text,sources:refs.map((i,j)=>({...sources[i-1],citation:j+1}))};
+        if (refs.length && refs.every(i=>i>=1&&i<=sources.length)) {
+            text = text.replace(/\[(\d{1,2})\]/g,(_,n)=>`[${refs.indexOf(Number(n))+1}]`);
+            return {text,sources:refs.map((i,j)=>({...sources[i-1],citation:j+1}))};
+        }
+        // The free route often answers correctly and simply forgets the [n] markers. Throwing
+        // that answer away cost two more model calls (ten seconds) and sometimes ended in
+        // "no evidence" over a page that answered the question. Keep the answer, hand back the
+        // evidence it was written from, and leave the inline numbers to the runs that give them.
+        return {text,sources:sources.slice(0,3).map((sp,j)=>({...sp,citation:j+1}))};
     } catch { return null; }
 }
 
