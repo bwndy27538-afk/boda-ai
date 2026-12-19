@@ -1003,7 +1003,7 @@ export function App() {
         // written in a second call. Nothing here is canned text.
         const thinkTurn: Msg[] = base.concat([{
             role: 'user' as const,
-            text: 'قبل ما تجاوب، فكّر بصوت عالي في تلات أو أربع سطور قصيرة: إيه اللي السؤال محتاجه، وإيه أنسب طريقة ترد بيها، وإيه اللي لازم تتحقق منه. متكتبش الإجابة نفسها هنا.',
+            text: 'فكّر في سطر واحد قصير، ٢٥ كلمة بحد أقصى: إيه أهم حاجة لازم تراعيها في الرد على السؤال ده. اكتبه بالعربي المصري البسيط، ومتكتبش الرد نفسه.',
         }]);
         const fast = settingsRef.current.model === 'flash';
         setThinkLive('');
@@ -1017,7 +1017,7 @@ export function App() {
                     why = soFar;
                     if (!answerBegan) setThinkLive(soFar);
                 }).then((a) => a.text.trim()).catch(() => ''),
-                new Promise<string>((res) => window.setTimeout(() => res(''), 9000)),
+                new Promise<string>((res) => window.setTimeout(() => res(''), 6000)),
             ])
             : Promise.resolve('');
         // With the voice on, the answer is written and spoken at the same time: the words appear
