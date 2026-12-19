@@ -1017,7 +1017,7 @@ export function App() {
                     why = soFar;
                     if (!answerBegan) setThinkLive(soFar);
                 }).then((a) => a.text.trim()).catch(() => ''),
-                new Promise<string>((res) => window.setTimeout(() => res(''), 45000)),
+                new Promise<string>((res) => window.setTimeout(() => res(''), 25000)),
             ])
             : Promise.resolve('');
         // With the voice on, the answer is written and spoken at the same time: the words appear
@@ -1044,10 +1044,12 @@ export function App() {
             const cut = Math.max(soFar.lastIndexOf('. '), soFar.lastIndexOf('؟ '), soFar.lastIndexOf('! '), soFar.lastIndexOf('\n'), soFar.lastIndexOf('، '));
             if (cut > fed) { queue.push(soFar.slice(fed, cut + 1)); fed = cut + 1; }
         };
-        const answer = mode === 'direct'
+        // The answer starts as soon as the first pass is done, and a first pass that hangs is cut
+        // off by the timer above, so the reply always lands.
+        const answer = thinkP.then(() => (mode === 'direct'
             ? askStream(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }, liveFeed)
                 .catch(() => ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }))
-            : ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang });
+            : ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang })));
         // A reasoning pass that lands after the answer is still attached to it, above it.
         thinkP.then((w) => {
             if (!w) return;
