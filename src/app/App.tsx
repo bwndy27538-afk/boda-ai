@@ -199,6 +199,7 @@ async function copyText(text: string): Promise<boolean> {
 
 type Meta = {
     provider: string;
+    model?: string;
     ms: number;
     cached?: boolean;
     notes?: string[];
@@ -1019,7 +1020,7 @@ export function App() {
                 }
                 const found = findArtifact(a.text);
                 if (found) { setArt(found); setArtTab('preview'); }
-                setMeta({ provider: a.provider, ms: a.ms, cached: a.cached, notes: a.notes, sources: a.sources, route: a.route });
+                setMeta({ provider: a.provider, model: a.model, ms: a.ms, cached: a.cached, notes: a.notes, sources: a.sources, route: a.route });
             })
             .catch((e: Error) => {
                 // One quiet retry of the same turn. A single bad minute on a phone network
@@ -1282,7 +1283,7 @@ export function App() {
                 }
                 return describeImage(dataUrl, q).then((a) => {
                     setMsgs(next.concat([{ role: 'assistant' as const, text: a.text }]));
-                    setMeta({ provider: a.provider, ms: a.ms, notes: a.notes, sources: [], route: a.route });
+                    setMeta({ provider: a.provider, model: a.model, ms: a.ms, notes: a.notes, sources: [], route: a.route });
                 });
             })
             .catch((e: Error) => setErr(e.message || 'حصلت مشكلة في الصورة'))
@@ -1673,7 +1674,7 @@ export function App() {
                         <p className="meta">
                             {meta.route === 'search' ? 'مسار: بحث في الويب + مصادر'
                                 : meta.route === 'image' ? 'مسار: وصف صورة'
-                                    : 'مسار: جاوب مباشرة من غير بحث'} · {meta.cached ? 'من الكاش' : iso(ar(Number((meta.ms / 1000).toFixed(1))) + ' ثانية')}
+                                    : 'مسار: جاوب مباشرة من غير بحث'} · {iso(meta.provider + (meta.model ? ' · ' + meta.model : ''))} · {meta.cached ? 'من الكاش' : iso(ar(Number((meta.ms / 1000).toFixed(1))) + ' ثانية')}
                         </p>
                         {meta.route === 'direct' && (
                             <button type="button" className="ghost" onClick={sendAgain}>دوّر على مصادر للسؤال ده</button>
