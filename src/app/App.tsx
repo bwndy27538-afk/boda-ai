@@ -228,6 +228,7 @@ export function App() {
     const [store] = React.useState(() => probeStorage());
     const [draft, setDraft] = React.useState('');
     const [busy, setBusy] = React.useState(false);
+    const [thinkLive, setThinkLive] = React.useState('');
     const [err, setErr] = React.useState('');
     const [flash, setFlash] = React.useState('');
     const [meta, setMeta] = React.useState<Meta | null>(null);
@@ -990,8 +991,9 @@ export function App() {
             text: 'قبل ما تجاوب، فكّر بصوت عالي في تلات أو أربع سطور قصيرة: إيه اللي السؤال محتاجه، وإيه أنسب طريقة ترد بيها، وإيه اللي لازم تتحقق منه. متكتبش الإجابة نفسها هنا.',
         }]);
         const fast = settingsRef.current.model === 'flash';
+        setThinkLive('');
         const reasoning = think && !fast
-            ? ask(thinkTurn, { mode: 'direct', preferred: settings.preferred, lang: settingsRef.current.lang }).then((a) => a.text.trim()).catch(() => '')
+            ? askStream(thinkTurn, { mode: 'direct', preferred: settings.preferred, lang: settingsRef.current.lang }, (soFar: string) => setThinkLive(soFar)).then((a) => a.text.trim()).catch(() => '')
             : Promise.resolve('');
         // With the voice on, the answer is written and spoken at the same time: the words appear
         // as they arrive and each finished sentence goes to the speaker while the next one is
@@ -1075,6 +1077,7 @@ export function App() {
             })
             .finally(() => {
                 setBusy(false);
+                setThinkLive('');
                 scrollDown();
                 const queued = pendingRef.current;
                 if (queued) {
@@ -1622,7 +1625,7 @@ export function App() {
                                 )}
                                 {m.reasoning && (
                                     <details className="reason" open>
-                                        <summary>{iso('فكّر الأول — تفكير الموديل نفسه')}</summary>
+                                        <summary>{iso('خطة الرد — إزاي وصل للإجابة')}</summary>
                                         <p className="reason-body">{iso(m.reasoning)}</p>
                                     </details>
                                 )}
@@ -1684,7 +1687,17 @@ export function App() {
                         </div>
                     ) : null}
                     {vidNote ? <p className="hint vid-note">{iso(vidNote)}</p> : null}
-                    {busy && (
+                    {busy && thinkLive.trim() !== '' && (
+                        <div className="row is-bot">
+                            <div className="bubble">
+                                <details className="reason live" open>
+                                    <summary>{iso('بيفكر — بيكتب خطته')}</summary>
+                                    <p className="reason-body">{iso(thinkLive)}</p>
+                                </details>
+                            </div>
+                        </div>
+                    )}
+                    {busy && thinkLive.trim() === '' && (
                         <div className="row is-bot">
                             <div className="bubble thinking">
                                 <span className="dot" /><span className="dot" /><span className="dot" />
