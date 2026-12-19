@@ -427,17 +427,27 @@ export function App() {
         return () => window.clearTimeout(t);
     }, [flash]);
 
+    // Jump to the end at once: the thread is scrolled with smooth behaviour, and a smooth
+    // jump started before the new bubble had its height stops at the old bottom.
+    const pinNow = () => {
+        const el = boxRef.current;
+        if (!el) return;
+        const prev = el.style.scrollBehavior;
+        el.style.scrollBehavior = 'auto';
+        el.scrollTop = el.scrollHeight;
+        el.style.scrollBehavior = prev;
+    };
+
     const scrollDown = () => {
         const pin = () => {
             const el = boxRef.current;
             if (!el || !stickRef.current) return;
-            el.scrollTop = el.scrollHeight;
+            pinNow();
         };
         // Twice: once as the new bubble lands, once after the pictures and the fonts have
         // taken their height, so the end of the answer is what he is looking at.
         window.setTimeout(pin, 30);
         window.setTimeout(pin, 400);
-        window.setTimeout(pin, 900);
     };
 
     const setPhase = (p: VoicePhase) => { voicePhaseRef.current = p; setVoicePhase(p); };
@@ -1087,6 +1097,9 @@ export function App() {
                 // read as a scroll-up, so the view is re-attached before it is pinned.
                 stickRef.current = true;
                 scrollDown();
+                window.setTimeout(pinNow, 60);
+                window.setTimeout(pinNow, 350);
+                window.setTimeout(pinNow, 1000);
                 const queued = pendingRef.current;
                 if (queued) {
                     pendingRef.current = '';
