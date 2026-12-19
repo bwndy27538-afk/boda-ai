@@ -1674,7 +1674,7 @@ export function App() {
                         <p className="meta">
                             {meta.route === 'search' ? 'مسار: بحث في الويب + مصادر'
                                 : meta.route === 'image' ? 'مسار: وصف صورة'
-                                    : 'مسار: جاوب مباشرة من غير بحث'} · {iso(meta.provider + (meta.model ? ' · ' + meta.model : ''))} · {meta.cached ? 'من الكاش' : iso(ar(Number((meta.ms / 1000).toFixed(1))) + ' ثانية')}
+                                    : 'مسار: مباشر'} · {iso(modelById(settings.model).name)} · {meta.cached ? 'من الكاش' : iso(ar(Number((meta.ms / 1000).toFixed(1))) + ' ثانية')}
                         </p>
                         {meta.route === 'direct' && (
                             <button type="button" className="ghost" onClick={sendAgain}>دوّر على مصادر للسؤال ده</button>
