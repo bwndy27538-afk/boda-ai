@@ -9,16 +9,19 @@ import { ask } from './providers';
 export type Voice = { id: string; label: string };
 
 // The service wants the exact option string, so the ids carry the descriptor.
+// The first two are the real Egyptian neural voices; سلمى is the default because she is the
+// closest to how people actually talk in Egypt, and شاكر is the male counterpart.
 export const VOICES: Voice[] = [
-    { id: 'ar-LY-ImanNeural - ar-LY (Female)', label: 'إيمان — أقرب لهجة مصرية' },
+    { id: 'ar-EG-SalmaNeural - ar-EG (Female)', label: 'سلمى — مصرية' },
     { id: 'ar-EG-ShakirNeural - ar-EG (Male)', label: 'شاكر — مصري' },
+    { id: 'ar-LY-ImanNeural - ar-LY (Female)', label: 'إيمان — ليبية، قريبة من المصري' },
     { id: 'ar-SA-ZariyahNeural - ar-SA (Female)', label: 'زارية — سعودية' },
     { id: 'ar-SA-HamedNeural - ar-SA (Male)', label: 'حامد — سعودي' },
     { id: 'ar-SY-AmanyNeural - ar-SY (Female)', label: 'أماني — شامية' },
     { id: 'ar-MA-MounaNeural - ar-MA (Female)', label: 'منى — مغربية' },
 ];
 
-export const SOFT_FEMALE_ID = 'ar-LY-ImanNeural - ar-LY (Female)';
+export const SOFT_FEMALE_ID = 'ar-EG-SalmaNeural - ar-EG (Female)';
 
 const SPACE = 'https://innoai-edge-tts-text-to-speech.hf.space';
 
@@ -59,6 +62,7 @@ function speakOnDevice(text: string, voice: any): Promise<void> {
 // The service takes a rate in percent. A slower rate is what makes a neural voice sound soft
 // instead of clipped, so each voice carries its own: سلمى is the gentlest, the men's a touch less.
 const RATE: { [id: string]: number } = {
+    'ar-EG-SalmaNeural - ar-EG (Female)': -14,
     'ar-LY-ImanNeural - ar-LY (Female)': -14,
     'ar-SA-ZariyahNeural - ar-SA (Female)': -12,
     'ar-SY-AmanyNeural - ar-SY (Female)': -12,
