@@ -1007,8 +1007,18 @@ export function App() {
         }]);
         const fast = settingsRef.current.model === 'flash';
         setThinkLive('');
-        const reasoning = think && !fast
-            ? askStream(thinkTurn, { mode: 'direct', preferred: settings.preferred, lang: settingsRef.current.lang }, (soFar: string) => setThinkLive(soFar)).then((a) => a.text.trim()).catch(() => '')
+        // The first pass runs on its own clock and can never hold the answer back: if it stalls,
+        // it is cut off and the reply still lands.
+        let why = '';
+        let answerBegan = false;
+        const thinkP: Promise<string> = think && !fast
+            ? Promise.race([
+                askStream(thinkTurn, { mode: 'direct', preferred: settings.preferred, lang: settingsRef.current.lang }, (soFar: string) => {
+                    why = soFar;
+                    if (!answerBegan) setThinkLive(soFar);
+                }).then((a) => a.text.trim()).catch(() => ''),
+                new Promise<string>((res) => window.setTimeout(() => res(''), 45000)),
+            ])
             : Promise.resolve('');
         // With the voice on, the answer is written and spoken at the same time: the words appear
         // as they arrive and each finished sentence goes to the speaker while the next one is
@@ -1027,17 +1037,29 @@ export function App() {
         speechRef.current = queue;
         let fed = 0;
         const liveFeed = (soFar: string) => {
-            setMsgs(base.concat([{ role: 'assistant' as const, text: soFar, model: liveName, mid: liveMid }]));
+            answerBegan = true;
+            setThinkLive('');
+            setMsgs(base.concat([{ role: 'assistant' as const, text: soFar, reasoning: why || undefined, model: liveName, mid: liveMid }]));
             if (!queue) return;
             const cut = Math.max(soFar.lastIndexOf('. '), soFar.lastIndexOf('؟ '), soFar.lastIndexOf('! '), soFar.lastIndexOf('\n'), soFar.lastIndexOf('، '));
             if (cut > fed) { queue.push(soFar.slice(fed, cut + 1)); fed = cut + 1; }
         };
-        const answer = queue && mode === 'direct'
+        const answer = mode === 'direct'
             ? askStream(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }, liveFeed)
+                .catch(() => ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }))
             : ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang });
-        reasoning
-            .then((why) => answer.then((a) => ({ a, why })))
-            .then(({ a, why }) => {
+        // A reasoning pass that lands after the answer is still attached to it, above it.
+        thinkP.then((w) => {
+            if (!w) return;
+            why = w;
+            setMsgs((prev: Msg[]) => {
+                const last = prev[prev.length - 1];
+                if (!last || last.mid !== liveMid || last.reasoning) return prev;
+                return prev.slice(0, -1).concat([{ ...last, reasoning: w }]);
+            });
+        });
+        answer
+            .then((a) => {
                 const botMid = queue ? liveMid : 'q' + Date.now().toString(36);
                 const withSrc: any = a.sources && a.sources.length ? { srcs: a.sources } : {};
                 setMsgs(base.concat([{ role: 'assistant' as const, text: a.text, reasoning: why || undefined, model: modelById(settingsRef.current.model).name, mid: botMid, ...withSrc }]));
@@ -1646,7 +1668,7 @@ export function App() {
                                 )}
                                 {m.reasoning && (
                                     <details className="reason">
-                                        <summary>{iso('خطة الرد — إزاي وصل للإجابة')}</summary>
+                                        <summary>{iso('خطوات التفكير')}</summary>
                                         <p className="reason-body">{iso(m.reasoning)}</p>
                                     </details>
                                 )}
@@ -1712,7 +1734,7 @@ export function App() {
                         <div className="row is-bot">
                             <div className="bubble">
                                 <details className="reason live" open>
-                                    <summary>{iso('بيفكر — بيكتب خطته')}</summary>
+                                    <summary>{iso('بيفكر…')}</summary>
                                     <p className="reason-body">{iso(thinkLive)}</p>
                                 </details>
                             </div>
