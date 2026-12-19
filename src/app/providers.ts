@@ -2,7 +2,6 @@
 // No accounts, no keys: free keyless endpoints called from the browser, plus CORS-enabled
 // Wikipedia and DuckDuckGo lookups. The model writes; the sources carry the facts.
 import { contextBlock, lookupIntent, searchWeb, shouldDeepen, shouldSearch, type Passage } from './search';
-import { API } from './api';
 import { IDENTITY_RULE } from './identity';
 
 // Notes he pinned with the "تذكّر" button: they ride along with every system prompt.
@@ -18,9 +17,34 @@ type Provider = {
     model: string;
     timeoutMs: number;
     maxTokens: number;
+    // 'boda' talks to our own Worker (/chat: {system, messages} in, {ok, text, model} out);
+    // 'openai' is anything that speaks /chat/completions.
+    kind?: 'openai' | 'boda';
 };
 
 const PROVIDERS: Provider[] = [
+    {
+        // No account, no key, no daily cap: the first thing every question tries. Its free
+        // tier allows one reply every 45 seconds per network, so it answers when the window is
+        // open and fails in under a second when it is not, which hands the question straight on.
+        id: 'pollinations',
+        label: 'Pollinations',
+        url: 'https://text.pollinations.ai/openai',
+        model: 'openai-fast',
+        timeoutMs: 18000,
+        maxTokens: 500,
+    },
+    {
+        // Our own Worker on Workers AI: free, and the best answer when the daily Neurons are
+        // still there. When they are gone it answers 429 with code quota and the chain moves on.
+        id: 'workers',
+        label: 'Boda Worker',
+        url: 'https://boda-ai-chat.pages.dev/chat',
+        model: 'llama-3.1-8b',
+        timeoutMs: 20000,
+        maxTokens: 640,
+        kind: 'boda',
+    },
     {
         id: 'kilo',
         label: 'Kilo',
@@ -124,6 +148,7 @@ const health = new Map<string, { at: number; ok: boolean }>();
 export type Answer = {
     text: string;
     provider: string;
+    model?: string;
     ms: number;
     cached?: boolean;
     notes?: string[];
@@ -234,7 +259,7 @@ function wireMessages(messages: Msg[], keepImage?: string): any[] {
     });
 }
 
-async function callOne(p: Provider, messages: Msg[], context: string, hasSources: boolean, lookup: boolean, lang?: 'ar' | 'en' | 'auto'): Promise<string> {
+async function callOne(p: Provider, messages: Msg[], context: string, hasSources: boolean, lookup: boolean, lang?: 'ar' | 'en' | 'auto'): Promise<{ text: string; model: string }> {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), p.timeoutMs);
     try {
@@ -249,28 +274,73 @@ async function callOne(p: Provider, messages: Msg[], context: string, hasSources
         if (EXTRA) sys += '\n' + EXTRA;
         if (lang === 'en') sys += '\nاكتب الرد كله بالإنجليزي.';
         else if (lang === 'ar') sys += '\nاكتب الرد كله بالعربي.';
-        const payload = {
-            model: p.model,
-            messages: [{ role: 'system', content: sys }].concat(wireMessages(messages)),
-            max_tokens: p.maxTokens,
-            temperature: 0.25,
-        };
+        const turns = wireMessages(messages);
+        const boda = p.kind === 'boda';
+        const payload = boda
+            ? {
+                system: sys,
+                messages: turns.map((m) => ({ role: m.role, content: typeof m.content === 'string' ? m.content : (m.text || '') })),
+                max_tokens: p.maxTokens,
+                temperature: 0.25,
+            }
+            : {
+                model: p.model,
+                messages: [{ role: 'system', content: sys }].concat(turns),
+                max_tokens: p.maxTokens,
+                temperature: 0.25,
+            };
         const r = await fetch(p.url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
             signal: ctrl.signal,
         });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (!r.ok) {
+            // A spent free allocation is not a provider fault: name it so the chain can tell him
+            // the truth once every route is down, instead of a generic failure.
+            if (r.status === 429) {
+                let code = '';
+                try { const j = await r.json(); code = String((j && j.code) || ''); } catch (e) { /* not json */ }
+                if (code === 'quota') throw new Error('quota');
+            }
+            throw new Error('HTTP ' + r.status);
+        }
         const json = await r.json();
-        const text = extract(json).trim();
+        const text = (boda ? String((json && json.text) || '') : extract(json)).trim();
         if (!text) throw new Error('رد فاضي');
-        const fin = json && json.choices && json.choices[0] && json.choices[0].finish_reason;
-        if (fin === 'length' && !/[.؟!،:]\s*$/.test(text)) throw new Error('رد مقطوع');
-        return text;
+        if (!boda) {
+            const fin = json && json.choices && json.choices[0] && json.choices[0].finish_reason;
+            if (fin === 'length' && !/[.؟!،:]\s*$/.test(text)) throw new Error('رد مقطوع');
+        }
+        const used = String((json && json.model) || p.model || '');
+        return { text, model: used };
     } finally {
         window.clearTimeout(timer);
     }
+}
+
+// One question, one answer, walked down the same free chain the direct route uses. Search
+// answers go through here too, so a route going down never leaves the search without a voice.
+async function llmText(system: string, user: string, maxTokens: number): Promise<string | null> {
+    for (const p of PROVIDERS) {
+        const boda = p.kind === 'boda';
+        const payload = boda
+            ? { system, messages: [{ role: 'user', content: user }], max_tokens: maxTokens, temperature: 0.2 }
+            : { model: p.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], max_tokens: maxTokens, temperature: 0.2 };
+        try {
+            const r = await fetch(p.url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+                signal: AbortSignal.timeout(Math.min(p.timeoutMs, 9000)),
+            });
+            if (!r.ok) continue;
+            const j = await r.json();
+            const t = (boda ? String((j && j.text) || '') : extract(j)).trim();
+            if (t) return t;
+        } catch (e) { /* next route */ }
+    }
+    return null;
 }
 
 async function groundedAnswer(question: string, sources: Passage[], lang: string, patient = false): Promise<{text:string; sources:Passage[]} | null> {
@@ -285,11 +355,10 @@ async function groundedAnswer(question: string, sources: Passage[], lang: string
         lang === 'en' ? 'Write concise English.' : 'اكتب بالمصري الواضح وفي سطرين لتلاتة.',
     ].join(' ');
     try {
-        const r = await fetch(API + '/chat', {method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(6500),
-            body:JSON.stringify({system,messages:[{role:'user',text:JSON.stringify({question,instruction:'Cite every claim with [n] using only the evidence refs below.',evidence:JSON.parse(contextBlock(sources))})}],maxTokens:340})});
-        if (!r.ok) return null;
-        const j = await r.json();
-        let text = clean(String(j?.text||'')).replace(/[٠-٩](?=[٠-٩]*\])/g,c=>String(c.charCodeAt(0)-0x660));
+        const asked = JSON.stringify({question,instruction:'Cite every claim with [n] using only the evidence refs below.',evidence:JSON.parse(contextBlock(sources))});
+        const raw = await llmText(system, asked, 340);
+        if (!raw) return null;
+        let text = clean(raw).replace(/[٠-٩](?=[٠-٩]*\])/g,c=>String(c.charCodeAt(0)-0x660));
         if (!text || repetitive(text) || /NEED_MORE|البحث مجابش إجابة واضحة/i.test(text)) return null;
         // A page of real evidence in hand and "there is no evidence" in the answer is a wrong
         // answer, not a cautious one. The patient pass gets one chance to answer from it.
@@ -344,6 +413,7 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
     const off = disabled();
     const errors: string[] = [];
     let retried = false;
+    let quota = false;
 
     const route = 'direct' as Route;
     const ctx = '';
@@ -370,14 +440,21 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
         const t0 = Date.now();
         try {
             let raw = '';
+            let usedModel = p.model;
             let lastErr: any = null;
             for (let attempt = 0; attempt < 3; attempt += 1) {
                 try {
-                    raw = await callOne(p, messages, ctx, false, false, lang);
+                    const got = await callOne(p, messages, ctx, false, false, lang);
+                    raw = got.text;
+                    usedModel = got.model;
                     lastErr = null;
                     break;
                 } catch (e) {
                     lastErr = e;
+                    // A refusal is not a wobble: a spent daily quota, a closed free window or a
+                    // rejected model will not open on a retry, so move to the next route now.
+                    const why = (e as Error).message || '';
+                    if (why === 'quota' || /^HTTP (400|402|403|404|429)/.test(why)) break;
                     // real backoff: 700ms, then 1800ms
                     await new Promise((r) => window.setTimeout(r, attempt === 0 ? 700 : 1800));
                 }
@@ -397,7 +474,7 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
             }
             const ms = Date.now() - t0;
             health.set(p.id, { at: Date.now(), ok: true });
-            const ans: Answer = { text, provider: p.label, ms, notes: errors.slice(), retried, sources: [], route };
+            const ans: Answer = { text, provider: p.label, model: usedModel, ms, notes: errors.slice(), retried, sources: [], route };
             if (cache.size >= CACHE_MAX) {
                 const oldest = [...cache.entries()].sort((a, b) => a[1].at - b[1].at)[0];
                 if (oldest) cache.delete(oldest[0]);
@@ -406,9 +483,14 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
             return ans;
         } catch (e) {
             health.set(p.id, { at: Date.now(), ok: false });
-            errors.push(p.label + ': ' + ((e as Error).message || 'فشل'));
+            const why = (e as Error).message || 'فشل';
+            if (why === 'quota') quota = true;
+            errors.push(p.label + ': ' + (why === 'quota' ? 'الحد المجاني خلص' : why));
         }
     }
+    }
+    if (quota) {
+        throw new Error('الحد المجاني للردود خلص النهاردة على السيرفر. هيرجع لوحده بعد منتصف الليل UTC، يعني الساعة ٢ بعد نص الليل بتوقيت القاهرة.');
     }
     throw new Error('مش قادر أجيب رد دلوقتي. جرّب تاني بعد شوية.');
 }
