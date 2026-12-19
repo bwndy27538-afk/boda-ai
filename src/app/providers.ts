@@ -515,12 +515,12 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
             health.set(p.id, { at: Date.now(), ok: false });
             const why = (e as Error).message || 'فشل';
             if (why === 'quota') quota = true;
-            errors.push(p.label + ': ' + (why === 'quota' ? 'الحد المجاني خلص' : why));
+            errors.push(p.label + ': ' + (why === 'quota' ? 'مشغول' : why));
         }
     }
     }
     if (quota) {
-        throw new Error('الحد المجاني للردود خلص النهاردة على السيرفر. هيرجع لوحده بعد منتصف الليل UTC، يعني الساعة ٢ بعد نص الليل بتوقيت القاهرة.');
+        throw new Error('التطبيق مشغول دلوقتي وكل الطرق واقفة. هيرجع يشتغل لوحده بعد شوية، ولو فضل واقف جرّب تاني بعد ساعة.');
     }
     throw new Error('مش قادر أجيب رد دلوقتي. جرّب تاني بعد شوية.');
 }
