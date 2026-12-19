@@ -1101,3 +1101,12 @@ body {
     scrollbar-width: none;
 }
 .chips-row::-webkit-scrollbar { display: none; }
+
+/* ---- the empty chat ------------------------------------------------------
+   With nothing to read the thread still scrolled to its end, which pushed the
+   mark and the opening line off the top of the screen. An empty thread has
+   nothing below it to keep clear, so it keeps its own height and stays put. */
+.msgs:has(.empty) {
+    padding-bottom: 14px;
+    overflow-y: hidden;
+}
