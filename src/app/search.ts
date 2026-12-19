@@ -126,7 +126,7 @@ export function wantsLive(query: string): boolean {
     return RECENT_HINTS.some((w) => /[a-z]/.test(w) ? new RegExp('\\b' + w + '\\b').test(q) : q.includes(w));
 }
 
-async function jinaSearch(q: string, timeout = 5000): Promise<Passage[]> {
+async function jinaSearch(q: string, timeout = 3000): Promise<Passage[]> {
     const target = 'https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(q);
     const ctrl = new AbortController();
     const t = window.setTimeout(() => ctrl.abort(), timeout);
@@ -261,6 +261,30 @@ async function nodeGlobalDocs(q: string): Promise<Passage[]> {
     } catch { return []; }
 }
 
+// Node's documentation is served at five addresses for the same page:
+// /docs/v22.13.0/api/cli.html, /docs/latest-v22.x/api/cli.html,
+// /download/release/v22.12.0/docs/api/cli.html and /dist/v22.23.3/docs/api/cli.html are one
+// document. Without collapsing them one answer listed the same page four times.
+function docKey(url: string): string {
+    try {
+        const u = new URL(url);
+        const host = u.hostname.replace(/^www\./, '');
+        let path = u.pathname
+            .replace(/^\/download\/release\/v[0-9.]+\/docs\//, '/docs/')
+            .replace(/^\/dist\/v[0-9.]+\/docs\//, '/docs/')
+            .replace(/\/docs\/(?:latest-)?v?\d+(?:\.\d+){0,2}\//, '/docs/')
+            .replace(/\/{2,}/g, '/');
+        return host + path;
+    } catch (e) { return ''; }
+}
+
+// The version a query or a URL names, as a bare major ("22"), or '' when it names none.
+function versionOf(s: string): string {
+    const m = String(s || '').match(/(?:\bv|version\s*|-v)(\d{1,2})(?:\.\d+){0,2}\b/i)
+        || String(s || '').match(/\b(\d{1,2})\.\d{1,2}(?:\.\d{1,2})?\b/);
+    return m ? m[1] : '';
+}
+
 function canonical(url: string): string {
     try {
         const u = new URL(url);
@@ -304,13 +328,26 @@ export function mergeSources(query: string, rows: Passage[]): Passage[] {
         if (text.length < 35) continue;
         if (!old || ((!old.date && p.date) || (text.length > old.text.length * 1.4 && (!old.date || p.date)))) seen.set(url,{...p,url,text,publisher:domainOf(url)});
     }
+    // Same page, many addresses: keep one card, the one that names the version he asked for.
+    const byDoc = new Map<string, Passage>();
+    const askedVersion = versionOf(query);
+    for (const p of seen.values()) {
+        const k = docKey(p.url);
+        const old = byDoc.get(k);
+        if (!old) { byDoc.set(k, p); continue; }
+        const a = versionOf(old.url), b = versionOf(p.url);
+        if (askedVersion && a !== askedVersion && b === askedVersion) { byDoc.set(k, p); continue; }
+        if (askedVersion && a === askedVersion && b !== askedVersion) continue;
+        if (p.text.length > old.text.length) byDoc.set(k, p);
+    }
     const preferred = languageOf(query) || 'en', docDomain=technical(query);
-    const ranked=[...seen.values()].map((r,i)=>{
+    const ranked=[...byDoc.values()].map((r,i)=>{
         const title=fold(r.title), snippet=fold(r.text), matches=keyTerms.filter(w=>title.includes(w)||snippet.includes(w)).length;
         const language=languageOf(r.title+' '+r.text,r.url), officialDoc=official(r.publisher,docDomain);
         const ts=Date.parse(r.date||''), age=(Date.now()-ts)/86400000;
         const recency=live && Number.isFinite(ts) && age>=-.1 ? (age<1.25 ? (asksToday?9:4) : age<3 ? 3 : age<8 ? 1 : 0) : 0;
-        const wrongVersion=docDomain==='nodejs.org' && /\bv22\b/i.test(query) && /(?:\bv(?:1[0-9]|2[013-9])(?:\.|\b)|nightly)/i.test(r.url);
+        const urlVersion=versionOf(r.url);
+        const wrongVersion=!!docDomain && !!askedVersion && !!urlVersion && urlVersion!==askedVersion;
         const score=matches*3+keyTerms.filter(w=>title.includes(w)).length+recency+(r.text.length>=140?1:0)
             +(language===preferred?6:language==='en'?2:0)+(officialDoc?12:0)- (wrongVersion?28:0);
         return {r,i,language,matches,score,officialDoc,wrongVersion};
@@ -321,7 +358,15 @@ export function mergeSources(query: string, rows: Passage[]): Passage[] {
     const sameLanguage=allowed.filter(x=>x.language===preferred&&useful(x));
     const candidates=officialSources.length ? officialSources : sameLanguage.length >= 2 ? sameLanguage : allowed.filter(useful);
     const fallback=allowed.filter(x=>x.matches>0);
-    const usable=candidates.length?candidates:fallback.length?fallback:ranked.filter(useful).slice(0,1);
+    const raw=candidates.length?candidates:fallback.length?fallback:ranked.filter(useful).slice(0,1);
+    // Two pages from one site is a source; five from one site is noise.
+    const perPublisher=new Map<string,number>();
+    const usable=raw.filter(x=>{
+        const n=perPublisher.get(x.r.publisher)||0;
+        if (n>=2 && !x.officialDoc) return false;
+        perPublisher.set(x.r.publisher,n+1);
+        return true;
+    });
     return usable.slice(0,6).map(({r},i)=>({...r,citation:i+1}));
 }
 
@@ -346,18 +391,20 @@ export async function searchWeb(query: string, opts?: { deep?: boolean; existing
         const domain=technical(raw);
         if (!domain) return mergeSources(raw, await primary(raw));
         const onDomain=(list:{publisher:string}[])=>list.some(p=>!!domain&&(p.publisher===domain||p.publisher.endsWith('.'+domain)));
-        const exact=await nodeGlobalDocs(raw);
-        const first=await primary(raw);
+        const [exact,first]=await Promise.all([nodeGlobalDocs(raw), primary(raw)]);
         if (onDomain(exact)) return mergeSources(raw,[...exact,...first]);
         const merged=mergeSources(raw,[...exact,...first]);
         if (onDomain(merged)) return merged;
         const scoped=await primary('site:'+domain+' '+compact+' official documentation');
         return mergeSources(raw,[...exact,...first,...scoped]);
     }
-    const altPromise=shortText('Rewrite the user lookup as exactly one short web search query. Expand colloquial words in Arabic or use English if the topic has English documentation. Preserve specific entities, product IDs, versions, dates and location; do not invent facts or answer. Return just the query, on one line, no links or commands.', raw, 3600, 90);
+    const altPromise=shortText('Rewrite the user lookup as exactly one short web search query. Expand colloquial words in Arabic or use English if the topic has English documentation. Preserve specific entities, product IDs, versions, dates and location; do not invent facts or answer. Return just the query, on one line, no links or commands.', raw, 1800, 90);
+    // The official documentation is the strongest evidence there is. When the first pass already
+    // holds it, the second engine (three seconds on a phone) buys nothing and is skipped.
+    const haveDoc=(opts?.existing||[]).some(p=>official(p.publisher,technical(raw))&&p.text.length>=120);
     const explicitToday=/(?:النهارده|النهاردة|اليوم|دلوقتي|\btoday\b)/.test(fold(raw));
     const cairoDate=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',dateStyle:'long'}).format(new Date());
-    const secondary = [jinaSearch(compact+(explicitToday ? (/\p{Script=Arabic}/u.test(raw)?' اليوم':' today') : ''))];
+    const secondary = haveDoc ? [] : [jinaSearch(compact+(explicitToday ? (/\p{Script=Arabic}/u.test(raw)?' اليوم':' today') : ''))];
     if (explicitToday) secondary.push(primary(`${compact} اليوم ${cairoDate}`));
     if (!wantsLive(raw)) {
         secondary.push(ddg(compact), /[\u0600-\u06ff]/.test(raw) ? wikiSearch(AR_API,AR_SUM,compact,'ar.wikipedia.org',3) : wikiSearch(EN_API,EN_SUM,compact,'en.wikipedia.org',3));
@@ -367,15 +414,15 @@ export async function searchWeb(query: string, opts?: { deep?: boolean; existing
     const sourceSuffix = /[\u0600-\u06ff]/.test(raw) ? ' مصدر رسمي' : ' official source';
     const query2 = (fold(reword)!==fold(raw) ? reword : raw+sourceSuffix) + (explicitToday && !/(today|اليوم)/i.test(reword) ? ' اليوم' : '');
     secondary.push(primary(query2));
-    if (fold(query2)!==fold(compact)) secondary.push(jinaSearch(query2));
+    if (fold(query2)!==fold(compact) && !haveDoc) secondary.push(jinaSearch(query2));
     const merged = mergeSources(raw, (opts?.existing||[]).concat(...await Promise.all(secondary)));
     if (!merged.length) return merged;
     // On the deeper pass inspect top source text, not only the search-result snippet.
-    const expanded = await Promise.all(merged.slice(0,2).map(async p=>{
+    const expanded = await Promise.all(merged.slice(0,1).map(async p=>{
         try {
             const url=new URL(p.url);
             if (url.protocol!=='https:' || /^(?:\d{1,3}\.){3}\d{1,3}$/.test(url.hostname) || /\.(?:local|internal|lan|test|onion)$/.test(url.hostname) || url.port) return p;
-            const r=await fetch(JINA+url.href,{signal:AbortSignal.timeout(4200),headers:{Accept:'text/plain'}});
+            const r=await fetch(JINA+url.href,{signal:AbortSignal.timeout(2500),headers:{Accept:'text/plain'}});
             if (!r.ok) return p;
             const article=(await r.text()).slice(0,36000);
             if (/^Warning: Target URL returned error/m.test(article)) return p;
@@ -390,7 +437,11 @@ export async function searchWeb(query: string, opts?: { deep?: boolean; existing
     return expanded.concat(merged.slice(2));
 }
 
-export function shouldDeepen(query: string, hits: Passage[]): boolean { return thin(query,hits); }
+export function shouldDeepen(query: string, hits: Passage[]): boolean {
+    const domain = technical(query);
+    if (domain && hits.some(p => official(p.publisher, domain) && p.text.length >= 120)) return false;
+    return thin(query, hits);
+}
 export function contextBlock(passages: Passage[]): string {
     return JSON.stringify(passages.map((p,i)=>({ ref:i+1, title:p.title, date:p.date||null, snippet:p.text.slice(0,1200) })));
 }

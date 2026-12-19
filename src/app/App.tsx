@@ -10,7 +10,7 @@ import type { Passage } from './search';
 import { VOICES, askMic, listen, micPermission, speak, speechInSupported, speechOutSupported, stopSpeaking, type Listener, SOFT_FEMALE_ID } from './voice';
 import { BODA0_LINE, MODELS, MODEL_NOTE, modelById } from './models';
 import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
-import { editImage, generateImage, isDescribeRequest, isImageRequest, saveImage } from './images';
+import { editImage, generateImage, isDescribeRequest, isEditRequest, isImageRequest, saveImage } from './images';
 import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 import MusicSection from './music';
 import Gallery from './Gallery';
@@ -1144,6 +1144,39 @@ export function App() {
                 })
                 .catch(() => {
                     setMsgs(next.concat([{ role: 'assistant' as const, text: 'مش قادر أطلع صورة دلوقتي. جرّب تاني بعد شوية.', model: m.name }]));
+                })
+                .then(() => setGen(null))
+                .finally(() => { setBusy(false); scrollDown(); });
+            return;
+        }
+        // A change to a picture already in the thread, in his own words: "خليها بقبعة صفراء",
+        // "شيل الكرسي". Until this was wired the app answered with a sentence saying it had
+        // changed the picture and showed nothing at all, which is worse than a refusal.
+        const shown = [...msgs].reverse().find((x) => x.image && !x.video);
+        if (shown && shown.image && isEditRequest(text)) {
+            setDraft('');
+            if (settings.haptics) buzz(10);
+            const next = msgs.concat([{ role: 'user' as const, text }]);
+            setMsgs(next);
+            setBusy(true);
+            setErr('');
+            setMeta(null);
+            setGen({ label: 'بعدّل الصورة…', pct: null });
+            scrollDown();
+            editImage(shown.image, text)
+                .then(async (url) => {
+                    const eid = 'i' + Date.now();
+                    try {
+                        const blob = await (await fetch(url)).blob();
+                        await putClip(eid, blob);
+                    } catch (e) { /* keep it in memory if storage refuses */ }
+                    setMsgs(next.concat([{ role: 'assistant' as const, text: 'الصورة بعد التعديل جاهزة.', image: url, imgId: eid, model: m.name }]));
+                    setGen(null);
+                    if (settings.sound) chime();
+                    if (settings.haptics) buzz(18);
+                })
+                .catch(() => {
+                    setMsgs(next.concat([{ role: 'assistant' as const, text: 'مش قادر أعدّل الصورة دلوقتي. جرّب تاني بعد شوية.', model: m.name }]));
                 })
                 .then(() => setGen(null))
                 .finally(() => { setBusy(false); scrollDown(); });

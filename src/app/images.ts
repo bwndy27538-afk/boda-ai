@@ -147,7 +147,39 @@ export async function generateImage(prompt: string): Promise<string> {
     return withRetries({ prompt: String(prompt || '').slice(0, 400), width: 768, height: 768 });
 }
 
+// The endpoint only takes the picture itself, so a picture the app is holding as a blob
+// (the one it just made) or a link is turned into bytes first. Without this the worker got
+// a blob: link it cannot open and every change to a picture he had just made failed.
+export async function imageToDataUrl(src: string): Promise<string> {
+    if (/^data:/i.test(src)) return src;
+    const r = await fetch(src);
+    const b = await r.blob();
+    return await new Promise<string>((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result || ''));
+        fr.onerror = () => reject(new Error('read failed'));
+        fr.readAsDataURL(b);
+    });
+}
+
 // The same endpoint edits: the picture plus the instruction as the prompt.
 export async function editImage(image: string, instruction: string): Promise<string> {
-    return withRetries({ image, prompt: String(instruction || '').slice(0, 400) });
+    const data = await imageToDataUrl(image);
+    return withRetries({ image: data, prompt: String(instruction || '').slice(0, 400) });
+}
+
+// A change to a picture that is already on screen, said in his own words: "خليها بقبعة
+// صفراء", "شيل الكرسي", "لونها أزرق". A question about the picture is not a change, and a
+// new picture request is not a change either — both are handled before this is asked.
+const CHANGE_VERBS = ['خلي', 'خلى', 'غير', 'غيّر', 'عدل', 'عدّل', 'ضيف', 'حط', 'شيل', 'امسح',
+    'احذف', 'بدل', 'لون', 'كبر', 'صغر', 'قص', 'اعكس', 'زود', 'قلل', 'لبسها', 'البسها', 'افتح',
+    'اعملها', 'عملها', 'حولها', 'بدلها', 'اضف', 'زودلي',
+    'add', 'remove', 'change', 'make', 'turn', 'put', 'delete', 'edit', 'replace', 'color',
+    'colour', 'bigger', 'smaller', 'crop', 'without'];
+
+export function isEditRequest(text: string): boolean {
+    const t = flat(text);
+    if (!t || t.length > 200) return false;
+    if (isDescribeRequest(t)) return false;
+    return CHANGE_VERBS.some((w) => t.indexOf(flat(w)) >= 0);
 }
