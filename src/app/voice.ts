@@ -316,6 +316,72 @@ export type SpeechQueue = {
     spoke: () => boolean;
 };
 
+// On-device speech: no network and no round trip, so the sound starts as soon as the first
+// sentence exists. It is the default whenever the phone has an Arabic voice, and the service
+// stays for phones that have none.
+export function deviceSpeechAvailable(): boolean {
+    try {
+        const w: any = window;
+        if (!w.speechSynthesis || !w.SpeechSynthesisUtterance) return false;
+        const list = w.speechSynthesis.getVoices() || [];
+        for (let i = 0; i < list.length; i += 1) {
+            if (/^ar/i.test(String((list[i] && list[i].lang) || ''))) return true;
+        }
+    } catch (e) { /* no device voices */ }
+    return false;
+}
+
+export function createDeviceSpeech(onFirstSound?: () => void): SpeechQueue {
+    const w: any = window;
+    const pick = (): any => {
+        try {
+            const list = w.speechSynthesis.getVoices() || [];
+            const eg = list.filter((v: any) => /^ar[-_]EG/i.test(String((v && v.lang) || '')));
+            if (eg.length) return eg[0];
+            const ar = list.filter((v: any) => /^ar/i.test(String((v && v.lang) || '')));
+            return ar.length ? ar[0] : null;
+        } catch (e) { return null; }
+    };
+    const order: string[] = [];
+    let stopped = false;
+    let busy = false;
+    let said = false;
+    const speakNext = () => {
+        if (stopped || busy || !order.length) return;
+        const sentence = order.shift() as string;
+        busy = true;
+        try {
+            const u = new w.SpeechSynthesisUtterance(sentence);
+            const v = pick();
+            if (v) { u.voice = v; u.lang = v.lang; }
+            u.rate = 0.95;
+            u.pitch = 1.02;
+            u.onend = () => { busy = false; speakNext(); };
+            u.onerror = () => { busy = false; speakNext(); };
+            if (!said) { said = true; try { onFirstSound?.(); } catch (e) { /* label only */ } }
+            w.speechSynthesis.speak(u);
+        } catch (e) {
+            busy = false;
+        }
+    };
+    return {
+        push(text: string) {
+            if (stopped) return;
+            const clean = spokenForm(text);
+            if (!clean) return;
+            for (const part of chunksOf(clean)) order.push(part);
+            speakNext();
+        },
+        end() { return Promise.resolve(); },
+        stop() {
+            stopped = true;
+            order.length = 0;
+            try { w.speechSynthesis.cancel(); } catch (e) { /* already stopped */ }
+        },
+        spoke() { return said; },
+    };
+}
+
 export function createSpeechQueue(voiceId: string, onFirstSound?: () => void): SpeechQueue {
     const order: string[] = [];
     const jobs = new Map<string, Promise<Blob>>();
