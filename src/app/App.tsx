@@ -1054,7 +1054,7 @@ export function App() {
             why = w;
             setMsgs((prev: Msg[]) => {
                 const last = prev[prev.length - 1];
-                if (!last || last.mid !== liveMid || last.reasoning) return prev;
+                if (!last || last.role !== 'assistant' || last.reasoning) return prev;
                 return prev.slice(0, -1).concat([{ ...last, reasoning: w }]);
             });
         });
