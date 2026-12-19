@@ -135,7 +135,7 @@ body {
 .row.is-bot .bubble { background: transparent; border: 0; padding: 0; max-width: 88%; font-size: 16px; color: var(--ink); }
 
 .row.is-user .bubble {
-    max-width: min(78%, 560px); padding: 12px 16px; border-radius: 20px;
+    max-width: min(72%, 520px); padding: 12px 16px; border-radius: 20px;
     background: linear-gradient(180deg, #c3122b, #8c0d1f);
     border: 1px solid rgba(255, 255, 255, 0.18);
     box-shadow: 0 10px 26px rgba(195, 18, 43, 0.30);
