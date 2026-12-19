@@ -94,6 +94,56 @@ async function ddg(q: string): Promise<Passage[]> {
     return out;
 }
 
+// Three more engines, all keyless and CORS-enabled from the page, so a lookup never dead-ends
+// on one provider: Stack Exchange for programming answers, Hacker News for what people said
+// about a tool, GitHub for real repositories. Each returns [] on any failure and the caller
+// merges whatever came back, so one going down never costs the search its results.
+async function stackExchange(q: string, site = 'stackoverflow'): Promise<Passage[]> {
+    try {
+        const d = await jget('https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&pagesize=4&site=' + site + '&q=' + encodeURIComponent(q.slice(0, 200)));
+        const items = Array.isArray(d && d.items) ? d.items : [];
+        const out: Passage[] = [];
+        for (const it of items.slice(0, 4)) {
+            const body = strip(String(it.title || ''));
+            if (!body || !it.link) continue;
+            out.push({ title: body.slice(0, 90), url: String(it.link), text: (body + ' — سؤال على Stack Overflow').slice(0, 400), publisher: 'stackoverflow.com' });
+        }
+        return out;
+    } catch (e) { return []; }
+}
+
+async function hnSearch(q: string): Promise<Passage[]> {
+    try {
+        const d = await jget('https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=4&query=' + encodeURIComponent(q.slice(0, 200)));
+        const hits = Array.isArray(d && d.hits) ? d.hits : [];
+        const out: Passage[] = [];
+        for (const h of hits.slice(0, 4)) {
+            const title = strip(String(h.title || h.story_title || ''));
+            const url = String(h.url || (h.objectID ? 'https://news.ycombinator.com/item?id=' + h.objectID : ''));
+            if (!title || !url) continue;
+            out.push({ title: title.slice(0, 90), url, text: (title + (h.num_comments ? ' — نقاش على Hacker News' : '')).slice(0, 300), publisher: 'news.ycombinator.com', date: h.created_at ? String(h.created_at).slice(0, 10) : undefined });
+        }
+        return out;
+    } catch (e) { return []; }
+}
+
+async function githubRepos(q: string): Promise<Passage[]> {
+    try {
+        const d = await jget('https://api.github.com/search/repositories?per_page=3&q=' + encodeURIComponent(q.slice(0, 160)));
+        const items = Array.isArray(d && d.items) ? d.items : [];
+        const out: Passage[] = [];
+        for (const it of items.slice(0, 3)) {
+            const desc = strip(String(it.description || ''));
+            if (!it.html_url) continue;
+            out.push({ title: String(it.full_name || '').slice(0, 90), url: String(it.html_url), text: (desc + (it.stargazers_count ? ' — ' + it.stargazers_count + ' نجمة' : '')).slice(0, 400), publisher: 'github.com' });
+        }
+        return out;
+    } catch (e) { return []; }
+}
+
+// Is this a question the technical engines can answer better than a general search?
+const TECHY = /(javascript|typescript|python|react|node|npm|css|html|api|error|bug|library|framework|function|array|list|tuple|sql|docker|git|linux|android|kotlin|swift|java|php|laravel|django|flutter|بايثون|جافاسكريبت|كود|برمجة|مكتبة)/i;
+
 // A real web search from the page, with real result links. DuckDuckGo's HTML endpoint sends no
 // CORS headers, so it is read through r.jina.ai (keyless, CORS-enabled) which returns the result
 // page as markdown. Verified from the deployed page: HTTP 200 with live Arabic results.
@@ -389,14 +439,19 @@ export async function searchWeb(query: string, opts?: { deep?: boolean; existing
     const compact=normalizeQuery(raw)||raw;
     if (!opts?.deep) {
         const domain=technical(raw);
-        if (!domain) return mergeSources(raw, await primary(raw));
+        if (!domain) {
+            if (!TECHY.test(raw)) return mergeSources(raw, await primary(raw));
+            const [base, ...tech] = await Promise.all([primary(raw), stackExchange(compact), hnSearch(compact), githubRepos(compact)]);
+            return mergeSources(raw, base.concat(...tech));
+        }
         const onDomain=(list:{publisher:string}[])=>list.some(p=>!!domain&&(p.publisher===domain||p.publisher.endsWith('.'+domain)));
-        const [exact,first]=await Promise.all([nodeGlobalDocs(raw), primary(raw)]);
+        const techExtra = TECHY.test(raw) ? [stackExchange(compact), hnSearch(compact), githubRepos(compact)] : [];
+        const [exact,first,...tech]=await Promise.all([nodeGlobalDocs(raw), primary(raw), ...techExtra]);
         if (onDomain(exact)) return mergeSources(raw,[...exact,...first]);
         const merged=mergeSources(raw,[...exact,...first]);
         if (onDomain(merged)) return merged;
         const scoped=await primary('site:'+domain+' '+compact+' official documentation');
-        return mergeSources(raw,[...exact,...first,...scoped]);
+        return mergeSources(raw,[...exact,...first,...scoped,...tech]);
     }
     const altPromise=shortText('Rewrite the user lookup as exactly one short web search query. Expand colloquial words in Arabic or use English if the topic has English documentation. Preserve specific entities, product IDs, versions, dates and location; do not invent facts or answer. Return just the query, on one line, no links or commands.', raw, 1800, 90);
     // The official documentation is the strongest evidence there is. When the first pass already
