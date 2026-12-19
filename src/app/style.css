@@ -735,3 +735,303 @@ body {
 
 /* the name, drawn by the page's font so it never breaks on a phone */
 .brand { font-weight: 800; font-style: italic; letter-spacing: 0.4px; }
+
+/* ============================================================================
+   Redesign layer — Arabic first.
+   One accent (the blood red), one calm surface stack, and type that reads like
+   a printed page instead of a chat log. Everything below overrides the older
+   rules above; nothing here changes behaviour, only how it looks.
+   ========================================================================= */
+
+:root {
+    --bg: #0a0709;
+    --bg-2: #0e0a0d;
+    --surface: #141013;
+    --surface-2: #1a1419;
+    --line: rgba(255, 255, 255, 0.07);
+    --line-2: rgba(255, 255, 255, 0.12);
+    --ink: #f6eeee;
+    --ink-2: #cdbcc1;
+    --ink-3: #93808a;
+    --blood: #d4142f;
+    --blood-soft: rgba(212, 20, 47, 0.14);
+    --glow: rgba(212, 20, 47, 0.28);
+    --radius: 22px;
+    --col: 720px;
+    --pad: 18px;
+}
+
+body {
+    font-family: "SF Arabic", "Noto Kufi Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+    font-size: 16.5px;
+    line-height: 1.95;
+    letter-spacing: 0;
+    color: var(--ink);
+    background: var(--bg);
+}
+
+.page {
+    background:
+        radial-gradient(900px 520px at 84% -14%, rgba(212, 20, 47, 0.16), transparent 62%),
+        radial-gradient(760px 420px at 6% 108%, rgba(120, 8, 26, 0.12), transparent 60%),
+        linear-gradient(180deg, var(--bg-2), var(--bg) 42%);
+}
+
+/* the falling droplets read as noise behind text: keep them faint and slow */
+.drops { opacity: 0.5; }
+
+/* ---- top bar ---------------------------------------------------------- */
+.top {
+    padding: 12px var(--pad) 10px;
+    gap: 10px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(12, 9, 11, 0.92), rgba(12, 9, 11, 0.62));
+    backdrop-filter: blur(14px) saturate(120%);
+}
+
+.brand {
+    gap: 10px;
+    align-items: center;
+}
+
+.brand img, .brand svg {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--line-2), 0 6px 18px rgba(212, 20, 47, 0.28);
+}
+
+.top-actions { gap: 8px; }
+
+.icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--ink-2);
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.icon-btn:hover, .icon-btn:focus-visible {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: var(--line-2);
+    color: var(--ink);
+}
+
+/* ---- section strip ---------------------------------------------------- */
+.secbar { padding: 10px var(--pad) 4px; gap: 8px; }
+
+.sec-b, .sec-all {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.025);
+    color: var(--ink-2);
+    font-size: 13px;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.sec-b:hover, .sec-all:hover { color: var(--ink); border-color: var(--line-2); }
+
+.sec-b.on, .sec-all.on {
+    background: var(--blood-soft);
+    border-color: rgba(212, 20, 47, 0.45);
+    color: #ffdfe3;
+}
+
+/* ---- conversation ----------------------------------------------------- */
+.msgs {
+    padding: 20px var(--pad) 16px;
+    max-width: var(--col);
+    margin: 0 auto;
+    width: 100%;
+}
+
+.bubble { margin-bottom: 22px; }
+
+.bubble.is-bot .txt, .bubble .txt {
+    font-size: 17px;
+    line-height: 1.95;
+    color: var(--ink);
+}
+
+.bubble.is-bot .txt {
+    padding-inline-start: 14px;
+    border-inline-start: 2px solid rgba(212, 20, 47, 0.5);
+}
+
+.bubble:not(.is-bot) .txt {
+    background: linear-gradient(160deg, rgba(212, 20, 47, 0.16), rgba(255, 255, 255, 0.04));
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px 20px 8px 20px;
+    padding: 12px 15px;
+    max-width: 82%;
+    margin-inline-start: auto;
+}
+
+.model-tag {
+    font-size: 11.5px;
+    letter-spacing: 0.02em;
+    color: var(--ink-3);
+    margin: 6px 0 0;
+}
+
+.msg-actions { gap: 6px; margin-top: 8px; }
+
+.msg-actions .ghost.tiny {
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    color: var(--ink-3);
+}
+
+.msg-actions .ghost.tiny:hover {
+    color: var(--ink);
+    border-color: var(--line);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.meta-wrap { padding: 0 0 10px; }
+
+.meta {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    letter-spacing: 0.01em;
+}
+
+/* ---- composer --------------------------------------------------------- */
+.composer {
+    padding: 8px var(--pad) calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, transparent, rgba(10, 7, 9, 0.9) 38%);
+}
+
+.composer-inner {
+    max-width: var(--col);
+    margin: 0 auto;
+    border-radius: 26px;
+    border: 1px solid var(--line);
+    background: rgba(20, 16, 19, 0.92);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+    backdrop-filter: blur(10px);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.composer-inner:focus-within {
+    border-color: rgba(212, 20, 47, 0.45);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(212, 20, 47, 0.12);
+}
+
+.composer textarea {
+    font-family: inherit;
+    font-size: 15.5px;
+    line-height: 1.8;
+    padding: 14px 16px 6px;
+    background: transparent;
+    color: var(--ink);
+}
+
+.composer textarea::placeholder { color: #7d6b73; }
+
+.composer-row { padding: 4px 8px 8px; gap: 6px; }
+
+.tg {
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink-3);
+    font-size: 12.5px;
+}
+
+.tg:hover { color: var(--ink); border-color: var(--line-2); }
+
+.tg.on {
+    background: var(--blood-soft);
+    border-color: rgba(212, 20, 47, 0.42);
+    color: #ffdde2;
+}
+
+.send-round {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: linear-gradient(160deg, #e01835, #a10c22);
+    box-shadow: 0 8px 22px rgba(212, 20, 47, 0.38);
+}
+
+.send-round:hover { filter: brightness(1.06); }
+
+.model-pill {
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.03);
+    height: 30px;
+    padding: 0 12px;
+}
+
+/* ---- sheets ----------------------------------------------------------- */
+.sheet {
+    border-radius: 30px 30px 0 0;
+    border: 1px solid var(--line);
+    border-bottom: none;
+    background: var(--surface);
+    box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.sheet-head { padding: 14px 18px 6px; }
+
+.sheet-head::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    margin: 0 auto 10px;
+}
+
+.model-row {
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.02);
+    padding: 13px 14px;
+    margin-bottom: 9px;
+}
+
+.model-row.on {
+    border-color: rgba(212, 20, 47, 0.5);
+    background: var(--blood-soft);
+}
+
+.model-row-top { gap: 8px; align-items: baseline; }
+
+.model-name { font-size: 15.5px; font-weight: 600; }
+
+.model-row-detail { font-size: 12.5px; color: var(--ink-3); line-height: 1.7; }
+
+/* ---- suggestions / empty state --------------------------------------- */
+.sugs { gap: 9px; padding: 6px 0 2px; }
+
+.chip {
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.025);
+    color: var(--ink-2);
+    font-size: 13px;
+    padding: 8px 14px;
+}
+
+.chip:hover { color: var(--ink); border-color: var(--line-2); background: rgba(255, 255, 255, 0.05); }
+
+/* ---- narrow phones --------------------------------------------------- */
+@media (max-width: 380px) {
+    :root { --pad: 14px; }
+    body { font-size: 16px; }
+    .bubble .txt { font-size: 16.2px; line-height: 1.9; }
+    .composer-inner { border-radius: 22px; }
+    .sec-b, .sec-all { height: 32px; padding: 0 12px; font-size: 12.5px; }
+}
