@@ -136,6 +136,49 @@ function RichText({ text, onCopy, fileName }: { text: string; onCopy: (t: string
     </>;
 }
 
+// A conversation in a link: the words are packed into the address itself, so the link opens the
+// same thread anywhere with no account and nothing stored on a server.
+const b64u = (bytes: Uint8Array) => {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 1) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const unb64u = (text: string): Uint8Array => {
+    const s = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i += 1) out[i] = s.charCodeAt(i);
+    return out;
+};
+export async function packConversation(msgs: Msg[]): Promise<string> {
+    const payload = JSON.stringify(msgs.map((m) => ({ r: m.role, t: m.text || '' })));
+    const raw = new TextEncoder().encode(payload);
+    try {
+        const cs = new CompressionStream('deflate-raw');
+        const stream = new Blob([raw]).stream().pipeThrough(cs);
+        const buf = await new Response(stream).arrayBuffer();
+        return 'z' + b64u(new Uint8Array(buf));
+    } catch (e) {
+        return 'p' + b64u(raw);
+    }
+}
+export async function unpackConversation(code: string): Promise<Msg[] | null> {
+    try {
+        const z = code.charAt(0) === 'z';
+        const bytes = unb64u(code.slice(1));
+        let raw: Uint8Array = bytes;
+        if (z) {
+            const ds = new DecompressionStream('deflate-raw');
+            const stream = new Blob([bytes]).stream().pipeThrough(ds);
+            raw = new Uint8Array(await new Response(stream).arrayBuffer());
+        }
+        const list = JSON.parse(new TextDecoder().decode(raw));
+        if (!Array.isArray(list)) return null;
+        return list.slice(0, 200).map((m: any) => ({ role: m.r === 'assistant' ? 'assistant' as const : 'user' as const, text: String(m.t || '').slice(0, 20000) }));
+    } catch (e) {
+        return null;
+    }
+}
+
 export type Artifact = { title: string; lang: string; code: string };
 
 // An artifact is something the model produced that deserves its own surface: a page, a component,
@@ -317,6 +360,21 @@ export function App() {
     // A picture he picked but has not sent yet: it sits above the box until he presses send.
     const [pending, setPending] = React.useState<{ dataUrl: string; name: string } | null>(null);
     const [plusOpen, setPlusOpen] = React.useState(false);
+
+    // A link that carries a conversation opens it here: nothing is fetched, the words ride in
+    // the address itself.
+    React.useEffect(() => {
+        const hash = String(location.hash || '');
+        if (hash.indexOf('#c=') !== 0) return;
+        let alive = true;
+        unpackConversation(hash.slice(3)).then((list) => {
+            if (!alive || !list || !list.length) return;
+            setMsgs(list);
+            setFlash('دي محادثة مشاركة، تقدر تكمل عليها');
+            try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* keep it */ }
+        });
+        return () => { alive = false; };
+    }, []);
 
     React.useEffect(() => {
         try { window.localStorage.setItem('boda_draft_v1', draftBlock); } catch (e) { /* storage refused */ }
@@ -1179,6 +1237,17 @@ export function App() {
             return;
         }
         doCopy(txt, 'الرد');
+    };
+
+    const shareThread = async () => {
+        if (!msgs.length) { setFlash('مفيش محادثة تشاركها لسه'); return; }
+        try {
+            const code = await packConversation(msgs);
+            const url = location.origin + location.pathname + '#c=' + code;
+            doCopy(url, 'رابط المحادثة');
+        } catch (e) {
+            setErr('مقدرتش أعمل رابط للمحادثة دي.');
+        }
     };
 
     const send = (textArg?: string, force?: boolean) => {
@@ -2135,6 +2204,7 @@ export function App() {
                     </div>
                     <input className="side-search" value={convQuery} onChange={(e) => setConvQuery(e.target.value)}
                         placeholder="دوّر في محادثاتك…" aria-label="دوّر في المحادثات" />
+                    <button type="button" className="ghost wide" onClick={shareThread}>شارك المحادثة برابط</button>
                     <div className="side-tools">
                         <button type="button" className={'seg-b' + (!showArchived ? ' on' : '')} onClick={() => setShowArchived(false)}>المحادثات</button>
                         <button type="button" className={'seg-b' + (showArchived ? ' on' : '')} onClick={() => setShowArchived(true)}>
