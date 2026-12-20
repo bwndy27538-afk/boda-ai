@@ -508,7 +508,10 @@ function formatReport(question: string, answer: { text: string; sources: Passage
     out.push(nums.length && points.length ? (lang === 'en' ? 'Everything above is what the sources state; anything they leave out is not claimed here.' : 'اللي فوق هو اللي المصادر قالته. أي حاجة مش موجودة فيه، مش مدّعية هنا.') : L.gap);
     out.push('');
     out.push(L.src);
-    srcs.slice(0, 12).forEach((sp, i) => out.push('[' + (i + 1) + '] ' + String(sp.title || '').slice(0, 90) + ' — ' + sp.url));
+    // Arabic links arrive percent-encoded; decoding them keeps the source line readable instead
+    // of a wall of %D8%D9%.
+    const pretty = (u: string) => { try { return decodeURI(String(u || '')); } catch (e) { return String(u || ''); } };
+    srcs.slice(0, 12).forEach((sp, i) => out.push('[' + (i + 1) + '] ' + String(sp.title || '').slice(0, 90) + ' — ' + pretty(sp.url).slice(0, 160)));
     return { text: out.join('\n'), sources: srcs.slice(0, 12).map((sp, i) => ({ ...sp, citation: i + 1 })) };
 }
 
