@@ -1361,11 +1361,22 @@ export function App() {
                 off += 46 + nameLen + extraLen + commentLen;
             }
             if (!items.length) throw new Error('الملف فاضي');
-            const textLike = /\.(txt|md|csv|json|html|htm|css|js|jsx|ts|tsx|py|java|c|cpp|h|cs|php|rb|go|rs|sql|yml|yaml|sh|xml|svg|ini|env)$/i;
+            const textLike = /\.(txt|md|csv|json|html|htm|css|js|jsx|ts|tsx|py|java|c|cpp|h|cs|php|rb|go|rs|sql|yml|yaml|sh|xml|svg|ini)$/i;
+            // Secrets never leave his machine through this box: keys, env files and credential
+            // stores are named in the message as skipped, with the reason, and their bytes are
+            // never read.
+            const secret = /(^|\/)(\.env(\.[^/]*)?|id_rsa|id_dsa|id_ecdsa|id_ed25519|\.npmrc|\.netrc|credentials(\.json)?|secrets?(\.json)?|serviceaccount[^/]*\.json|[^/]*\.(pem|pfx|p12|keystore|jks|ppk))$/i;
+            const tokenish = /(^|\/)[^/]*(token|apikey|api_key|secret[_-]?key|access[_-]?key)[^/]*$/i;
             const files = items.filter((it) => !it.name.endsWith('/'));
-            const read = files.filter((it) => textLike.test(it.name)).slice(0, 12);
+            const skipped = files.filter((it) => secret.test(it.name) || tokenish.test(it.name));
+            const safe = files.filter((it) => !secret.test(it.name) && !tokenish.test(it.name));
+            const read = safe.filter((it) => textLike.test(it.name)).slice(0, 12);
             let out = 'ملف مضغوط: ' + f.name + ' — فيه ' + ar(files.length) + ' ملف.\n';
-            out += 'المحتوى: ' + files.slice(0, 60).map((it) => it.name).join(' · ') + '\n\n';
+            out += 'المحتوى: ' + safe.slice(0, 60).map((it) => it.name).join(' · ') + '\n';
+            if (skipped.length) {
+                out += 'اتخطى ' + ar(skipped.length) + ' ملف فيهم أسرار أو مفاتيح (' + skipped.slice(0, 12).map((it) => it.name).join(' · ') + ') — الملفات دي مبتتقراش ولا بتتبعت، عشان مفاتيحك متطلعش من جهازك.\n';
+            }
+            out += '\n';
             for (const it of read) {
                 try {
                     const nameLen = dv.getUint16(it.local + 26, true);
