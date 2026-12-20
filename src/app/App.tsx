@@ -16,7 +16,7 @@ import MusicSection from './music';
 import { readCsv, readPdf, readXlsx } from './files';
 import { Highlighted, CodeArea } from './highlight';
 import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence, parseCopyBlock, plainOf, CopyBox } from './widgets';
-import { partsOf } from './markup';
+import { partsOf, codeBoxes } from './markup';
 import { VoiceNote } from './voicenote';
 import { ACTION_LANG, ActionCard, parseAction, runAction, type ActionCtx } from './actions';
 import Gallery from './Gallery';
@@ -126,16 +126,14 @@ function RichText({ text, onCopy, fileName, actCtx, acted }: { text: string; onC
         ) : part.code !== undefined && part.lang.split(':')[0] === 'voice' ? (
             <VoiceNote key={i} text={part.code || ''} />
         ) : part.code !== undefined ? (
-            <div className="code" key={i}>
-                <div className="code-head">
-                    <span>{part.lang}</span>
-                    <button type="button" className="ghost tiny" onClick={() => onCopy(part.code || '', 'الكود')}>نسخ الكود</button>
-                    {fileName && i === biggest ? (
-                        <button type="button" className="ghost tiny" onClick={() => saveTextFile(fileName, part.code || '')}>نزّل الملف</button>
-                    ) : null}
-                </div>
-                <pre><code><Highlighted code={part.code || ''} /></code></pre>
-            </div>
+            <>
+                {codeBoxes(part.lang || 'code', part.code || '').map((box, k) => (
+                    <CopyBox key={i + 'c' + k} label={box.label} body={box.body} onCopy={onCopy} code />
+                ))}
+                {fileName && i === biggest ? (
+                    <button type="button" className="ghost tiny" onClick={() => saveTextFile(fileName, part.code || '')}>نزّل الملف</button>
+                ) : null}
+            </>
         ) : (
             <div className="txtblock" key={i}><TextLines text={part.text || ''} /></div>
         ))}

@@ -95,3 +95,51 @@ export function copyPart(lang: string, body: string): { label: string; body: str
     const rest = String(body || '').replace(/^\n+/, '').replace(/\s+$/, '');
     return { label, body: inline ? (rest ? inline + '\n' + rest : inline) : rest };
 }
+
+// Code is something he carries somewhere else, so it always leaves in a copy box, never as a bare
+// block. Long code is split into numbered parts at a line boundary, so no part is a wall of text
+// and nothing is ever cut mid-line.
+const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+export function arNum(n: number): string {
+    return String(n).split('').map((d) => AR_DIGITS[Number(d)] || d).join('');
+}
+
+const BOUNDARY = /^\s*(def |class |async def |function |export |import |from |const |let |var |@|#\s?---|'''|"""|\/\/\s?---)/;
+
+export function splitCode(code: string, maxLines = 34, maxChars = 1600): string[] {
+    const lines = String(code || '').replace(/\s+$/, '').split('\n');
+    if (lines.length <= maxLines && code.length <= maxChars) return [lines.join('\n')];
+    const chunks: string[][] = [];
+    let cur: string[] = [];
+    const size = () => cur.join('\n').length;
+    const flush = () => { if (cur.length) { chunks.push(cur); cur = []; } };
+    for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i];
+        const over = cur.length >= maxLines || size() + line.length > maxChars;
+        if (over && cur.length) {
+            // Prefer a blank line or a definition as the cut, looking back a few lines.
+            let cut = cur.length;
+            for (let back = 1; back <= Math.min(6, cur.length - 1); back += 1) {
+                const cand = cur[cur.length - back];
+                if (cand.trim() === '' || BOUNDARY.test(cand)) { cut = cur.length - back + 1; break; }
+            }
+            const keep = cur.slice(cut);
+            cur = cur.slice(0, cut);
+            flush();
+            cur = keep;
+        }
+        cur.push(line);
+    }
+    flush();
+    // Trim blank edges so no part starts or ends with an empty line.
+    return chunks.map((c) => c.join('\n').replace(/^\n+/, '').replace(/\s+$/, '')).filter((c) => c.trim() !== '');
+}
+
+export type CodeBox = { label: string; body: string };
+
+export function codeBoxes(lang: string, code: string): CodeBox[] {
+    const name = String(lang || '').trim() || 'كود';
+    const chunks = splitCode(code);
+    if (chunks.length <= 1) return [{ label: name, body: chunks[0] || '' }];
+    return chunks.map((body, i) => ({ label: name + ' · الجزء ' + arNum(i + 1) + ' من ' + arNum(chunks.length), body }));
+}

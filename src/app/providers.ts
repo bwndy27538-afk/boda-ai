@@ -181,6 +181,15 @@ const COPY_CONTRACT = [
     'لو طلب صراحةً نص عادي من غير صندوق، اكتبه عادي.',
 ].join(' ');
 
+// Code has its own contract: it always leaves in a copy box, and long code is split into numbered
+// parts without being asked. The app also enforces both, so the prompt and the renderer agree.
+const CODE_CONTRACT = [
+    'الكود دايمًا بيتحط في صندوق نسخ، مش بلوك كود عريان: سطر فيه ثلاث backticks وكلمة copy ولغة الكود (مثال: copy:python)، وبعده الكود، وبعده سطر ثلاث backticks.',
+    'الكود الطويل يتقسم أجزاء مرقّمة في صناديق لوحدها: copy:python · الجزء ١ من ٣، ثم الجزء ٢ من ٣، ثم الجزء ٣ من ٣، والتقسيم عند سطر فاضي أو بداية دالة، مش في نص سطر.',
+    'الشرح والتعليق يفضل نص عادي بره الصناديق، والكود بس هو اللي في الصندوق.',
+    'ده بيحصل من غير ما يطلبه، وهو مش محتاج يقول «حط في صندوق».',
+].join(' ');
+
 
 // The action contract: a reply may carry one small block that the app runs, so "افتح الإعدادات"
 // or "غيّر اللون" actually happens instead of being described.
@@ -195,8 +204,8 @@ function personal(): string {
     try {
         const raw = window.localStorage.getItem('boda_settings_v1');
         const v = raw ? JSON.parse(raw) : null;
-        if (!v) return '\n' + COPY_CONTRACT + ' ' + ACTION_CONTRACT;
-        out += '\n' + COPY_CONTRACT + ' ' + ACTION_CONTRACT;
+        if (!v) return '\n' + COPY_CONTRACT + ' ' + CODE_CONTRACT + ' ' + ACTION_CONTRACT;
+        out += '\n' + COPY_CONTRACT + ' ' + CODE_CONTRACT + ' ' + ACTION_CONTRACT;
         const style = STYLE_LINE[String(v.style || 'default')] || '';
         if (style) out += '\n' + style;
         const mem = String(v.memory || '').trim();

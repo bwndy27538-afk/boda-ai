@@ -3,6 +3,7 @@
 // unknown falls back to the JSON itself, so a bad or future widget never loses content.
 import React from 'react';
 import { copyPart } from './markup';
+import { Highlighted } from './highlight';
 import { GAMES } from './registry';
 
 export type WidgetSpec = { v: number; type: string; id?: string; state?: any };
@@ -72,7 +73,7 @@ export function plainOf(text: string): string {
 
 // A copy box that behaves like a real tool: what it is, how long it is, and a button that says
 // it copied.
-export function CopyBox({ label, body, onCopy }: { label: string; body: string; onCopy: (t: string, l: string) => void }) {
+export function CopyBox({ label, body, onCopy, code }: { label: string; body: string; onCopy: (t: string, l: string) => void; code?: boolean }) {
     const [done, setDone] = React.useState(false);
     React.useEffect(() => {
         if (!done) return;
@@ -90,7 +91,11 @@ export function CopyBox({ label, body, onCopy }: { label: string; body: string; 
                     {done ? 'اتنسخ ✓' : 'نسخ'}
                 </button>
             </div>
-            <div className="copybox-body" dir="auto">{body}</div>
+            {code ? (
+                <div className="copybox-body copybox-code" dir="ltr"><pre><code><Highlighted code={body} /></code></pre></div>
+            ) : (
+                <div className="copybox-body" dir="auto">{body}</div>
+            )}
         </div>
     );
 }

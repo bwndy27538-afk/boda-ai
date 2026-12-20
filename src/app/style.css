@@ -1323,3 +1323,6 @@ body {
 
 /* Latin model names inside Arabic text must not be reordered by the bidi algorithm. */
 .model-name, .model-tag, .model-row-top strong, .brand { unicode-bidi: isolate; direction: ltr; display: inline-block; }
+.copybox-code { padding: 10px 12px; overflow-x: auto; }
+.copybox-code pre { margin: 0; }
+.copybox-code code { font-size: 13px; line-height: 1.65; }
