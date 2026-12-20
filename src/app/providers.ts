@@ -432,9 +432,28 @@ async function groundedAnswer(question: string, sources: Passage[], lang: string
     } catch { return null; }
 }
 
+// Two phrasings at once, then one list: a single query often comes back with three pages, and
+// three pages is not enough to stand behind an answer.
+async function widen(question: string, first: Passage[]): Promise<Passage[]> {
+    const plain = question.replace(/[؟?!]/g, ' ').replace(/\s+/g, ' ').trim();
+    const variant = plain + ' ' + new Date().getFullYear();
+    const extra = await searchWeb(variant).catch(() => [] as Passage[]);
+    const seen = new Set(first.map((p) => String(p.url || '').trim()));
+    const out = first.slice();
+    for (const p of extra) {
+        const u = String(p.url || '').trim();
+        if (!u || seen.has(u)) continue;
+        seen.add(u);
+        out.push(p);
+        if (out.length >= 12) break;
+    }
+    return out;
+}
+
 async function investigate(question: string, lang: string, startingTime: number): Promise<Answer> {
     let sources: Passage[] = [], deeper = false;
     try { sources = await searchWeb(question); } catch { /* more routes below */ }
+    if (sources.length < 7) { try { sources = await widen(question, sources); } catch { /* keep what we have */ } }
     if (shouldDeepen(question,sources)) {
         deeper = true;
         try { sources = await searchWeb(question,{deep:true,existing:sources}); } catch { /* use available evidence */ }
