@@ -1709,6 +1709,7 @@ export function App() {
 
     // The action layer's hands: the same setters the buttons use. Nothing destructive is here.
     const actedRef = React.useRef<Record<string, boolean>>({});
+    const [, bumpActed] = React.useState(0);
     const actCtx: ActionCtx = {
         openSection: (name: string) => {
             if (name === 'settings') setPanel(true);
@@ -1751,6 +1752,8 @@ export function App() {
             const spec = parseAction(body);
             if (spec) runAction(spec, actCtx);
         }
+        // The cards read this to say what already happened; one render after the run is enough.
+        if (Object.keys(actedRef.current).length) bumpActed((n) => n + 1);
     }, [msgs]);
 
     const newChat = () => {
