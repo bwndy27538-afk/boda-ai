@@ -6,6 +6,23 @@ export type Part = { code?: string; lang?: string; label?: string; text?: string
 const MARKER = /^\s*copy\s*:\s*(.*?)\s*$/i;
 const FENCE = /^```+/;
 
+
+// A marker line can carry the label and the words together. The label is the short name in
+// front; everything after it belongs to the box's content, never to its title.
+export function splitLabel(raw: string): { label: string; inline: string } {
+    let label = String(raw || '').trim();
+    let inline = '';
+    if (label.length > 28) {
+        const cut = label.search(/[،,.:؛]/);
+        if (cut > 0 && cut <= 28) { inline = label.slice(cut + 1).trim(); label = label.slice(0, cut).trim(); }
+        else {
+            const sp = label.lastIndexOf(' ', 28);
+            if (sp > 0) { inline = label.slice(sp + 1).trim(); label = label.slice(0, sp).trim(); }
+        }
+    }
+    return { label: label || 'نص جاهز', inline };
+}
+
 // A bare marker opens a box; it closes at a blank line, the next marker, a fence, or the end.
 export function normalizeMarkers(input: string): string {
     const lines = String(input || '').split('\n');
@@ -26,19 +43,9 @@ export function normalizeMarkers(input: string): string {
             }
         }
         if (!m) { out.push(line); continue; }
-        let label = m[1] || 'نص جاهز';
-        // A model sometimes writes the label and the words on the same line. The label is the
-        // short name in front; the rest is the box's content, never part of its title.
-        let inline = '';
-        if (label.length > 28) {
-            const cut = label.search(/[،,.:؛]/);
-            if (cut > 0 && cut <= 28) { inline = label.slice(cut + 1).trim(); label = label.slice(0, cut).trim(); }
-            else {
-                const sp = label.lastIndexOf(' ', 28);
-                if (sp > 0) { inline = label.slice(sp + 1).trim(); label = label.slice(0, sp).trim(); }
-            }
-        }
-        const body: string[] = inline ? [inline] : [];
+        const split = splitLabel(m[1] || 'نص جاهز');
+        const label = split.label;
+        const body: string[] = split.inline ? [split.inline] : [];
         let j = i + 1;
         for (; j < lines.length; j += 1) {
             const next = lines[j];
@@ -79,4 +86,12 @@ export function wordsOf(text: string): string {
         .replace(/(^|[\s:،])copy\s*:[^\n]*/gi, '$1')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
+}
+
+// The copy box's label and content, from either the fenced form or the bare one.
+export function copyPart(lang: string, body: string): { label: string; body: string } {
+    const raw = String(lang || '').split(':').slice(1).join(':').trim();
+    const { label, inline } = splitLabel(raw);
+    const rest = String(body || '').replace(/^\n+/, '').replace(/\s+$/, '');
+    return { label, body: inline ? (rest ? inline + '\n' + rest : inline) : rest };
 }

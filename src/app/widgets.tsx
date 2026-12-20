@@ -2,6 +2,7 @@
 // text. The block is a fenced ```widget fence carrying JSON with a version and a type; anything
 // unknown falls back to the JSON itself, so a bad or future widget never loses content.
 import React from 'react';
+import { copyPart } from './markup';
 import { GAMES } from './registry';
 
 export type WidgetSpec = { v: number; type: string; id?: string; state?: any };
@@ -56,8 +57,7 @@ export function widgetFence(spec: WidgetSpec): string {
 export type CopyPart = { label: string; body: string };
 
 export function parseCopyBlock(lang: string, body: string): CopyPart {
-    const label = String(lang || '').split(':').slice(1).join(':').trim();
-    return { label: label || 'نص جاهز', body: String(body || '').replace(/^\n+/, '').replace(/\s+$/, '') };
+    return copyPart(lang, body);
 }
 
 // What the whole-message copy button should produce: the words, without the fence markers or the
