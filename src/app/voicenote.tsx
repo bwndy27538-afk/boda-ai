@@ -28,6 +28,7 @@ export function VoiceNote({ text }: { text: string }) {
     const clean = String(text || '').replace(/```[\s\S]*?```/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
     const audioRef = React.useRef<HTMLAudioElement | null>(null);
     const [playing, setPlaying] = React.useState(false);
+    const [engine, setEngine] = React.useState('');
     const [loading, setLoading] = React.useState(false);
     const [failed, setFailed] = React.useState(false);
     const [dur, setDur] = React.useState(0);
@@ -56,14 +57,24 @@ export function VoiceNote({ text }: { text: string }) {
                 if (known) { a = make(known); }
                 else {
                     let url = '';
+                    const arabic = /[\u0600-\u06ff]/.test(clean);
                     try {
-                        // The neural voice first, straight from the phone.
-                        const blob = await neuralSpeech(clean);
-                        url = URL.createObjectURL(blob);
+                        // Arabic first goes to the cloned voice on our own server.
+                        if (arabic) {
+                            const r = await fetch(ttsUrl(clean));
+                            if (!r.ok) throw new Error('tts');
+                            setEngine(r.headers.get('X-Engine') || '');
+                            url = URL.createObjectURL(await r.blob());
+                        } else {
+                            const blob = await neuralSpeech(clean);
+                            setEngine('neural');
+                            url = URL.createObjectURL(blob);
+                        }
                     } catch (e) {
                         // Refused or offline: the server voice, then the device's own speech.
                         const r = await fetch(ttsUrl(clean));
                         if (!r.ok) throw new Error('tts');
+                        setEngine(r.headers.get('X-Engine') || '');
                         url = URL.createObjectURL(await r.blob());
                     }
                     cache.set(clean, url);
@@ -98,6 +109,7 @@ export function VoiceNote({ text }: { text: string }) {
                 ))}
             </div>
             <span className="vnote-time" dir="ltr">{failed ? 'الصوت مش متاح دلوقتي' : loading ? '…' : playing ? mmss(pos) + ' / ' + mmss(dur) : mmss(dur)}</span>
+            {engine && engine !== 'clone' && !loading && !failed ? <span className="vnote-alt" title="الصوت الأساسي مش متاح دلوقتي، ده صوت بديل">صوت بديل</span> : null}
             {failed && <button type="button" className="ghost tiny" onClick={toggle}>جرّب تاني</button>}
             <p className="vnote-text">{clean}</p>
         </div>
