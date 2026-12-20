@@ -821,7 +821,26 @@ export async function makeTitle(question: string, answer: string): Promise<strin
         'السؤال: ' + q + '\nالجواب: ' + a,
         40,
     ).catch(() => null);
-    const t = String(raw || '').replace(/["\n]/g, ' ').replace(/\s+/g, ' ').trim();
+    return cleanTitle(String(raw || ''));
+}
+
+// A title is read as our own name by whoever sees it, so it gets a sanity pass: the misspellings
+// that come out of reading a screenshot are corrected, and another product's name is dropped
+// instead of turning our header into their brand.
+const TITLE_FIXES: [RegExp, string][] = [
+    [/القبود/g, 'القيود'],
+    [/القيوود|القييود/g, 'القيود'],
+    [/كابود|قابود/g, 'قيود'],
+    [/سيبر ?مايند/g, ''],
+    [/سايبر ?مايند/g, ''],
+];
+const OTHER_BRANDS = /\b(cybermind|chatgpt|gemini|claude|copilot|deepseek|perplexity|openai|bard|llama|grok|meta ai|gpt-?4|gpt-?5)\b/gi;
+
+export function cleanTitle(raw: string): string {
+    let t = String(raw || '').replace(/["\n]/g, ' ').replace(/\s+/g, ' ').trim();
+    for (const [re, to] of TITLE_FIXES) t = t.replace(re, to);
+    t = t.replace(OTHER_BRANDS, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s·\-–،]+|[\s·\-–،]+$/g, '').trim();
+    if (t.length < 3) t = 'محادثة جديدة';
     return t.slice(0, 60);
 }
 

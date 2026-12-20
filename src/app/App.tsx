@@ -2,7 +2,7 @@ import React from 'react';
 
 // Bumped with public/version.json on every release. A mismatch means a newer build exists.
 const BUILD_ID = '2026-12-18-2045';
-import { ask, askStream, describeImage, makeTitle, routeAsk, type Msg, setExtra } from './providers';
+import { ask, askStream, cleanTitle, describeImage, makeTitle, routeAsk, type Msg, setExtra } from './providers';
 import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveConvs, saveHistory, saveSettings, type Conv, type Settings } from './memory';
 import { ar, countLabel, dirOf, iso } from './bidi';
 import { MARK_SVG } from './logo';
@@ -1253,7 +1253,7 @@ export function App() {
                 const firstAsk = base.filter((m) => m.role === 'user')[0];
                 if (firstAsk && base.filter((m) => m.role === 'user').length === 1 && a.text) {
                     makeTitle(firstAsk.text || '', a.text).then((t) => {
-                        if (t && t.length > 2) patchConv(currentId, { title: t });
+                        if (t && t.length > 2) patchConv(currentId, { title: cleanTitle(t) });
                     }).catch(() => { /* the first words stay as the name */ });
                 }
                 if (settingsRef.current.sound) chime();

@@ -1,7 +1,10 @@
 // Bidi isolation for Arabic pages with Latin words inside a sentence.
 // Latin runs get wrapped in Unicode isolates (LRI ... PDI) so the browser lays them out
 // left-to-right inside the Arabic line instead of reordering the surrounding words.
-const LTR_RUN = /([-/]*[A-Za-z0-9][A-Za-z0-9._:@/+#%&\-]*(?:'[A-Za-z]+)?)/g;
+// A phrase, not a word: "Web Search" has to stay one run, otherwise each word becomes its own
+// isolate and an Arabic line lays them out backwards ("Search Web").
+const WORD = "[-/]*[A-Za-z0-9][A-Za-z0-9._:@/+#%&\\-]*(?:'[A-Za-z]+)?";
+const LTR_RUN = new RegExp('(' + WORD + '(?:[ ]+' + WORD + ')*)', 'g');
 const ARABIC = /[\u0600-\u06FF]/;
 
 export function iso(s: unknown): string {
