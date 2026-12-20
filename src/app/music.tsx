@@ -366,9 +366,11 @@ export default function MusicSection({ onBack }: { onBack?: () => void } = {}): 
         };
         const all = pool.concat(itunesList);
         all.sort((a, b) => {
-            if (a.full !== b.full) return a.full ? -1 : 1;
+            // The artist he typed comes before everything else, even before a full stream: a
+            // full song by a stranger is not an answer to his search.
             const d = hit(b) - hit(a);
             if (d !== 0) return d;
+            if (a.full !== b.full) return a.full ? -1 : 1;
             return (b.plays || 0) - (a.plays || 0);
         });
 
