@@ -2331,9 +2331,9 @@ export function App() {
                                                 <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); startRename(c); }}>غيّر الاسم</button>
                                                 <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); exportConv(c); }}>نزّل</button>
                                                 <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); patchConv(c.id, { archived: !c.archived }); }}>{iso(c.archived ? 'رجّعه' : 'أرشف')}</button>
-                                                {projFilter && (
-                                                    <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); patchConv(c.id, { project: projFilter }); }}>{iso('حطها في ' + projFilter)}</button>
-                                                )}
+                                                {Array.from(new Set(projects.concat(convs.map((x) => x.project).filter(Boolean) as string[]))).filter((n) => n !== c.project).map((n) => (
+                                                    <button key={n} type="button" className="ghost tiny" onClick={() => { setMenuFor(''); patchConv(c.id, { project: n }); }}>{iso('حطها في ' + n)}</button>
+                                                ))}
                                                 {!!c.project && (
                                                     <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); patchConv(c.id, { project: '' }); }}>شيلها من المشروع</button>
                                                 )}
