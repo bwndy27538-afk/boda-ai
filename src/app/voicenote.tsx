@@ -4,6 +4,9 @@ import React from 'react';
 
 const CORE = 'https://boda-ai.pages.dev';
 
+// الصوت بيتجاب مرة واحدة لكل نص ويتخزن في الصفحة، فإعادة التشغيل مش بتولّد الصوت تاني.
+const cache = new Map<string, string>();
+
 export function ttsUrl(text: string): string {
     return CORE + '/api/tts?t=' + encodeURIComponent(String(text || '').slice(0, 300));
 }
@@ -30,9 +33,8 @@ export function VoiceNote({ text }: { text: string }) {
     const [pos, setPos] = React.useState(0);
     const barsRef = React.useMemo(() => bars(clean), [clean]);
 
-    const ensure = () => {
-        if (audioRef.current) return audioRef.current;
-        const a = new Audio(ttsUrl(clean));
+    const make = (src: string) => {
+        const a = new Audio(src);
         a.preload = 'auto';
         a.onloadedmetadata = () => setDur(a.duration || 0);
         a.ontimeupdate = () => setPos(a.currentTime || 0);
@@ -43,11 +45,24 @@ export function VoiceNote({ text }: { text: string }) {
     };
 
     const toggle = async () => {
-        const a = ensure();
-        if (playing) { a.pause(); setPlaying(false); return; }
+        if (playing && audioRef.current) { audioRef.current.pause(); setPlaying(false); return; }
         setLoading(true);
         setFailed(false);
         try {
+            let a = audioRef.current;
+            if (!a) {
+                const known = cache.get(clean);
+                if (known) { a = make(known); }
+                else {
+                    // A normal fetch, so the request carries the app's own origin and the
+                    // endpoint keeps refusing everyone else.
+                    const r = await fetch(ttsUrl(clean));
+                    if (!r.ok) throw new Error('tts');
+                    const url = URL.createObjectURL(await r.blob());
+                    cache.set(clean, url);
+                    a = make(url);
+                }
+            }
             await a.play();
             setPlaying(true);
         } catch (e) {
