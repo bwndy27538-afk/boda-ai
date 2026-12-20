@@ -2022,7 +2022,7 @@ export function App() {
 
                 <div className="art-body">
                     {artTab === 'preview' ? (
-                        <iframe className="art-frame" title="معاينة" sandbox="allow-scripts" srcDoc={art.code} />
+                        <iframe className="art-frame" title="معاينة" sandbox="" srcDoc={art.code} />
                     ) : (
                         <div className="art-code">
                             <pre className="gutter" aria-hidden="true">{art.code.split('\n').map((_l, i) => i + 1).join('\n')}</pre>
