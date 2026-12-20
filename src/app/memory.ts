@@ -144,6 +144,7 @@ export function loadSettings(): Settings {
             accent: v && ['blood', 'deep', 'fire', 'crimson'].indexOf(v.accent) >= 0 ? v.accent : 'blood',
             size: v && ['s', 'm', 'l'].indexOf(v.size) >= 0 ? v.size : 'm',
             lang: v && ['ar', 'en', 'auto'].indexOf(v.lang) >= 0 ? v.lang : 'ar',
+            voiceNotes: !!(v && v.voiceNotes),
             enterSend: v && typeof v.enterSend === 'boolean' ? v.enterSend : true,
             sound: !!(v && v.sound),
             haptics: v && typeof v.haptics === 'boolean' ? v.haptics : true,
