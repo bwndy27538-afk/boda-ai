@@ -16,7 +16,7 @@ import MusicSection from './music';
 import { readCsv, readPdf, readXlsx } from './files';
 import { Highlighted, CodeArea } from './highlight';
 import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence, parseCopyBlock, plainOf, CopyBox } from './widgets';
-import { partsOf, codeBoxes, isCodeLabel, arNum } from './markup';
+import { partsOf, codeBoxes, isCodeLabel, arNum, bareCodeLabel } from './markup';
 import { VoiceNote } from './voicenote';
 import { ACTION_LANG, ActionCard, parseAction, runAction, type ActionCtx } from './actions';
 import Gallery from './Gallery';
@@ -121,7 +121,7 @@ function RichText({ text, onCopy, fileName, actCtx, acted }: { text: string; onC
             .filter((x) => x.p.code !== undefined && String(x.p.lang || '').split(':')[0] === 'copy'
                 && isCodeLabel(parseCopyBlock(x.p.lang || '', x.p.code || '').label));
         codeParts.forEach((x, n) => {
-            const base = parseCopyBlock(x.p.lang || '', x.p.code || '').label;
+            const base = bareCodeLabel(parseCopyBlock(x.p.lang || '', x.p.code || '').label);
             const label = codeParts.length > 1 ? base + ' · الجزء ' + arNum(n + 1) + ' من ' + arNum(codeParts.length) : base;
             codeMarks.set(x.k, { label, code: true });
         });

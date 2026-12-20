@@ -171,12 +171,12 @@ const STYLE_LINE: Record<string, string> = {
 // caption, a message, a poem — goes in a box; long code is split into numbered parts. The app
 // also enforces this, so a model that slips still shows him the right thing.
 const FORMAT_CONTRACT = [
-    'قاعدة واحدة للشكل: أي حاجة هو هياخدها زي الكود أو نص جاهز (كابشن، رسالة، قصيدة) تتحط في صندوق لوحدها، والكود الطويل يتقسم صناديق مرقّمة، والشرح بره الصندوق.',
+    'قاعدة واحدة للشكل: أي حاجة هو هياخدها زي الكود أو نص جاهز (كابشن، رسالة، قصيدة) تتحط في صندوق لوحدها، والكود الطويل يتقسم صناديق، والتطبيق هو اللي بيرقّم الأجزاء، والشرح بره الصندوق.',
     'الشكل:',
-    '```copy:python · الجزء ١ من ٢',
+    '```copy:python',
     'import asyncio',
     '```',
-    '```copy:python · الجزء ٢ من ٢',
+    '```copy:python',
     'asyncio.run(main())',
     '```',
     'وبعدها تكمل كلامك عادي.',

@@ -198,7 +198,13 @@ export function codeBoxes(lang: string, code: string): CodeBox[] {
 const CODE_LABELS = /^(python|py|js|javascript|ts|typescript|node|bash|shell|sh|zsh|terminal|cmd|powershell|html|css|scss|json|yaml|yml|sql|java|c|cpp|c\+\+|csharp|cs|go|golang|rust|php|ruby|kotlin|swift|dart|xml|regex|lua|r|matlab|perl|dockerfile|makefile|env)$/i;
 
 export function isCodeLabel(label: string): boolean {
-    return CODE_LABELS.test(String(label || '').trim());
+    // The model sometimes adds its own part numbering to the label; the app owns that number.
+    const bare = String(label || '').replace(/\s*[·\-–]?\s*الجزء\s*[\u0660-\u0669\d]+\s*من\s*[\u0660-\u0669\d]+\s*$/, '').trim();
+    return CODE_LABELS.test(bare);
+}
+
+export function bareCodeLabel(label: string): string {
+    return String(label || '').replace(/\s*[·\-–]?\s*الجزء\s*[\u0660-\u0669\d]+\s*من\s*[\u0660-\u0669\d]+\s*$/, '').trim();
 }
 
 export function numberCodeBoxes<T extends { label: string; body: string }>(boxes: T[]): (T & { partLabel: string; isCode: boolean })[] {
