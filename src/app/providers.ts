@@ -180,6 +180,7 @@ const FORMAT_CONTRACT = [
     'asyncio.run(main())',
     '```',
     'وبعدها تكمل كلامك عادي.',
+    'لو السؤال محتاج خطوات أو أكتر من فكرة: عنوان قصير لكل جزء، والنقط تحته في سطور، وترتيب واضح من الأول للآخر — مش كتلة كلام واحدة.',
 ].join('\n');
 
 // The action contract: a reply may carry one small block that the app runs, so "افتح الإعدادات"
