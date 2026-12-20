@@ -153,7 +153,7 @@ function RichText({ text, onCopy, fileName, actCtx, acted }: { text: string; onC
             const mark = codeMarks.get(i);
             return <CopyBox key={i} label={mark ? mark.label : box.label} body={box.body} onCopy={onCopy} code={!!(mark && mark.code)} />;
         })() : part.code !== undefined && part.lang === ACTION_LANG ? (
-            <ActionCard key={i} spec={parseAction(part.code || '')} raw={part.code || ''} ctx={actCtx as ActionCtx} done={!!(acted && acted(part.code || ''))} />
+            <ActionCard key={i} spec={parseAction(part.code || '')} raw={part.code || ''} ctx={actCtx as ActionCtx} done={!!(acted && acted((part.code || '').trim()))} />
         ) : part.code !== undefined && part.lang.split(':')[0] === 'voice' ? (
             <VoiceNote key={i} text={part.code || ''} />
         ) : part.code !== undefined ? (
@@ -1778,8 +1778,9 @@ export function App() {
         let m: RegExpExecArray | null;
         while ((m = re.exec(last.text || '')) !== null) {
             const body = m[1] || '';
-            if (actedRef.current[body]) continue;
-            actedRef.current[body] = true;
+            const key = body.trim();
+            if (actedRef.current[key]) continue;
+            actedRef.current[key] = true;
             const spec = parseAction(body);
             if (spec && NEEDS_CONFIRM.indexOf(spec.do) < 0) runAction(spec, actCtx);
         }
