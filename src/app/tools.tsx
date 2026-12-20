@@ -4,6 +4,7 @@
 // chat route is the fallback when one of them refuses.
 import React from 'react';
 import { runCode } from './sandbox';
+import { iso } from './bidi';
 import { ask } from './providers';
 
 export type ToolId = 'translate' | 'summary' | 'ocr' | 'tts' | 'calc' | 'qr' | 'remind' | 'weather' | 'pdf' | 'dict' | 'fetch' | 'run';
