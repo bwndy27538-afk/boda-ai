@@ -3,9 +3,10 @@
 // Nothing here needs a key he has to buy: the free endpoints are tried first and the
 // chat route is the fallback when one of them refuses.
 import React from 'react';
+import { runCode } from './sandbox';
 import { ask } from './providers';
 
-export type ToolId = 'translate' | 'summary' | 'ocr' | 'tts' | 'calc' | 'qr' | 'remind' | 'weather' | 'pdf' | 'dict' | 'fetch';
+export type ToolId = 'translate' | 'summary' | 'ocr' | 'tts' | 'calc' | 'qr' | 'remind' | 'weather' | 'pdf' | 'dict' | 'fetch' | 'run';
 
 export type ToolMeta = { id: ToolId; name: string; short: string; hint: string; icon: React.ReactNode };
 
@@ -57,6 +58,10 @@ export const TOOL_META: ToolMeta[] = [
     {
         id: 'fetch', name: 'تحميل من لينك', short: 'تحميل لينك', hint: 'حط لينك ملف مباشر ونزّله على جهازك',
         icon: ic(<><path d="M12 4v10" /><path d="M8 10.5l4 4 4-4" /><path d="M5 18.5h14" /></>),
+    },
+    {
+        id: 'run', name: 'تشغيل كود', short: 'تشغيل كود', hint: 'اكتب جافاسكريبت وشوف الناتج والأخطاء، في صندوق معزول',
+        icon: ic(<><path d="M8.5 8.5 5 12l3.5 3.5" /><path d="M15.5 8.5 19 12l-3.5 3.5" /><path d="M13 6.5l-2 11" /></>),
     },
 ];
 
@@ -987,6 +992,45 @@ function FetchFile() {
     );
 }
 
+/* ------------------------------- تشغيل كود ------------------------------- */
+function RunJs() {
+    const [code, setCode] = React.useState("const items = [1, 2, 3, 4];\nconsole.log('العدد:', items.length);\nitems.map((n) => n * 2);");
+    const [out, setOut] = React.useState<{ kind: string; text: string }[]>([]);
+    const [busy, setBusy] = React.useState(false);
+    const [ms, setMs] = React.useState(0);
+    const run = async () => {
+        if (busy) return;
+        setBusy(true);
+        setOut([]);
+        const started = Date.now();
+        await runCode(code, 2000, (e) => setOut((prev) => prev.concat([e])));
+        setMs(Date.now() - started);
+        setBusy(false);
+    };
+    const tone = (k: string) => (k === 'err' ? 'run-line run-err' : k === 'warn' ? 'run-line run-warn' : k === 'ret' ? 'run-line run-ret' : k === 'timeout' ? 'run-line run-timeout' : 'run-line');
+    const label = (k: string) => (k === 'err' ? 'خطأ' : k === 'warn' ? 'تنبيه' : k === 'ret' ? 'الناتج' : k === 'timeout' ? 'وقفت' : 'سجل');
+    return (
+        <div className="tool-wrap">
+            <Head title="تشغيل كود" hint="جافاسكريبت بس، في صندوق معزول عن الصفحة: مفيش وصول لبيانات التطبيق ولا للتخزين، ولو الكود عدّى ثانيتين بيتوقف لوحده." />
+            <textarea className="t-in run-code" value={code} onChange={(e) => setCode(e.target.value)} rows={7} dir="ltr" spellCheck={false} aria-label="الكود" />
+            <div className="t-row">
+                <button type="button" className="t-btn" onClick={run} disabled={busy}>{busy ? 'بيشغّل…' : 'شغّل'}</button>
+                <button type="button" className="t-btn ghost" onClick={() => { setOut([]); setMs(0); }}>امسح الناتج</button>
+                {!!ms && <span className="hint">{iso(String(ms) + ' مللي ثانية')}</span>}
+            </div>
+            <div className="run-out" dir="auto" aria-live="polite">
+                {out.length === 0 && <p className="hint">{iso('الناتج هيظهر هنا.')}</p>}
+                {out.map((o, i) => (
+                    <div key={i} className={tone(o.kind)}>
+                        <span className="run-tag">{iso(label(o.kind))}</span>
+                        <span className="run-txt" dir="ltr">{o.text}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
 /* --------------------------------- الغلاف --------------------------------- */
 export function ToolScreen({ id, onBack }: { id: ToolId; onBack: () => void }) {
     if (id === 'translate') return <Translate />;
@@ -1000,5 +1044,6 @@ export function ToolScreen({ id, onBack }: { id: ToolId; onBack: () => void }) {
     if (id === 'pdf') return <Pdf />;
     if (id === 'dict') return <Dict />;
     if (id === 'fetch') return <FetchFile />;
+    if (id === 'run') return <RunJs />;
     return <div className="tool-wrap"><Head title="قسم" hint="" onBack={onBack} /></div>;
 }

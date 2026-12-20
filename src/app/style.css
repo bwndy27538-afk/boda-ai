@@ -1120,3 +1120,39 @@ body {
     padding-bottom: 14px;
     overflow-y: hidden;
 }
+
+/* تشغيل كود: صندوق الكود والناتج */
+.run-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    min-height: 150px;
+    background: #100c13;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 14px;
+    width: 100%;
+}
+.run-out {
+    margin-top: 12px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #0d0a10;
+    padding: 10px 12px;
+    min-height: 96px;
+    max-height: 42vh;
+    overflow: auto;
+}
+.run-line { display: flex; gap: 8px; align-items: flex-start; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+.run-line:last-child { border-bottom: 0; }
+.run-tag {
+    flex: 0 0 auto; font-size: 10.5px; padding: 2px 7px; border-radius: 999px;
+    background: rgba(255,255,255,0.06); color: var(--ink-2); border: 1px solid var(--line);
+}
+.run-txt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+.run-err .run-tag { background: rgba(195,18,43,0.22); border-color: rgba(195,18,43,0.5); color: #ffb9c2; }
+.run-err .run-txt { color: #ffb9c2; }
+.run-warn .run-tag { background: rgba(255,176,32,0.16); border-color: rgba(255,176,32,0.4); color: #ffd79a; }
+.run-ret .run-tag { background: rgba(60,200,120,0.16); border-color: rgba(60,200,120,0.42); color: #a9f0c4; }
+.run-timeout .run-tag { background: rgba(255,120,40,0.18); border-color: rgba(255,120,40,0.45); color: #ffc3a3; }

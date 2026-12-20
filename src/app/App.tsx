@@ -2287,10 +2287,10 @@ export function App() {
                                 <button key={n} type="button" className={'seg-b' + (projFilter === n ? ' on' : '')} onClick={() => setProjFilter(projFilter === n ? '' : n)}>{iso(n)}</button>
                             ));
                         })()}
-                        <input value={newProj} onChange={(e) => setNewProj(e.target.value)}
+                        <input className="side-search" value={newProj} onChange={(e) => setNewProj(e.target.value)}
                             onKeyDown={(e) => { if (e.key === 'Enter') { const n = newProj.trim(); if (!n) return; if (projects.indexOf(n) === -1) saveProjects(projects.concat([n])); setNewProj(''); } }}
                             placeholder="+ مشروع جديد" aria-label="اسم مشروع جديد"
-                            style={{ minWidth: 110, padding: '6px 8px', borderRadius: 10 }} />
+                            style={{ width: 118, flex: '0 0 auto', padding: '7px 10px', fontSize: 12.5 }} />
                     </div>
                     <button type="button" className="ghost wide" onClick={shareThread}>شارك المحادثة برابط</button>
                     <div className="side-tools">
