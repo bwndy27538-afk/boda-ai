@@ -1223,7 +1223,14 @@ export function App() {
                 const withGame = wanted && a.text.indexOf('```' + WIDGET_LANG) === -1
                     ? a.text + '\n\n' + widgetFence({ v: 1, type: wanted, id: 'g' + botMid, state: { difficulty: 'medium' } })
                     : a.text;
-                setMsgs(base.concat([{ role: 'assistant' as const, text: withGame, reasoning: why || undefined, model: modelById(settingsRef.current.model).name, mid: botMid, ...withSrc }]));
+                // «سمعني صوتك» أو الوضع الدايم: فويس نوت مع الرد، والنص بيفضل مكتوب تحته.
+                const wantsVoice = /سمعني|صوتك|كلمني (ڤويس|فويس)|بصوتك/i.test(String((asked && asked.text) || ''));
+                const alwaysVoice = !!(settingsRef.current as any).voiceNotes;
+                const voiceTail = (wantsVoice || alwaysVoice) && a.text.indexOf('```voice') === -1 && a.text.trim()
+                    ? '\n\n```voice\n' + plainOf(a.text).slice(0, 900) + '\n```'
+                    : '';
+                const finalText = withGame + voiceTail;
+                setMsgs(base.concat([{ role: 'assistant' as const, text: finalText, reasoning: why || undefined, model: modelById(settingsRef.current.model).name, mid: botMid, ...withSrc }]));
                 if (queue) {
                     const tail = a.text.slice(fed);
                     if (tail.trim()) queue.push(tail);
