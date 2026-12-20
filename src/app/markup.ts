@@ -62,8 +62,56 @@ export function normalizeMarkers(input: string): string {
     return out.join('\n');
 }
 
+const CODE_LINE = /^\s{2,}\S|^\s*[})\]]|[{;:]\s*$|^\s*(import|from|def|class|async|await|function|const|let|var|export|return|if|for|while|try|except|with|@|#|\/\/|\/\*|--)/;
+
+function looksLikeCode(line: string): boolean {
+    const t = line.trim();
+    if (!t) return false;
+    if (/[=(){};<>]/.test(t)) return true;
+    return CODE_LINE.test(line);
+}
+
+// When a box is followed by code the model forgot to put inside it, the loose lines join the box.
+// He should never see half a script boxed and the rest as prose.
+export function foldLooseCode(parts: Part[]): Part[] {
+    const out: Part[] = parts.map((p) => ({ ...p }));
+    for (let i = 0; i < out.length - 1; i += 1) {
+        const box = out[i];
+        if (box.code === undefined) continue;
+        const head = String(box.lang || '').split(':')[0];
+        if (head === 'widget' || head === 'action' || head === 'voice') continue;
+        const next = out[i + 1];
+        if (next.code !== undefined || next.text === undefined) continue;
+        const lines = String(next.text).split('\n');
+        let start = 0;
+        // A short lead-in line that ends with a colon stays prose; the code starts after it.
+        while (start < lines.length && (lines[start].trim() === '' || (lines[start].trim().length < 90 && /:$/.test(lines[start].trim()) && start < 2))) start += 1;
+        let take = start;
+        for (let k = start; k < lines.length; k += 1) {
+            if (lines[k].trim() === '') {
+                // A blank line inside code keeps the code going only if code follows it.
+                let j = k + 1;
+                while (j < lines.length && lines[j].trim() === '') j += 1;
+                if (j < lines.length && looksLikeCode(lines[j])) { take = j; k = j - 1; continue; }
+                break;
+            }
+            if (looksLikeCode(lines[k])) { take = k + 1; continue; }
+            break;
+        }
+        const codeLines = lines.slice(start, take);
+        const real = codeLines.filter((l) => looksLikeCode(l)).length;
+        if (real < 2) continue;
+        const rest = lines.slice(take).join('\n');
+        box.code = (box.code || '').replace(/\s+$/, '') + '\n' + codeLines.join('\n').replace(/^\n+/, '');
+        if (rest.trim() === '') { out.splice(i + 1, 1); } else { next.text = lines.slice(0, start).concat(rest).join('\n').replace(/^\n+/, ''); }
+    }
+    return out;
+}
+
 export function partsOf(text: string): Part[] {
-    const src = normalizeMarkers(text);
+    let src = normalizeMarkers(text);
+    const fences = (src.match(/```+/g) || []).length;
+    if (fences % 2 === 1) src = src + '\n```';
     const parts: Part[] = [];
     const re = /```+([^\n`]*)\n?([\s\S]*?)```+/g;
     let last = 0;
@@ -75,7 +123,7 @@ export function partsOf(text: string): Part[] {
         last = m.index + m[0].length;
     }
     if (last < src.length) parts.push({ text: src.slice(last) });
-    return parts;
+    return foldLooseCode(parts);
 }
 
 // The words without any marker or payload: what the whole-message copy button produces.
