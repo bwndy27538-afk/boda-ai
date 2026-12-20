@@ -13,9 +13,10 @@ self.onmessage = function (e) {
     if (v === undefined) return 'undefined';
     try { return JSON.stringify(v); } catch (_) { return String(v); }
   };
-  var log = function () { post('log', Array.prototype.map.call(arguments, fmt).join(' ')); };
-  var warn = function () { post('warn', Array.prototype.map.call(arguments, fmt).join(' ')); };
-  var err = function () { post('err', Array.prototype.map.call(arguments, fmt).join(' ')); };
+  var printed = 0;
+  var log = function () { printed += 1; post('log', Array.prototype.map.call(arguments, fmt).join(' ')); };
+  var warn = function () { printed += 1; post('warn', Array.prototype.map.call(arguments, fmt).join(' ')); };
+  var err = function () { printed += 1; post('err', Array.prototype.map.call(arguments, fmt).join(' ')); };
   var c = { log: log, info: log, debug: log, warn: warn, error: err, table: log };
   var none = undefined;
   var P = ['console','fetch','XMLHttpRequest','importScripts','WebSocket','indexedDB','caches','self','globalThis',
@@ -43,7 +44,8 @@ self.onmessage = function (e) {
   };
   try {
     var out = isExpr ? expr.apply(null, A) : mk(code).apply(null, A);
-    if (out === undefined && !isExpr) out = lastExpr();
+    // Only when the snippet printed nothing: re-evaluating a last line that logs would run it twice.
+    if (out === undefined && !isExpr && printed === 0) out = lastExpr();
     if (out === undefined) { post('done', ''); }
     else if (out && typeof out.then === 'function') {
       out.then(function (v) { if (v === undefined) post('done', ''); else post('ret', fmt(v)); },
