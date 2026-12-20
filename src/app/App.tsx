@@ -13,6 +13,7 @@ import { IDENTITY_REPLY, isIdentityQuestion } from './identity';
 import { editImage, generateImage, isDescribeRequest, isEditRequest, isImageRequest, saveImage } from './images';
 import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 import MusicSection from './music';
+import { readCsv, readPdf, readXlsx } from './files';
 import Gallery from './Gallery';
 import { TOOL_META, ToolScreen, type ToolId } from './tools';
 import MusicBar from './musicBar';
@@ -1429,6 +1430,37 @@ export function App() {
         if (/^image\//.test(f.type)) { takeImage(f); return; }
         const ext = (f.name.split('.').pop() || '').toLowerCase();
         if (ext === 'zip') { readZip(f); return; }
+        if (ext === 'pdf') {
+            setFlash('بقرا الـ PDF…');
+            readPdf(f).then((r) => {
+                setDraft((d) => (d ? d + '\n' : '') + r.text);
+                setPlusOpen(false);
+                setFlash(r.note);
+            }).catch(() => setErr('الـ PDF ده مش مقروء (يمكن يكون صور بس). جرّب نسخة فيها نص.'));
+            return;
+        }
+        if (ext === 'xlsx' || ext === 'xls') {
+            if (ext === 'xls') { setErr('صيغة xls القديمة مش مدعومة. احفظ الملف xlsx أو csv.'); return; }
+            setFlash('بقرا الشيت…');
+            readXlsx(f).then((r) => {
+                setDraft((d) => (d ? d + '\n' : '') + r.text);
+                setPlusOpen(false);
+                setFlash(r.note);
+            }).catch(() => setErr('مقدرتش أقرا الشيت ده. جرّب تصدّره CSV.'));
+            return;
+        }
+        if (ext === 'csv') {
+            const rc = new FileReader();
+            rc.onload = () => {
+                const r = readCsv(f, String(rc.result || ''));
+                setDraft((d) => (d ? d + '\n' : '') + r.text);
+                setPlusOpen(false);
+                setFlash(r.note);
+            };
+            rc.onerror = () => setErr('مقدرتش أقرا الجدول ده.');
+            rc.readAsText(f);
+            return;
+        }
         if (/^(text\/|application\/(json|xml|javascript|xhtml\+xml))/.test(f.type)
             || /\.(txt|md|csv|json|log|html|htm|css|js|jsx|ts|tsx|py|java|c|cpp|h|cs|php|rb|go|rs|sql|yml|yaml|sh|xml|svg|ini|env)$/i.test(f.name)) {
             const r = new FileReader();
