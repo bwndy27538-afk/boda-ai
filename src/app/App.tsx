@@ -15,6 +15,7 @@ import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 import MusicSection from './music';
 import { readCsv, readPdf, readXlsx } from './files';
 import { Highlighted, CodeArea } from './highlight';
+import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence } from './widgets';
 import Gallery from './Gallery';
 import { TOOL_META, ToolScreen, type ToolId } from './tools';
 import MusicBar from './musicBar';
@@ -121,7 +122,9 @@ function RichText({ text, onCopy, fileName }: { text: string; onCopy: (t: string
     let biggestLen = -1;
     parts.forEach((p, i) => { if (p.code !== undefined && (p.code || '').length > biggestLen) { biggestLen = (p.code || '').length; biggest = i; } });
     return <>
-        {parts.map((part, i) => part.code !== undefined ? (
+        {parts.map((part, i) => part.code !== undefined && part.lang === WIDGET_LANG ? (
+            <WidgetBlock key={i} spec={parseWidget(part.code || '')} fallback={part.code || ''} />
+        ) : part.code !== undefined ? (
             <div className="code" key={i}>
                 <div className="code-head">
                     <span>{part.lang}</span>
@@ -1200,7 +1203,14 @@ export function App() {
             .then((a) => {
                 const botMid = queue ? liveMid : 'q' + Date.now().toString(36);
                 const withSrc: any = a.sources && a.sources.length ? { srcs: a.sources } : {};
-                setMsgs(base.concat([{ role: 'assistant' as const, text: a.text, reasoning: why || undefined, model: modelById(settingsRef.current.model).name, mid: botMid, ...withSrc }]));
+                // A game he asked for rides along with the reply as a widget block, so the board
+                // is there even if the reply itself is short or slow.
+                const asked = [...base].reverse().find((m: Msg) => m.role === 'user');
+                const wanted = asked ? gameFor(asked.text) : '';
+                const withGame = wanted && a.text.indexOf('```' + WIDGET_LANG) === -1
+                    ? a.text + '\n\n' + widgetFence({ v: 1, type: wanted, id: 'g' + botMid, state: { difficulty: 'medium' } })
+                    : a.text;
+                setMsgs(base.concat([{ role: 'assistant' as const, text: withGame, reasoning: why || undefined, model: modelById(settingsRef.current.model).name, mid: botMid, ...withSrc }]));
                 if (queue) {
                     const tail = a.text.slice(fed);
                     if (tail.trim()) queue.push(tail);
@@ -1650,6 +1660,14 @@ export function App() {
             e.preventDefault();
             send();
         }
+    };
+
+    // Games he asks for are opened here, not left to the model: the board must appear whether
+    // or not the reply is slow, and it stays playable offline.
+    const gameFor = (text: string): string => {
+        const q = String(text || '').toLowerCase();
+        if (/إكس.?أو|اكس.?او|تيك تاك|tic.?tac|x-?o\b/.test(q)) return 'game.tictactoe';
+        return '';
     };
 
     const newChat = () => {
