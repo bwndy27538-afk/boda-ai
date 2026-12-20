@@ -24,6 +24,25 @@ function bars(text: string, n = 26): number[] {
     return out;
 }
 
+// A voice note is spoken sentence by sentence: short pieces are what these engines handle
+// best, and the first one can start playing before the rest exist.
+function splitLines(text: string): string[] {
+    const parts = String(text || '').split(/(?<=[.!?\u061F\u06D4])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
+    const out: string[] = [];
+    for (const p of parts) {
+        if (p.length <= 140) { out.push(p); continue; }
+        let rest = p;
+        while (rest.length > 140) {
+            let cut = rest.lastIndexOf(' ', 140);
+            if (cut < 60) cut = 140;
+            out.push(rest.slice(0, cut).trim());
+            rest = rest.slice(cut).trim();
+        }
+        if (rest) out.push(rest);
+    }
+    return out.length ? out.slice(0, 8) : [String(text || '').slice(0, 140)];
+}
+
 export function VoiceNote({ text }: { text: string }) {
     const clean = String(text || '').replace(/```[\s\S]*?```/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
     const audioRef = React.useRef<HTMLAudioElement | null>(null);
@@ -46,43 +65,59 @@ export function VoiceNote({ text }: { text: string }) {
         return a;
     };
 
+    // Sentences are fetched one by one so the first one can play while the rest are still
+    // being generated; each sentence is cached by its own text, so a replay costs nothing.
+    const [queue, setQueue] = React.useState<string[]>([]);
+    const qRef = React.useRef<string[]>([]);
+    const putQueue = (list: string[]) => { qRef.current = list; setQueue(list); };
+    const qi = React.useRef(0);
+    const pulling = React.useRef(false);
+
+    const fetchLine = async (line: string): Promise<string> => {
+        const known = cache.get(line);
+        if (known) return known;
+        const r = await fetch(ttsUrl(line));
+        if (!r.ok) throw new Error('tts');
+        setEngine(r.headers.get('X-Engine') || '');
+        const url = URL.createObjectURL(await r.blob());
+        cache.set(line, url);
+        return url;
+    };
+
+    const playAt = async (i: number) => {
+        qi.current = i;
+        const src = qRef.current[i];
+        if (!src) { setPlaying(false); return; }
+        const a = make(src);
+        a.onended = () => {
+            setPlaying(false);
+            setPos(0);
+            const next = qi.current + 1;
+            if (next < qRef.current.length) { qi.current = next; setPlaying(true); playAt(next); }
+        };
+        await a.play();
+        setPlaying(true);
+    };
+
     const toggle = async () => {
         if (playing && audioRef.current) { audioRef.current.pause(); setPlaying(false); return; }
-        setLoading(true);
         setFailed(false);
+        if (queue.length) { playAt(qi.current); return; }
+        setLoading(true);
         try {
-            let a = audioRef.current;
-            if (!a) {
-                const known = cache.get(clean);
-                if (known) { a = make(known); }
-                else {
-                    let url = '';
-                    const arabic = /[\u0600-\u06ff]/.test(clean);
-                    try {
-                        // Arabic first goes to the cloned voice on our own server.
-                        if (arabic) {
-                            const r = await fetch(ttsUrl(clean));
-                            if (!r.ok) throw new Error('tts');
-                            setEngine(r.headers.get('X-Engine') || '');
-                            url = URL.createObjectURL(await r.blob());
-                        } else {
-                            const blob = await neuralSpeech(clean);
-                            setEngine('neural');
-                            url = URL.createObjectURL(blob);
-                        }
-                    } catch (e) {
-                        // Refused or offline: the server voice, then the device's own speech.
-                        const r = await fetch(ttsUrl(clean));
-                        if (!r.ok) throw new Error('tts');
-                        setEngine(r.headers.get('X-Engine') || '');
-                        url = URL.createObjectURL(await r.blob());
-                    }
-                    cache.set(clean, url);
-                    a = make(url);
+            const lines = splitLines(clean);
+            const first = await fetchLine(lines[0]);
+            putQueue([first]);
+            setLoading(false);
+            playAt(0);
+            // The rest fill in behind playback.
+            if (lines.length > 1) {
+                const rest: string[] = [first];
+                for (let i = 1; i < lines.length; i += 1) {
+                    try { rest[i] = await fetchLine(lines[i]); putQueue(rest.filter(Boolean)); } catch (e) { break; }
                 }
+                putQueue(rest.filter(Boolean));
             }
-            await a.play();
-            setPlaying(true);
         } catch (e) {
             setFailed(true);
         } finally {
