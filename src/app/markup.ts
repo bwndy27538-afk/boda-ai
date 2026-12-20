@@ -1,0 +1,70 @@
+// The renderer's splitter. Models do not always wrap a marker in a fence: sometimes the marker
+// arrives as a bare line of text. Either way the reply must become the widget, never visible
+// syntax, so the bare form is rewritten into the fenced form before anything is parsed.
+export type Part = { code?: string; lang?: string; label?: string; text?: string };
+
+const MARKER = /^\s*copy\s*:\s*(.*?)\s*$/i;
+const FENCE = /^```+/;
+
+// A bare marker opens a box; it closes at a blank line, the next marker, a fence, or the end.
+export function normalizeMarkers(input: string): string {
+    const lines = String(input || '').split('\n');
+    const out: string[] = [];
+    let inFence = false;
+    for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i];
+        if (FENCE.test(line.trim())) { inFence = !inFence; out.push(line); continue; }
+        let src = line;
+        let m = !inFence ? MARKER.exec(src) : null;
+        if (!inFence && !m) {
+            // A marker can also arrive mid-line, right after a lead-in: keep the lead-in, open the box.
+            const mid = /(^|[\s:،])(copy\s*:\s*\S.*)$/i.exec(src);
+            if (mid) {
+                const before = src.slice(0, mid.index + (mid[1] ? mid[1].length : 0)).trim();
+                if (before) out.push(before);
+                m = MARKER.exec(mid[2]);
+            }
+        }
+        if (!m) { out.push(line); continue; }
+        const label = m[1] || 'نص جاهز';
+        const body: string[] = [];
+        let j = i + 1;
+        for (; j < lines.length; j += 1) {
+            const next = lines[j];
+            if (next.trim() === '') break;
+            if (MARKER.test(next) || FENCE.test(next.trim())) break;
+            body.push(next);
+        }
+        out.push('```copy:' + label);
+        out.push(...body);
+        out.push('```');
+        i = j - 1;
+    }
+    return out.join('\n');
+}
+
+export function partsOf(text: string): Part[] {
+    const src = normalizeMarkers(text);
+    const parts: Part[] = [];
+    const re = /```+([^\n`]*)\n?([\s\S]*?)```+/g;
+    let last = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(src)) !== null) {
+        if (m.index > last) parts.push({ text: src.slice(last, m.index) });
+        const rawLang = String(m[1] || '').trim();
+        parts.push({ code: m[2].replace(/\n$/, ''), lang: rawLang || 'code', label: rawLang.split(':').slice(1).join(':').trim() });
+        last = m.index + m[0].length;
+    }
+    if (last < src.length) parts.push({ text: src.slice(last) });
+    return parts;
+}
+
+// The words without any marker or payload: what the whole-message copy button produces.
+export function wordsOf(text: string): string {
+    return String(text || '')
+        .replace(/```widget\n[\s\S]*?```/g, '')
+        .replace(/```copy[^\n]*\n([\s\S]*?)```/g, '$1')
+        .replace(/(^|[\s:،])copy\s*:[^\n]*/gi, '$1')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}

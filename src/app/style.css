@@ -1319,3 +1319,7 @@ body {
 .copybox-label { font-size: 11.5px; font-weight: 600; color: #ffb9c2; letter-spacing: .2px; }
 .copybox-count { font-size: 11px; color: #8b7880; margin-inline-start: auto; margin-inline-end: 10px; }
 .ghost.tiny.on { color: #7ee0a8; border-color: rgba(126, 224, 168, .45); }
+.vnote-alt { font-size: 10.5px; color: #c79aa2; border: 1px solid rgba(199,154,162,.35); border-radius: 999px; padding: 1px 7px; }
+
+/* Latin model names inside Arabic text must not be reordered by the bidi algorithm. */
+.model-name, .model-tag, .model-row-top strong, .brand { unicode-bidi: isolate; direction: ltr; display: inline-block; }

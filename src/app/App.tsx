@@ -16,6 +16,7 @@ import MusicSection from './music';
 import { readCsv, readPdf, readXlsx } from './files';
 import { Highlighted, CodeArea } from './highlight';
 import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence, parseCopyBlock, plainOf, CopyBox } from './widgets';
+import { partsOf } from './markup';
 import { VoiceNote } from './voicenote';
 import { ACTION_LANG, ActionCard, parseAction, runAction, type ActionCtx } from './actions';
 import Gallery from './Gallery';
@@ -110,18 +111,7 @@ export function saveTextFile(name: string, text: string) {
 }
 
 function RichText({ text, onCopy, fileName, actCtx, acted }: { text: string; onCopy: (t: string, l: string) => void; fileName?: string; actCtx?: ActionCtx; acted?: (id: string) => boolean }) {
-    const parts: { code?: string; lang?: string; label?: string; text?: string }[] = [];
-    const re = /```+([^\n`]*)\n?([\s\S]*?)```+/g;
-    let last = 0;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(text)) !== null) {
-        if (m.index > last) parts.push({ text: text.slice(last, m.index) });
-        const rawLang = String(m[1] || '').trim();
-        const lang = rawLang.split(':')[0] || 'code';
-        parts.push({ code: m[2].replace(/\n$/, ''), lang: rawLang || 'code', label: rawLang.split(':').slice(1).join(':').trim() });
-        last = m.index + m[0].length;
-    }
-    if (last < text.length) parts.push({ text: text.slice(last) });
+    const parts: { code?: string; lang?: string; label?: string; text?: string }[] = partsOf(text);
     let biggest = -1;
     let biggestLen = -1;
     parts.forEach((p, i) => { if (p.code !== undefined && (p.code || '').length > biggestLen) { biggestLen = (p.code || '').length; biggest = i; } });
