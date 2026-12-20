@@ -32,23 +32,64 @@ function clean(s, max) {
   return String(s == null ? '' : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, max);
 }
 
-function parseResults(html) {
+function decodeXml(s) {
+  return String(s || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function newsSearch(query) {
+  const url = 'https://news.google.com/rss/search?q=' + encodeURIComponent(query) + '&hl=ar&gl=EG&ceid=EG:ar';
+  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+  if (!r.ok) return [];
+  const xml = await r.text();
   const out = [];
-  let m;
-  const linkRe = /<a[^>]+class="result-link"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
-  const snipRe = /<td[^>]*class="result-snippet"[^>]*>([\s\S]*?)<\/td>/g;
-  const links = [];
-  while ((m = linkRe.exec(html))) links.push([m[1], m[2]]);
-  const snips = [];
-  while ((m = snipRe.exec(html))) snips.push(m[1]);
-  for (let i = 0; i < links.length && out.length < 20; i += 1) {
-    const url = String(links[i][0]).replace(/&amp;/g, '&');
-    if (!/^https?:/i.test(url) || /duckduckgo\.com/i.test(url)) continue;
-    out.push({
-      url,
-      title: String(links[i][1]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200),
-      snippet: String(snips[i] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 400),
-    });
+  for (const it of xml.split('<item>').slice(1)) {
+    const title = decodeXml((it.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '');
+    const link = decodeXml((it.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || '');
+    const when = decodeXml((it.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1] || '');
+    const src = decodeXml((it.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1] || '');
+    if (!title || !/^https?:/i.test(link)) continue;
+    out.push({ title: title.slice(0, 200), url: link, snippet: (src ? src + ' - ' : '') + when.slice(0, 40) });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+async function wikiSearch(query, lang) {
+  const url = 'https://' + lang + '.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=6&srsearch=' + encodeURIComponent(query);
+  const r = await fetch(url, { headers: { 'User-Agent': 'BodaApp/1.0' } });
+  if (!r.ok) return [];
+  let j = null;
+  try { j = await r.json(); } catch (e) { return []; }
+  const list = (j && j.query && j.query.search) || [];
+  return list.map((x) => ({
+    title: String(x.title || '').slice(0, 200),
+    url: 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(String(x.title || '').replace(/ /g, '_')),
+    snippet: decodeXml(String(x.snippet || '')).slice(0, 300),
+  }));
+}
+
+async function searchAll(query) {
+  const lists = await Promise.all([
+    newsSearch(query).catch(() => []),
+    wikiSearch(query, 'ar').catch(() => []),
+    wikiSearch(query, 'en').catch(() => []),
+  ]);
+  const seen = new Set();
+  const out = [];
+  for (const list of lists) {
+    for (const item of list) {
+      const u = String(item.url || '');
+      if (!u || seen.has(u)) continue;
+      seen.add(u);
+      out.push(item);
+      if (out.length >= 15) return out;
+    }
   }
   return out;
 }
@@ -56,11 +97,8 @@ function parseResults(html) {
 async function search(q, h) {
   const query = clean(q, 300);
   if (!query) return json({ results: [] }, 200, h);
-  const headers = { 'User-Agent': 'Mozilla/5.0 (Linux; Android 11; SM-M017F) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', 'Accept-Language': 'ar,en;q=0.8' };
-  const r = await fetch('https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(query), { headers });
-  if (!r.ok) return json({ results: [] }, 200, h);
-  const html = await r.text();
-  return json({ results: parseResults(html).slice(0, 15) }, 200, h);
+  const results = await searchAll(query);
+  return json({ results: results.slice(0, 15) }, 200, h);
 }
 
 async function chat(body, h) {
