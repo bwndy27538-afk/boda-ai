@@ -162,12 +162,83 @@ export async function onRequest(context) {
     }
     return search(url.searchParams.get('q'), h);
   }
+
+// Neural speech without an account: the same read-aloud protocol the Edge browser uses. The
+// security token is a SHA-256 of the five-minute-rounded clock plus the public client token.
+// If this path ever refuses, the caller falls back to the older voice rather than silence.
+const EDGE_TRUSTED = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
+async function secGec() {
+  const ticks = Math.floor(Date.now() / 1000) + 11644473600;
+  const rounded = Math.floor(ticks / 300) * 300;
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(rounded) + EDGE_TRUSTED));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+async function edgeSpeak(text, voice, rate, pitch) {
+  const gec = await secGec();
+  const base = 'https://api.msedgeservices.com/tts/cognitiveservices/websocket/v1';
+  const url = base + '?TrustedClientToken=' + EDGE_TRUSTED + '&Sec-MS-GEC=' + gec + '&Sec-MS-GEC-Version=1-130.0.2849.68&ConnectionId=' + crypto.randomUUID().replace(/-/g, '');
+  const resp = await fetch(url, {
+    headers: {
+      Upgrade: 'websocket',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0',
+      Origin: 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
+      Pragma: 'no-cache',
+      'Cache-Control': 'no-cache',
+    },
+  });
+  if (resp.status !== 101 || !resp.webSocket) throw new Error('edge handshake ' + resp.status);
+  const ws = resp.webSocket;
+  ws.accept();
+  const parts = [];
+  let finished = false;
+  const finish = new Promise((resolve) => {
+    const stop = () => { if (finished) return; finished = true; resolve(); };
+    ws.addEventListener('message', (ev) => {
+      const d = ev.data;
+      if (typeof d === 'string') { if (d.indexOf('Path:turn.end') >= 0) stop(); return; }
+      const b = new Uint8Array(d);
+      const headerLen = (b[0] << 8) | b[1];
+      parts.push(b.subarray(2 + headerLen));
+    });
+    ws.addEventListener('close', stop);
+    ws.addEventListener('error', stop);
+    setTimeout(stop, 20000);
+  });
+  const stamp = new Date().toISOString();
+  ws.send('X-Timestamp:' + stamp + '\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n' +
+    JSON.stringify({ context: { synthesis: { audio: { metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' }, outputFormat: 'audio-24khz-48kbitrate-mono-mp3' } } } }));
+  const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='ar-EG'><voice name='" + voice + "'><prosody pitch='" + pitch + "' rate='" + rate + "' volume='+0%'>" + esc(text) + '</prosody></voice></speak>';
+  ws.send('X-RequestId:' + crypto.randomUUID().replace(/-/g, '') + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + stamp + '\r\nPath:ssml\r\n\r\n' + ssml);
+  await finish;
+  try { ws.close(); } catch (e) { /* already closed */ }
+  let total = 0;
+  parts.forEach((p) => { total += p.length; });
+  if (!total) throw new Error('edge empty');
+  const out = new Uint8Array(total);
+  let at = 0;
+  parts.forEach((p) => { out.set(p, at); at += p.length; });
+  return out;
+}
+
   // Voice notes: the page asks its own address for the speech, so the audio arrives as a normal
   // same-origin request that can be cached and replayed without regenerating it.
   if (path.endsWith('/tts')) {
     const text = clean(url.searchParams.get('t'), 300);
     if (!text) return json({ error: 'empty' }, 400, h);
     const lang = /[\u0600-\u06ff]/.test(text) ? 'ar' : 'en';
+    // The neural voice is the default; the older engine stays as the quiet fallback.
+    if (url.searchParams.get('engine') !== 'basic') {
+      const voice = url.searchParams.get('v') || (lang === 'ar' ? 'ar-EG-SalmaNeural' : 'en-US-AriaNeural');
+      const rate = url.searchParams.get('r') || (lang === 'ar' ? '-8%' : '-4%');
+      const pitch = url.searchParams.get('p') || (lang === 'ar' ? '+12Hz' : '+4Hz');
+      try {
+        const audio = await edgeSpeak(text, clean(voice, 40), clean(rate, 8), clean(pitch, 8));
+        return new Response(audio, { status: 200, headers: { ...h, 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Engine': 'neural' } });
+      } catch (e) { /* fall through to the basic engine */ }
+    }
     const q = encodeURIComponent(text);
     const upstream = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&ttsspeed=1&tl=' + lang + '&q=' + q;
     const r = await fetch(upstream, { headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36', Referer: 'https://translate.google.com/' } });
