@@ -2,7 +2,7 @@
 // text. The block is a fenced ```widget fence carrying JSON with a version and a type; anything
 // unknown falls back to the JSON itself, so a bad or future widget never loses content.
 import React from 'react';
-import { GAMES } from './games/registry';
+import { GAMES } from './registry';
 
 export type WidgetSpec = { v: number; type: string; id?: string; state?: any };
 
