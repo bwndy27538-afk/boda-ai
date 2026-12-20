@@ -317,6 +317,7 @@ export function App() {
     const [meta, setMeta] = React.useState<Meta | null>(null);
     const [panel, setPanel] = React.useState(false);
     const [tab, setTab] = React.useState<'chat' | 'cat' | 'hist' | 'set'>('chat');
+    const [capsOpen, setCapsOpen] = React.useState(false);
     const [installEvt, setInstallEvt] = React.useState<any>(null);
     const [installNote, setInstallNote] = React.useState('');
     // A newer build on the server covers the screen until he updates. If the version file cannot
@@ -2013,7 +2014,7 @@ export function App() {
             <button type="button" className="icon-btn" onClick={() => setSideOpen(true)} aria-label="رجوع للمحادثات">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true"><path d="M15 5l-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
-            <button type="button" className="chattitle" onClick={() => setTab('hist')} aria-label="اسم المحادثة">
+            <button type="button" className="chattitle" onClick={() => setCapsOpen(true)} aria-label="قدرات التطبيق">
                 <span className="chattitle-txt">{iso(cleanTitle((convs.find((c) => c.id === currentId) || { title: 'محادثة جديدة' }).title || 'محادثة جديدة'))}</span>
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
@@ -2390,6 +2391,52 @@ export function App() {
             <span>بمراسلتك 𝐵𝑜𝑑𝑎، كلامك بيتخزن على جهازك بس. مفيش حساب، ومفيش دفع، ومفيش حاجة بتتبعت لغيرك.</span>
             <a className="foot-contact" href="https://wa.me/201147736503?text=%D8%AC%D8%A7%D9%8A%D9%84%D9%83%20%D9%85%D9%86%20%F0%9D%90%B5%F0%9D%91%9C%F0%9D%91%91%F0%9D%91%8E%20%F0%9D%91%8A%20%D9%82%D9%84%D8%A8%D9%8A" target="_blank" rel="noreferrer">{iso('تواصل مع المطوّر')}</a>
         </footer>
+        )}
+
+        {capsOpen && (
+            <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label="قدرات 𝐵𝑜𝑑𝑎" onClick={() => setCapsOpen(false)}>
+                <div className="sheet caps-sheet" onClick={(e) => e.stopPropagation()}>
+                    <div className="sheet-head">
+                        <h2>قدرات 𝐵𝑜𝑑𝑎</h2>
+                        <button type="button" className="icon-btn" onClick={() => setCapsOpen(false)} aria-label="اقفل">✕</button>
+                    </div>
+                    <button type="button" className={'caprow' + (forceSearch ? ' on' : '')} onClick={() => { const v = !forceSearch; setForceSearch(v); setSettings({ ...settings, search: v }); }}>
+                        <span className="caprow-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></span>
+                        <span className="caprow-txt"><strong>البحث في الويب</strong><small>{forceSearch ? 'شغّال: الرد الجاي هيجي بمصادر من النت' : 'اقفله، والرد هيجي من غير نت'}</small></span>
+                        <span className="caprow-state">{forceSearch ? 'شغّال' : 'مقفول'}</span>
+                    </button>
+                    <button type="button" className="caprow" onClick={cycleThink}>
+                        <span className="caprow-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z" strokeLinejoin="round" /></svg></span>
+                        <span className="caprow-txt"><strong>مستوى التفكير</strong><small>فوري للردود السريعة، وكل مستوى أعلى بيدّي وقت أطول</small></span>
+                        <span className="caprow-state">{THINK_LABEL[level]}</span>
+                    </button>
+                    <button type="button" className="caprow" onClick={() => { setCapsOpen(false); setModelOpen(true); }}>
+                        <span className="caprow-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 4v4M12 16v4M4 12h4M16 12h4" strokeLinecap="round" /><circle cx="12" cy="12" r="3.2" /></svg></span>
+                        <span className="caprow-txt"><strong>الموديل</strong><small>اختار الطريق اللي بيرد عليك</small></span>
+                        <span className="caprow-state">{iso(modelById(settings.model).name)}</span>
+                    </button>
+                    <button type="button" className="caprow" onClick={() => { setCapsOpen(false); openVoice(); }}>
+                        <span className="caprow-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="3.5" width="6" height="10" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" strokeLinecap="round" /></svg></span>
+                        <span className="caprow-txt"><strong>وضع الصوت</strong><small>كلّم بدل ما تكتب</small></span>
+                        <span className="caprow-state">افتح</span>
+                    </button>
+                    <button type="button" className="caprow" onClick={() => { setCapsOpen(false); setTab('cat'); }}>
+                        <span className="caprow-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3.6" y="3.6" width="7" height="7" rx="2" /><rect x="13.4" y="3.6" width="7" height="7" rx="2" /><rect x="3.6" y="13.4" width="7" height="7" rx="2" /><rect x="13.4" y="13.4" width="7" height="7" rx="2" /></svg></span>
+                        <span className="caprow-txt"><strong>الأقسام</strong><small>ترجمة، تلخيص، صورة تبقى نص، وأكتر</small></span>
+                        <span className="caprow-state">افتح</span>
+                    </button>
+                    <button type="button" className="caprow" onClick={() => { setCapsOpen(false); newChat(); }}>
+                        <span className="caprow-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg></span>
+                        <span className="caprow-txt"><strong>محادثة جديدة</strong><small>ابدأ من صفحة بيضا</small></span>
+                        <span className="caprow-state">ابدأ</span>
+                    </button>
+                    <button type="button" className="caprow" onClick={() => { setCapsOpen(false); setPanel(true); }}>
+                        <span className="caprow-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 3.4v2.2M12 18.4v2.2M3.4 12h2.2M18.4 12h2.2" strokeLinecap="round" /></svg></span>
+                        <span className="caprow-txt"><strong>الإعدادات</strong><small>العامة والتخصيص والبيانات</small></span>
+                        <span className="caprow-state">افتح</span>
+                    </button>
+                </div>
+            </div>
         )}
 
         {tab === 'cat' && (

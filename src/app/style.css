@@ -1425,3 +1425,16 @@ body {
 .jumpnew { bottom: 246px; }
 
 .jumpnew { bottom: 300px; right: 12px; }
+.caps-sheet { max-height: 82vh; overflow-y: auto; }
+.caprow {
+    width: 100%; display: flex; align-items: center; gap: 12px; text-align: right;
+    padding: 12px 6px; background: none; border: 0; border-bottom: 1px solid var(--line);
+    color: var(--ink); font: inherit;
+}
+.caprow:last-child { border-bottom: 0; }
+.caprow.on .caprow-state { color: #7ee0a8; }
+.caprow-ic { color: #ff5d72; display: inline-flex; flex: none; }
+.caprow-txt { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.caprow-txt strong { font-size: 14.5px; font-weight: 600; }
+.caprow-txt small { font-size: 11.5px; color: #9a868f; line-height: 1.5; }
+.caprow-state { font-size: 11.5px; color: #8b7880; flex: none; }
