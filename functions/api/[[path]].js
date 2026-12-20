@@ -232,6 +232,7 @@ async function edgeSpeak(text, voice, rate, pitch) {
 // generated at the same time, and the audio is joined in order. Each sentence is cached by its
 // own text, so a replay or a repeated phrase costs nothing.
 const xttsCache = new Map();
+const f5Cache = new Map();
 function splitSentences(text) {
   const parts = String(text).split(/(?<=[.!?\u061F\u06D4])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
   const out = [];
@@ -275,6 +276,41 @@ function joinWav(buffers) {
   let at = 44;
   for (const c of chunks) { out.set(c, at); at += c.length; }
   return out.buffer;
+}
+
+
+// The Egyptian-trained engine leads: it articulates Masri better than generic XTTS, and it is
+// the one he picked by ear. XTTS stays behind it as the fallback.
+const F5_HOST = 'https://shehabselim-egyptian-arabic-tts.hf.space';
+let f5Ref = '';
+async function f5Upload() {
+  if (f5Ref) return f5Ref;
+  const raw = atob(REF_WAV_B64);
+  const bin = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+  const fd = new FormData();
+  fd.append('files', new Blob([bin], { type: 'audio/wav' }), 'ref.wav');
+  const r = await fetch(F5_HOST + '/gradio_api/upload', { method: 'POST', body: fd });
+  if (!r.ok) throw new Error('upload ' + r.status);
+  const j = await r.json();
+  if (!Array.isArray(j) || !j[0]) throw new Error('upload shape');
+  f5Ref = j[0];
+  return f5Ref;
+}
+async function f5Speak(text) {
+  const path = await f5Upload();
+  const body = { data: [text, { path, meta: { _type: 'gradio.FileData' } }, '', 2, 32, 42] };
+  const c = await fetch(F5_HOST + '/gradio_api/call/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!c.ok) { f5Ref = ''; throw new Error('call ' + c.status); }
+  const id = (await c.json()).event_id;
+  if (!id) throw new Error('no event');
+  const s = await fetch(F5_HOST + '/gradio_api/call/generate/' + id);
+  const txt = await s.text();
+  const m = txt.match(/"url"\s*:\s*"([^"]+)"/);
+  if (!m) throw new Error('no audio ' + txt.slice(0, 60));
+  const a = await fetch(m[1]);
+  if (!a.ok) throw new Error('file ' + a.status);
+  return await a.arrayBuffer();
 }
 
 const XTTS_HOST = 'https://tartunlp-xttsv2-est.hf.space';
@@ -330,16 +366,29 @@ async function xttsSpeak(text) {
         xttsCache.set(key, wav);
         return wav;
       };
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-          const got = await Promise.all(sentences.map(grab));
-          const joined = joinWav(got);
-          spoke = sentences.length;
-          return new Response(joined, { status: 200, headers: { ...h, 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Engine': 'clone', 'X-Sentences': String(spoke) } });
-        } catch (e) {
-          xttsErr = String((e && e.message) || e).slice(0, 100);
-          refPath = '';
-          await new Promise((r) => setTimeout(r, 1200));
+      // Egyptian engine first, generic XTTS behind it; both keep the same per-sentence cache.
+      const engines = [
+        ['masri', f5Speak, f5Cache],
+        ['clone', xttsSpeak, xttsCache],
+      ];
+      for (const [tag, speak, cache] of engines) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const one = async (line) => {
+              if (cache.has(line)) return cache.get(line);
+              const wav = await speak(line);
+              if (cache.size > 80) cache.delete(cache.keys().next().value);
+              cache.set(line, wav);
+              return wav;
+            };
+            const got = await Promise.all(sentences.map(one));
+            const joined = joinWav(got);
+            return new Response(joined, { status: 200, headers: { ...h, 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Engine': tag, 'X-Sentences': String(sentences.length) } });
+          } catch (e) {
+            xttsErr = tag + ': ' + String((e && e.message) || e).slice(0, 90);
+            if (tag === 'masri') f5Ref = ''; else refPath = '';
+            await new Promise((r) => setTimeout(r, 900));
+          }
         }
       }
     }
