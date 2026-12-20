@@ -108,6 +108,77 @@ export function foldLooseCode(parts: Part[]): Part[] {
     return out;
 }
 
+
+// A model that writes half a script inside a box and half as prose must not reach the screen.
+// Every run of code-looking lines anywhere in the message is lifted into its own box, with the
+// language guessed from the content, so no code line is ever plain text.
+const ARABIC_CHAR = /[\u0600-\u06FF]/;
+
+function codeish(line: string): boolean {
+    const t = line.trim();
+    if (!t) return false;
+    const hasArabic = ARABIC_CHAR.test(t);
+    if (/^(import|from|def|class|async|await|function|const|let|var|export|return|if|elif|else|for|while|try|except|finally|with|@|#include|using|package)\b/.test(t)) return true;
+    if (/^[})\]]/.test(t)) return true;
+    if (/^\s{2,}\S/.test(line) && !hasArabic) return true;
+    if (!hasArabic && /[=<>{};]|\w\(.*\)/.test(t) && t.length < 120) return true;
+    if (!hasArabic && /^[A-Za-z_][\w.]*\s*[=:(]/.test(t)) return true;
+    return false;
+}
+
+export function guessLang(code: string): string {
+    const c = String(code || '');
+    if (/^\s*</m.test(c) && /<\/?[a-z][\w-]*/i.test(c)) return 'html';
+    if (/\bdef\s+\w+\(|^\s*import\s+\w+|print\(/m.test(c)) return 'python';
+    if (/\b(const|let|var|function)\b|=>|console\.log/.test(c)) return 'javascript';
+    if (/\bSELECT\b[\s\S]+\bFROM\b/i.test(c)) return 'sql';
+    if (/^\s*[{[]\s*"/m.test(c)) return 'json';
+    if (/^\s*(\$|sudo|apt|npm|pip|git|cd|curl)\b/m.test(c)) return 'bash';
+    if (/^\s*[.#][\w-]+\s*\{/m.test(c)) return 'css';
+    return 'code';
+}
+
+export function foldAllCode(parts: Part[]): Part[] {
+    const out: Part[] = [];
+    for (const p of parts) {
+        if (p.code !== undefined) { out.push({ ...p }); continue; }
+        const lines = String(p.text || '').split('\n');
+        let prose: string[] = [];
+        let i = 0;
+        const flush = () => { const t = prose.join('\n'); if (t.trim() !== '') out.push({ text: t }); prose = []; };
+        while (i < lines.length) {
+            if (!codeish(lines[i])) { prose.push(lines[i]); i += 1; continue; }
+            // A run needs at least two code lines to count as code rather than a stray word.
+            let j = i;
+            let count = 0;
+            while (j < lines.length && (codeish(lines[j]) || (lines[j].trim() === '' && j + 1 < lines.length && codeish(lines[j + 1])))) {
+                if (codeish(lines[j])) count += 1;
+                j += 1;
+            }
+            if (count < 2) { prose.push(lines[i]); i += 1; continue; }
+            flush();
+            const code = lines.slice(i, j).join('\n').replace(/^\n+/, '').replace(/\s+$/, '');
+            out.push({ code, lang: guessLang(code) });
+            i = j;
+        }
+        flush();
+    }
+    // Two code parts that ended up next to each other are one script, not two boxes.
+    const merged: Part[] = [];
+    for (const p of out) {
+        const prev = merged[merged.length - 1];
+        const isCopy = (x: Part) => String(x.lang || '').split(':')[0] === 'copy';
+        if (prev && prev.code !== undefined && p.code !== undefined && !isCopy(prev) && !isCopy(p)) {
+            const sameLang = String(prev.lang || '') === String(p.lang || '');
+            prev.code = (prev.code || '').replace(/\s+$/, '') + '\n' + (p.code || '');
+            if (!sameLang) prev.lang = guessLang(prev.code || '');
+            continue;
+        }
+        merged.push({ ...p });
+    }
+    return merged;
+}
+
 export function partsOf(text: string): Part[] {
     let src = normalizeMarkers(text);
     const fences = (src.match(/```+/g) || []).length;
@@ -123,7 +194,7 @@ export function partsOf(text: string): Part[] {
         last = m.index + m[0].length;
     }
     if (last < src.length) parts.push({ text: src.slice(last) });
-    return foldLooseCode(parts);
+    return foldAllCode(foldLooseCode(parts));
 }
 
 // The words without any marker or payload: what the whole-message copy button produces.
