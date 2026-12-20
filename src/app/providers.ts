@@ -45,7 +45,7 @@ const PROVIDERS: Provider[] = [
         url: 'https://text.pollinations.ai/openai',
         model: 'openai-fast',
         timeoutMs: 18000,
-        maxTokens: 500,
+        maxTokens: 2000,
     },
     {
         // Our own Worker on Workers AI: free, and the best answer when the daily Neurons are
@@ -55,7 +55,7 @@ const PROVIDERS: Provider[] = [
         url: 'https://boda-ai-chat.pages.dev/chat',
         model: 'llama-3.1-8b',
         timeoutMs: 20000,
-        maxTokens: 640,
+        maxTokens: 2000,
         kind: 'boda',
     },
     {
@@ -66,7 +66,7 @@ const PROVIDERS: Provider[] = [
         url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
         model: 'kilo-auto/free',
         timeoutMs: 45000,
-        maxTokens: 900,
+        maxTokens: 2400,
     },
     {
         id: 'kilo',
@@ -76,7 +76,7 @@ const PROVIDERS: Provider[] = [
         // This one returned a real Arabic sentence in 1.5s.
         model: 'upstage/solar-mini-4-5-free',
         timeoutMs: 25000,
-        maxTokens: 500,
+        maxTokens: 2000,
     },
     {
         id: 'kilo-nemotron',
@@ -84,7 +84,7 @@ const PROVIDERS: Provider[] = [
         url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
         model: 'nvidia/nemotron-3.5-lightning:free',
         timeoutMs: 25000,
-        maxTokens: 500,
+        maxTokens: 2000,
     },
     {
         id: 'grex',
@@ -92,7 +92,7 @@ const PROVIDERS: Provider[] = [
         url: 'https://www.grexlabs.in/api/v1/chat/completions',
         model: 'auto:free',
         timeoutMs: 20000,
-        maxTokens: 500,
+        maxTokens: 2000,
     },
 ];
 
@@ -105,7 +105,7 @@ const VISION_PROVIDERS: Provider[] = [
         url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
         model: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
         timeoutMs: 30000,
-        maxTokens: 900,
+        maxTokens: 2400,
     },
     {
         id: 'kilo-vl',
@@ -113,7 +113,7 @@ const VISION_PROVIDERS: Provider[] = [
         url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
         model: 'nvidia/nemotron-3.5-super-vl:free',
         timeoutMs: 30000,
-        maxTokens: 900,
+        maxTokens: 2400,
     },
     {
         id: 'grex-vl',
@@ -121,7 +121,7 @@ const VISION_PROVIDERS: Provider[] = [
         url: 'https://www.grexlabs.in/api/v1/chat/completions',
         model: 'nvidia/nemotron-3.5-super-vl:free',
         timeoutMs: 30000,
-        maxTokens: 900,
+        maxTokens: 2400,
     },
 ];
 
@@ -224,7 +224,10 @@ function extract(json: any): string {
 
 export function clean(raw: string): string {
     let t = String(raw || '');
-    t = t.replace(/```[\s\S]*?```/g, (m) => m.replace(/```[a-zA-Z]*\n?/g, '').replace(/```/g, ''));
+    // Fenced code is kept exactly as written - the chat renders it as a code block with its own
+    // copy button, and stripping the fences turned every answer into one run-on paragraph.
+    const blocks: string[] = [];
+    t = t.replace(/```[\s\S]*?```/g, (m) => { blocks.push(m); return '\u0000' + (blocks.length - 1) + '\u0000'; });
     t = t.replace(/\*\*([^*]+)\*\*/g, '$1');
     t = t.replace(/__([^_]+)__/g, '$1');
     t = t.replace(/(^|\s)\*([^*\n]+)\*(?=\s|$)/g, '$1$2');
@@ -237,10 +240,11 @@ export function clean(raw: string): string {
     // The VL models sometimes drop a stray CJK character into an Arabic sentence.
     t = t.replace(/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]+/g, ' ');
     t = t.replace(/[ \t]{2,}/g, ' ');
+    t = t.replace(/\u0000(\d+)\u0000/g, (_m, i) => blocks[Number(i)] || '');
     return t.trim();
 }
 
-export function shorten(text: string, maxChars = 480): string {
+export function shorten(text: string, maxChars = 4000): string {
     const t = text.trim();
     if (t.length <= maxChars) return t;
     const cut = t.slice(0, maxChars);
@@ -626,7 +630,7 @@ export async function describeImage(image: string, question: string): Promise<An
             });
             if (!r.ok) throw new Error('HTTP ' + r.status);
             const json = await r.json();
-            const text = shorten(clean(extract(json)), 700);
+            const text = shorten(clean(extract(json)), 4000);
             if (!text) throw new Error('رد فاضي');
             const fin = json && json.choices && json.choices[0] && json.choices[0].finish_reason;
             if (fin === 'length' && !/[.؟!،:]\s*$/.test(text)) throw new Error('رد مقطوع');
