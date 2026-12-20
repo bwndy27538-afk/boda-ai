@@ -65,6 +65,28 @@ for (const c of codeCases) {
     }
 }
 
+
+// A box followed by loose code lines must absorb them; an unclosed fence must still be a box.
+const foldCases = [
+    { name: 'box then loose code', input: 'اتفضل:\n```copy:python\nimport asyncio\n```\n\nasync def main():\n    print("hi")\n\nif __name__ == "__main__":\n    asyncio.run(main())' },
+    { name: 'unclosed fence', input: 'اتفضل:\n```python\nimport os\ndef f():\n    return 1' },
+];
+for (const c of foldCases) {
+    const parts = partsOf(c.input);
+    const boxes = parts.filter((p) => p.code !== undefined);
+    const boxAt = parts.findIndex((p) => p.code !== undefined);
+    const after = boxAt >= 0 && parts[boxAt + 1] && parts[boxAt + 1].text !== undefined ? parts[boxAt + 1].text : '';
+    const loose = after;
+    const looseCode = loose.split('\n').filter((l) => /^\s{2,}\S|^\s*(import|def|async|if|from)/.test(l)).length;
+    const okBox = boxes.length >= 1 && boxes.every((b) => String(b.code || '').trim().length > 0);
+    if (!okBox || looseCode > 0) {
+        bad += 1;
+        console.error('FAIL ' + c.name + ' boxes=' + boxes.length + ' looseCodeLines=' + looseCode + ' loose=' + JSON.stringify(loose.slice(0, 60)));
+    } else {
+        console.log('ok   ' + c.name + ' -> ' + boxes.length + ' box(es), box holds ' + (boxes[0].code || '').split('\n').length + ' lines');
+    }
+}
+
 if (bad) {
     console.error('\n' + bad + ' marker case(s) would show raw syntax to the user. Build stopped.');
     process.exit(1);
