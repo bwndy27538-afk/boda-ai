@@ -38,6 +38,9 @@ export const ACTION_LABEL: Record<string, string> = {
     share: 'شارك المحادثة',
 };
 
+const THEMES: Record<string, string> = { blood: 'الأحمر الأساسي', deep: 'أحمر غامق', fire: 'برتقالي ناري', crimson: 'قرمزي' };
+const GAMES: Record<string, string> = { tictactoe: 'إكس-أو', connect4: 'أربعة في صف واحد', memory: 'الذاكرة', guess: 'تخمين الرقم', rps: 'حجر ورقة مقص' };
+
 const SECTIONS: Record<string, string> = {
     settings: 'الإعدادات', tools: 'الأقسام', music: 'أغاني', gallery: 'صوري', chats: 'المحادثات', voice: 'وضع الصوت',
 };
@@ -48,8 +51,8 @@ export function describeAction(spec: ActionSpec): string {
         case 'open_section': return 'فتح: ' + (SECTIONS[arg] || arg || 'قسم');
         case 'start_project': return 'مشروع جديد: ' + (arg || 'بدون اسم');
         case 'run_code': return 'فتح لوحة تشغيل الكود';
-        case 'set_theme': return 'اللون: ' + (arg || 'الأساسي');
-        case 'start_game': return 'لعبة: ' + (arg || 'إكس-أو');
+        case 'set_theme': return 'اللون: ' + (THEMES[arg] || 'الأحمر الأساسي');
+        case 'start_game': return 'لعبة: ' + (GAMES[arg] || 'إكس-أو');
         case 'share': return 'رابط المحادثة';
         default: return 'أمر غير معروف';
     }
