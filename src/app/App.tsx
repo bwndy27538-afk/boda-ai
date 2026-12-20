@@ -1533,7 +1533,7 @@ export function App() {
         setArtBusy(true);
         const turn: Msg[] = [{
             role: 'user' as const,
-            text: 'دي القط��ة الحالية:\n```' + art.lang + '\n' + art.code + '\n```\n\nعدّلها كده: ' + instruction + '\n\nرجّع القطعة كاملة بعد التعديل في بلوك كود واحد بس، من غير أي كلام تاني.',
+            text: 'دي القطعة الحالية:\n```' + art.lang + '\n' + art.code + '\n```\n\nعدّلها كده: ' + instruction + '\n\nرجّع القطعة كاملة بعد التعديل في بلوك كود واحد بس، من غير أي كلام تاني.',
         }];
         ask(turn, { mode: 'direct', preferred: settings.preferred })
             .then((a) => {
