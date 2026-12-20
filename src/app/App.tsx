@@ -557,6 +557,22 @@ export function App() {
         el.style.scrollBehavior = prev;
     };
 
+    // While an answer is being written the text grows between paints, so a single pin per
+    // React update still lets the newest line slide under the composer. This keeps the end in
+    // view every frame, and stops the moment he scrolls up.
+    React.useEffect(() => {
+        if (!busy) return;
+        let raf = 0;
+        let n = 0;
+        const tick = () => {
+            n += 1;
+            if (n % 2 === 0 && stickRef.current) pinNow();
+            raf = window.requestAnimationFrame(tick);
+        };
+        raf = window.requestAnimationFrame(tick);
+        return () => window.cancelAnimationFrame(raf);
+    }, [busy]);
+
     const scrollDown = () => {
         const pin = () => {
             const el = boxRef.current;
