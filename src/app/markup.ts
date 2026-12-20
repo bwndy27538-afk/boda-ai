@@ -143,3 +143,24 @@ export function codeBoxes(lang: string, code: string): CodeBox[] {
     if (chunks.length <= 1) return [{ label: name, body: chunks[0] || '' }];
     return chunks.map((body, i) => ({ label: name + ' · الجزء ' + arNum(i + 1) + ' من ' + arNum(chunks.length), body }));
 }
+
+// A copy box whose label is a language is code, even when the model wrote it as copy:python
+// instead of a plain fence. Several of them in one reply are one script in parts, so they get
+// numbered the same way our own split does.
+const CODE_LABELS = /^(python|py|js|javascript|ts|typescript|node|bash|shell|sh|zsh|terminal|cmd|powershell|html|css|scss|json|yaml|yml|sql|java|c|cpp|c\+\+|csharp|cs|go|golang|rust|php|ruby|kotlin|swift|dart|xml|regex|lua|r|matlab|perl|dockerfile|makefile|env)$/i;
+
+export function isCodeLabel(label: string): boolean {
+    return CODE_LABELS.test(String(label || '').trim());
+}
+
+export function numberCodeBoxes<T extends { label: string; body: string }>(boxes: T[]): (T & { partLabel: string; isCode: boolean })[] {
+    const codeOnes = boxes.filter((b) => isCodeLabel(b.label));
+    const many = codeOnes.length > 1;
+    let seen = 0;
+    return boxes.map((b) => {
+        if (!isCodeLabel(b.label)) return { ...b, partLabel: b.label, isCode: false };
+        seen += 1;
+        const label = many ? b.label + ' · الجزء ' + arNum(seen) + ' من ' + arNum(codeOnes.length) : b.label;
+        return { ...b, partLabel: label, isCode: true };
+    });
+}
