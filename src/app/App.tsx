@@ -1194,7 +1194,10 @@ export function App() {
             runVideo(text);
             return;
         }
-        if (isImageRequest(text)) {
+        // A message that carries a file is file work, never an image request: "add a blue
+        // background" inside an html edit must not turn into a generated picture.
+        const hasFile = text.indexOf('=== ') >= 0 || text.indexOf('ملف مضغوط:') >= 0;
+        if (!hasFile && isImageRequest(text)) {
             setDraft('');
             if (settings.haptics) buzz(10);
             const next = msgs.concat([{ role: 'user' as const, text }]);
@@ -1233,7 +1236,7 @@ export function App() {
         // "شيل الكرسي". Until this was wired the app answered with a sentence saying it had
         // changed the picture and showed nothing at all, which is worse than a refusal.
         const shown = [...msgs].reverse().find((x) => x.image && !x.video);
-        if (shown && shown.image && isEditRequest(text)) {
+        if (!hasFile && shown && shown.image && isEditRequest(text)) {
             setDraft('');
             if (settings.haptics) buzz(10);
             const next = msgs.concat([{ role: 'user' as const, text }]);
