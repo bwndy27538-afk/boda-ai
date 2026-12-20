@@ -70,7 +70,11 @@ export function readCsv(f: File, text: string): Read {
     const body = rows.slice(1);
     const stats: string[] = [];
     head.forEach((name, i) => {
-        const vals = body.map((r) => Number(String(r[i] || '').replace(/[^\d.\-]/g, ''))).filter((n) => Number.isFinite(n) && String(n) !== '');
+        const vals = body
+            .map((r) => String(r[i] || '').trim())
+            .filter((v) => /^-?[\d.,\s]+$/.test(v) && /\d/.test(v))
+            .map((v) => Number(v.replace(/[^\d.\-]/g, '')))
+            .filter((n) => Number.isFinite(n));
         if (vals.length >= Math.max(3, body.length * 0.5)) {
             const sum = vals.reduce((a, b) => a + b, 0);
             stats.push(name + ': عدد ' + vals.length + '، أقل ' + Math.min(...vals).toLocaleString('en-US') + '، أعلى ' + Math.max(...vals).toLocaleString('en-US') + '، متوسط ' + (sum / vals.length).toFixed(2));
