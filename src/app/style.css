@@ -1423,3 +1423,5 @@ body {
 .composer-row .tg { flex: 0 0 auto; }
 .composer textarea { min-width: 0; }
 .jumpnew { bottom: 246px; }
+
+.jumpnew { bottom: 300px; right: 12px; }
