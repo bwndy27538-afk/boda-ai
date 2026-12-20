@@ -21,10 +21,10 @@ self.onmessage = function (e) {
   try {
     var fn = new Function(
       'console','fetch','XMLHttpRequest','importScripts','WebSocket','indexedDB','caches','self','globalThis',
-      'window','document','localStorage','sessionStorage','navigator','postMessage','open','eval',
+      'window','document','localStorage','sessionStorage','navigator','postMessage','open',
       '"use strict";' + e.data.code
     );
-    var r = fn(c, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none);
+    var r = fn(c, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none);
     if (r && typeof r.then === 'function') {
       r.then(function (v) { post('ret', fmt(v)); }, function (x) { post('err', String((x && x.message) || x)); });
     } else {
