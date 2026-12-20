@@ -89,7 +89,22 @@ const srcText = (sp: any): string => String(sp && (sp.excerpt || sp.text || ''))
 const srcHost = (sp: any): string => String((sp && (sp.publisher || sp.domain)) || '').replace(/^www\./, '');
 const srcWhen = (sp: any): string => String((sp && (sp.date || sp.published || sp.published_date)) || '').slice(0, 24);
 
-function RichText({ text, onCopy }: { text: string; onCopy: (t: string, l: string) => void }) {
+// A file he sent in comes back as a file he can keep: the edited text is saved with the name it
+// arrived under, so what lands on his phone is the file itself, not a block he has to copy by hand.
+export function saveTextFile(name: string, text: string) {
+    const safe = String(name || 'boda-file.txt').replace(/[\\/:*?"<>|]/g, '_');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = safe;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function RichText({ text, onCopy, fileName }: { text: string; onCopy: (t: string, l: string) => void; fileName?: string }) {
     const parts: { code?: string; lang?: string; text?: string }[] = [];
     const re = /```([a-zA-Z0-9+#._-]*)\n?([\s\S]*?)```/g;
     let last = 0;
@@ -100,12 +115,18 @@ function RichText({ text, onCopy }: { text: string; onCopy: (t: string, l: strin
         last = m.index + m[0].length;
     }
     if (last < text.length) parts.push({ text: text.slice(last) });
+    let biggest = -1;
+    let biggestLen = -1;
+    parts.forEach((p, i) => { if (p.code !== undefined && (p.code || '').length > biggestLen) { biggestLen = (p.code || '').length; biggest = i; } });
     return <>
         {parts.map((part, i) => part.code !== undefined ? (
             <div className="code" key={i}>
                 <div className="code-head">
                     <span>{part.lang}</span>
                     <button type="button" className="ghost tiny" onClick={() => onCopy(part.code || '', 'الكود')}>نسخ الكود</button>
+                    {fileName && i === biggest ? (
+                        <button type="button" className="ghost tiny" onClick={() => saveTextFile(fileName, part.code || '')}>نزّل الملف</button>
+                    ) : null}
                 </div>
                 <pre><code>{part.code}</code></pre>
             </div>
@@ -1524,6 +1545,27 @@ export function App() {
             .finally(() => setArtBusy(false));
     };
 
+    // The file name this answer is about: the one that rode in with the question before it.
+
+    const fileOfTurn = (at: number): string | undefined => {
+
+        for (let k = at - 1; k >= 0; k -= 1) {
+
+            const t = String((msgs[k] && msgs[k].text) || '');
+
+            const mm = t.match(/=== (.+?) ===/);
+
+            if (mm) return mm[1].trim();
+
+            if (msgs[k] && msgs[k].role === 'user') return undefined;
+
+        }
+
+        return undefined;
+
+    };
+
+
     const doCopy = async (text: string, label: string) => {
         const ok = await copyText(text);
         if (ok) { setFlash(label + ' اتنسخت'); return; }
@@ -1752,7 +1794,7 @@ export function App() {
                                     </details>
                                 )}
                                 {m.role === 'assistant'
-                                    ? <RichText text={m.text} onCopy={doCopy} />
+                                    ? <RichText text={m.text} onCopy={doCopy} fileName={fileOfTurn(i)} />
                                     : <div className="txtblock"><TextLines text={m.text} /></div>}
                                 {m.role === 'assistant' && (m as any).srcs && (m as any).srcs.length > 0 && (
                                     <details className="cites">
