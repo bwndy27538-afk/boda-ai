@@ -28,7 +28,7 @@ export function Rps() {
         <div className="game rps" dir="rtl">
             <div className="game-head">
                 <span className="game-title">حجر ورقة مقص</span>
-                <span className="game-score">{'أنت ' + score.you + ' — 𝐵𝑜𝑑𝑎 ' + score.boda + ' · تعادل ' + score.draw}</span>
+                <span className="game-score"><bdi>{'أنت ' + score.you}</bdi>{' · '}<bdi>{'𝐵𝑜𝑑𝑎 ' + score.boda}</bdi>{' · '}<bdi>{'تعادل ' + score.draw}</bdi></span>
             </div>
             <div className="rps-row">
                 {ALL.map((m) => (

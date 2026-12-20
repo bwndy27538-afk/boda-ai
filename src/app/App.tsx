@@ -1351,6 +1351,13 @@ export function App() {
     const send = (textArg?: string, force?: boolean) => {
         // His own message re-attaches the view to the live end of the thread.
         stickRef.current = true;
+        // «كلمني ڤويس دايماً» بيشغّل الوضع، و«اكتب» بيقفله — بالكلام نفسه، من غير ما يفتح إعدادات.
+        const said = String(textArg !== undefined ? textArg : draft).trim();
+        if (/كلمني.*(ڤويس|فويس|صوت)|خليك بتتكلم|ردودك (بصوت|صوت)|(فويس|صوت) دايماً|دايماً (بصوت|فويس)/i.test(said)) {
+            if (!settingsRef.current.voiceNotes) setSettings({ ...settingsRef.current, voiceNotes: true });
+        } else if (/^(اكتب|اكتب بس|اكتب من فضلك|بلاش صوت|من غير صوت|كفاية صوت|اقفل الصوت|بطل صوت)\.?$/i.test(said)) {
+            if (settingsRef.current.voiceNotes) setSettings({ ...settingsRef.current, voiceNotes: false });
+        }
         // A picked picture goes out with his words, on his press, never by itself.
         if (pending && !busy) {
             const q = (textArg !== undefined ? textArg : draft).trim() || 'وصّفلي الصورة دي بالعربي';
