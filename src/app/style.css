@@ -1296,3 +1296,26 @@ body {
 .actcard-what { flex: 1 1 auto; font-size: 13px; color: var(--ink-2); }
 .actcard-raw { border-style: dashed; }
 .actcard-json { margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--ink-2); }
+
+/* ---- chat polish: bubbles, spacing, day divider, clock, composer ---- */
+.msgs { padding: 26px 2px 22px; }
+.row { align-items: flex-end; margin: 0 0 18px; }
+.row.is-user + .row.is-user, .row.is-bot + .row.is-bot { margin-top: -6px; }
+.row.is-user .bubble { border-radius: 20px 20px 6px 20px; }
+.row.is-bot .bubble { max-width: min(92%, 680px); }
+.bub-time { font-size: 11px; color: #7d6b73; letter-spacing: .2px; padding-bottom: 3px; white-space: nowrap; }
+.row.is-user .bub-time { order: -1; margin-right: 8px; }
+.row.is-bot .bub-time { order: 1; margin-left: 8px; }
+.daybreak { display: flex; align-items: center; gap: 12px; margin: 6px 0 20px; }
+.daybreak::before, .daybreak::after { content: ''; flex: 1 1 auto; height: 1px; background: var(--line); }
+.daybreak span { font-size: 11.5px; color: #8b7880; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: #120e15; }
+.composer-inner { border-radius: 24px; padding: 8px 12px 8px; transition: border-color .16s ease, box-shadow .16s ease; }
+.composer-inner:focus-within { border-color: rgba(195, 18, 43, .55); box-shadow: 0 18px 40px rgba(0,0,0,.55), 0 0 0 3px rgba(195,18,43,.12); }
+.composer textarea { padding: 8px 8px 2px; }
+
+/* ---- copy box: count + copied state ---- */
+.copybox { border-radius: 14px; }
+.copybox-head { padding: 7px 12px; }
+.copybox-label { font-size: 11.5px; font-weight: 600; color: #ffb9c2; letter-spacing: .2px; }
+.copybox-count { font-size: 11px; color: #8b7880; margin-inline-start: auto; margin-inline-end: 10px; }
+.ghost.tiny.on { color: #7ee0a8; border-color: rgba(126, 224, 168, .45); }

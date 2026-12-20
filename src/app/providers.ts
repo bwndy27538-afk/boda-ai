@@ -21,7 +21,7 @@ function tier(): 'auto' | 'pro' {
     }
 }
 
-export type Msg = { role: 'user' | 'assistant'; text: string; image?: string; video?: string; vid?: string; reasoning?: string; model?: string };
+export type Msg = { role: 'user' | 'assistant'; text: string; image?: string; video?: string; vid?: string; reasoning?: string; model?: string; ts?: number };
 
 type Provider = {
     id: string;

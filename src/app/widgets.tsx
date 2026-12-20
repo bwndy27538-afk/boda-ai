@@ -69,3 +69,28 @@ export function plainOf(text: string): string {
         .replace(/\n{3,}/g, '\n\n')
         .trim();
 }
+
+// A copy box that behaves like a real tool: what it is, how long it is, and a button that says
+// it copied.
+export function CopyBox({ label, body, onCopy }: { label: string; body: string; onCopy: (t: string, l: string) => void }) {
+    const [done, setDone] = React.useState(false);
+    React.useEffect(() => {
+        if (!done) return;
+        const t = window.setTimeout(() => setDone(false), 1800);
+        return () => window.clearTimeout(t);
+    }, [done]);
+    const chars = String(body || '').length;
+    return (
+        <div className="copybox">
+            <div className="copybox-head">
+                <span className="copybox-label">{label}</span>
+                <span className="copybox-count">{chars.toLocaleString('en-US') + ' حرف'}</span>
+                <button type="button" className={'ghost tiny' + (done ? ' on' : '')}
+                    onClick={() => { onCopy(body, label); setDone(true); }}>
+                    {done ? 'اتنسخ ✓' : 'نسخ'}
+                </button>
+            </div>
+            <div className="copybox-body" dir="auto">{body}</div>
+        </div>
+    );
+}

@@ -15,7 +15,7 @@ import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 import MusicSection from './music';
 import { readCsv, readPdf, readXlsx } from './files';
 import { Highlighted, CodeArea } from './highlight';
-import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence, parseCopyBlock, plainOf } from './widgets';
+import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence, parseCopyBlock, plainOf, CopyBox } from './widgets';
 import { VoiceNote } from './voicenote';
 import { ACTION_LANG, ActionCard, parseAction, runAction, type ActionCtx } from './actions';
 import Gallery from './Gallery';
@@ -130,15 +130,7 @@ function RichText({ text, onCopy, fileName, actCtx, acted }: { text: string; onC
             <WidgetBlock key={i} spec={parseWidget(part.code || '')} fallback={part.code || ''} />
         ) : part.code !== undefined && part.lang.split(':')[0] === 'copy' ? (() => {
             const box = parseCopyBlock(part.lang, part.code || '');
-            return (
-                <div className="copybox" key={i}>
-                    <div className="copybox-head">
-                        <span className="copybox-label">{box.label}</span>
-                        <button type="button" className="ghost tiny" onClick={() => onCopy(box.body, box.label)}>نسخ</button>
-                    </div>
-                    <div className="copybox-body" dir="auto">{box.body}</div>
-                </div>
-            );
+            return <CopyBox key={i} label={box.label} body={box.body} onCopy={onCopy} />;
         })() : part.code !== undefined && part.lang === ACTION_LANG ? (
             <ActionCard key={i} spec={parseAction(part.code || '')} raw={part.code || ''} ctx={actCtx as ActionCtx} done={!!(acted && acted(part.code || ''))} />
         ) : part.code !== undefined && part.lang.split(':')[0] === 'voice' ? (
@@ -1236,7 +1228,7 @@ export function App() {
                     ? '\n\n```voice\n' + plainOf(a.text).slice(0, 900) + '\n```'
                     : '';
                 const finalText = withGame + voiceTail;
-                setMsgs(base.concat([{ role: 'assistant' as const, text: finalText, reasoning: why || undefined, model: modelById(settingsRef.current.model).name, mid: botMid, ...withSrc }]));
+                setMsgs(base.concat([{ role: 'assistant' as const, ts: Date.now(), text: finalText, reasoning: why || undefined, model: modelById(settingsRef.current.model).name, mid: botMid, ...withSrc }]));
                 if (queue) {
                     const tail = a.text.slice(fed);
                     if (tail.trim()) queue.push(tail);
@@ -2075,8 +2067,16 @@ export function App() {
                             <p>اكتب سؤالك، أو ابعت صورة. السؤال العادي بيتجاوب على طول، والبحث بيرجع بمصادر.</p>
                         </div>
                     )}
-                    {msgs.map((m, i) => (
-                        <div key={i} className={'row ' + (m.role === 'user' ? 'is-user' : 'is-bot')}>
+                    {msgs.map((m, i) => {
+                        const prev = msgs[i - 1];
+                        const dayOf = (t?: number) => (t ? new Date(t).toDateString() : '');
+                        const showDay = !!m.ts && dayOf(m.ts) !== dayOf(prev && prev.ts);
+                        const label = m.ts ? new Date(m.ts).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+                        const clock = m.ts ? new Date(m.ts).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '';
+                        return (
+                        <React.Fragment key={i}>
+                        {showDay && <div className="daybreak"><span>{label}</span></div>}
+                        <div className={'row ' + (m.role === 'user' ? 'is-user' : 'is-bot')}>
                             <div className="bubble">
                                 {m.video && (
                                     <div className="shot">
@@ -2140,8 +2140,11 @@ export function App() {
                                     </div>
                                 )}
                             </div>
+                            {clock ? <span className="bub-time">{clock}</span> : null}
                         </div>
-                    ))}
+                        </React.Fragment>
+                        );
+                    })}
                     {gen ? (
                         <div className="row is-bot">
                             <div className="bubble genb">
