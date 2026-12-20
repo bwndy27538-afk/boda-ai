@@ -16,6 +16,7 @@ import MusicSection from './music';
 import { readCsv, readPdf, readXlsx } from './files';
 import { Highlighted, CodeArea } from './highlight';
 import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence, parseCopyBlock, plainOf } from './widgets';
+import { VoiceNote } from './voicenote';
 import Gallery from './Gallery';
 import { TOOL_META, ToolScreen, type ToolId } from './tools';
 import MusicBar from './musicBar';
@@ -137,7 +138,9 @@ function RichText({ text, onCopy, fileName }: { text: string; onCopy: (t: string
                     <div className="copybox-body" dir="auto">{box.body}</div>
                 </div>
             );
-        })() : part.code !== undefined ? (
+        })() : part.code !== undefined && part.lang.split(':')[0] === 'voice' ? (
+            <VoiceNote key={i} text={part.code || ''} />
+        ) : part.code !== undefined ? (
             <div className="code" key={i}>
                 <div className="code-head">
                     <span>{part.lang}</span>
