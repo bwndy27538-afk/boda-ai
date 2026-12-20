@@ -26,8 +26,19 @@ export function normalizeMarkers(input: string): string {
             }
         }
         if (!m) { out.push(line); continue; }
-        const label = m[1] || 'نص جاهز';
-        const body: string[] = [];
+        let label = m[1] || 'نص جاهز';
+        // A model sometimes writes the label and the words on the same line. The label is the
+        // short name in front; the rest is the box's content, never part of its title.
+        let inline = '';
+        if (label.length > 28) {
+            const cut = label.search(/[،,.:؛]/);
+            if (cut > 0 && cut <= 28) { inline = label.slice(cut + 1).trim(); label = label.slice(0, cut).trim(); }
+            else {
+                const sp = label.lastIndexOf(' ', 28);
+                if (sp > 0) { inline = label.slice(sp + 1).trim(); label = label.slice(0, sp).trim(); }
+            }
+        }
+        const body: string[] = inline ? [inline] : [];
         let j = i + 1;
         for (; j < lines.length; j += 1) {
             const next = lines[j];
@@ -35,6 +46,7 @@ export function normalizeMarkers(input: string): string {
             if (MARKER.test(next) || FENCE.test(next.trim())) break;
             body.push(next);
         }
+        if (!body.length) continue;
         out.push('```copy:' + label);
         out.push(...body);
         out.push('```');
