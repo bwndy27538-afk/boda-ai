@@ -109,7 +109,7 @@ export function saveTextFile(name: string, text: string) {
 
 function RichText({ text, onCopy, fileName }: { text: string; onCopy: (t: string, l: string) => void; fileName?: string }) {
     const parts: { code?: string; lang?: string; label?: string; text?: string }[] = [];
-    const re = /```([^\n`]*)\n?([\s\S]*?)```/g;
+    const re = /```+([^\n`]*)\n?([\s\S]*?)```+/g;
     let last = 0;
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
