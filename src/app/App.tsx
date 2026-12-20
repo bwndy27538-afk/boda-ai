@@ -1760,6 +1760,14 @@ export function App() {
             return map[key] || 'إكس-أو';
         },
         share: () => { shareThread(); },
+        setThink: (lvl: string) => {
+            const ok = ['instant', 'low', 'medium', 'high', 'max'].indexOf(lvl) >= 0 ? lvl : 'instant';
+            setLevel(ok);
+            setThink(ok !== 'instant');
+        },
+        setSearch: (on: boolean) => { setForceSearch(on); setSettings({ ...settingsRef.current, search: on }); },
+        newChat: () => { setMsgs([]); setMeta(null); setErr(''); setCurrentId('c' + Date.now()); },
+        renameChat: (title: string) => { const t = String(title || '').trim().slice(0, 60); if (t) patchConv(currentId, { title: t }); },
     };
 
     // A reply that carries an action runs it once, as soon as it lands.
@@ -1773,7 +1781,7 @@ export function App() {
             if (actedRef.current[body]) continue;
             actedRef.current[body] = true;
             const spec = parseAction(body);
-            if (spec) runAction(spec, actCtx);
+            if (spec && NEEDS_CONFIRM.indexOf(spec.do) < 0) runAction(spec, actCtx);
         }
         // The cards read this to say what already happened; one render after the run is enough.
         if (Object.keys(actedRef.current).length) bumpActed((n) => n + 1);

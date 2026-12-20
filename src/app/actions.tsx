@@ -4,7 +4,10 @@
 // himself — nothing that deletes, overwrites or publishes is reachable this way.
 import React from 'react';
 
-export type ActionId = 'open_section' | 'start_project' | 'run_code' | 'set_theme' | 'start_game' | 'share';
+export type ActionId = 'open_section' | 'start_project' | 'run_code' | 'set_theme' | 'start_game' | 'share' | 'set_think' | 'set_search' | 'new_chat' | 'rename_chat';
+
+// Anything that changes something he already has waits for his tap on the card; the rest runs.
+export const NEEDS_CONFIRM: ActionId[] = ['rename_chat'];
 
 export type ActionSpec = { v: number; do: ActionId; arg?: string };
 
@@ -17,6 +20,10 @@ export type ActionCtx = {
     setTheme: (accent: string) => void;
     startGame: (type: string) => string;
     share: () => void;
+    setThink: (level: string) => void;
+    setSearch: (on: boolean) => void;
+    newChat: () => void;
+    renameChat: (title: string) => void;
 };
 
 export function parseAction(body: string): ActionSpec | null {
@@ -36,9 +43,14 @@ export const ACTION_LABEL: Record<string, string> = {
     set_theme: 'غيّر اللون',
     start_game: 'ابدأ لعبة',
     share: 'شارك المحادثة',
+    set_think: 'مستوى التفكير',
+    set_search: 'البحث في الويب',
+    new_chat: 'محادثة جديدة',
+    rename_chat: 'غيّر اسم المحادثة',
 };
 
 const THEMES: Record<string, string> = { blood: 'الأحمر الأساسي', deep: 'أحمر غامق', fire: 'برتقالي ناري', crimson: 'قرمزي' };
+const THINK_LEVELS: Record<string, string> = { instant: 'فوري', low: 'منخفض', medium: 'متوسط', high: 'عالي', max: 'أقصى' };
 const GAMES: Record<string, string> = { tictactoe: 'إكس-أو', connect4: 'أربعة في صف واحد', memory: 'الذاكرة', guess: 'تخمين الرقم', rps: 'حجر ورقة مقص' };
 
 const SECTIONS: Record<string, string> = {
@@ -54,6 +66,10 @@ export function describeAction(spec: ActionSpec): string {
         case 'set_theme': return 'اللون: ' + (THEMES[arg] || 'الأحمر الأساسي');
         case 'start_game': return 'لعبة: ' + (GAMES[arg] || 'إكس-أو');
         case 'share': return 'رابط المحادثة';
+        case 'set_think': return 'التفكير: ' + (THINK_LEVELS[arg] || arg || 'فوري');
+        case 'set_search': return 'البحث في الويب: ' + (arg === 'off' ? 'مقفول' : 'شغّال');
+        case 'new_chat': return 'محادثة جديدة';
+        case 'rename_chat': return 'اسم المحادثة: ' + (arg || 'بدون اسم');
         default: return 'أمر غير معروف';
     }
 }
@@ -67,6 +83,10 @@ export function runAction(spec: ActionSpec, ctx: ActionCtx): string {
         case 'set_theme': ctx.setTheme(arg || 'blood'); return describeAction(spec);
         case 'start_game': return 'لعبة: ' + (ctx.startGame(arg || 'tictactoe') || arg || 'إكس-أو');
         case 'share': ctx.share(); return describeAction(spec);
+        case 'set_think': ctx.setThink(arg || 'instant'); return describeAction(spec);
+        case 'set_search': ctx.setSearch(arg !== 'off'); return describeAction(spec);
+        case 'new_chat': ctx.newChat(); return describeAction(spec);
+        case 'rename_chat': if (arg) ctx.renameChat(arg); return describeAction(spec);
         default: return 'أمر غير معروف';
     }
 }

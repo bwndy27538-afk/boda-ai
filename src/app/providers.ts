@@ -187,7 +187,7 @@ const FORMAT_CONTRACT = [
 // or "غيّر اللون" actually happens instead of being described.
 const ACTION_CONTRACT = [
     'لو طلب حاجة من دول، اكتب في آخر الرد بلوك فيه ثلاث backticks وكلمة action وجواه JSON بالشكل ده: {"v":1,"do":"open_section","arg":"settings"}.',
-    'الأوامر المسموحة بس: open_section (arg: settings, tools, music, gallery, chats, voice)، start_project (arg: اسم المشروع)، run_code، set_theme (arg: blood, deep, fire, crimson)، start_game (arg: tictactoe, connect4, memory, guess, rps)، share.',
+    'الأوامر المسموحة بس: open_section (arg: settings, tools, music, gallery, chats, voice)، start_project (arg: اسم المشروع)، run_code، set_theme (arg: blood, deep, fire, crimson)، start_game (arg: tictactoe, connect4, memory, guess, rps)، share، set_think (arg: instant, low, medium, high, max)، set_search (arg: on, off)، new_chat، rename_chat (arg: الاسم الجديد).',
     'ممنوع أي أمر بيمسح أو بيكتب فوق بيانات أو بينشر. لو الطلب مش من القائمة، اشرحه بالكلام بس من غير بلوك.',
 ].join(' ');
 
