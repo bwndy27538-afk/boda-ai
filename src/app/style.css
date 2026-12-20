@@ -1440,3 +1440,4 @@ body {
 .caprow-state { font-size: 11.5px; color: #8b7880; flex: none; }
 
 .txt-b { font-weight: 700; color: #fff; }
+.copybox-code, .copybox-code pre, .copybox-code code { direction: ltr; unicode-bidi: isolate; text-align: left; }

@@ -2,7 +2,7 @@
 // text. The block is a fenced ```widget fence carrying JSON with a version and a type; anything
 // unknown falls back to the JSON itself, so a bad or future widget never loses content.
 import React from 'react';
-import { copyPart } from './markup';
+import { copyPart, isolateArabicInCode } from './markup';
 import { Highlighted } from './highlight';
 import { GAMES } from './registry';
 
@@ -92,7 +92,7 @@ export function CopyBox({ label, body, onCopy, code }: { label: string; body: st
                 </button>
             </div>
             {code ? (
-                <div className="copybox-body copybox-code" dir="ltr"><pre><code><Highlighted code={body} /></code></pre></div>
+                <div className="copybox-body copybox-code" dir="ltr"><pre><code><Highlighted code={isolateArabicInCode(body)} /></code></pre></div>
             ) : (
                 <div className="copybox-body" dir="auto">{body}</div>
             )}

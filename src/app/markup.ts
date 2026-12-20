@@ -289,3 +289,9 @@ export function numberCodeBoxes<T extends { label: string; body: string }>(boxes
         return { ...b, partLabel: label, isCode: true };
     });
 }
+
+// Inside a code box the code reads left to right. An Arabic string in the middle is one isolated
+// right-to-left run, so the code around it keeps its order instead of flipping the whole line.
+export function isolateArabicInCode(code: string): string {
+    return String(code || '').replace(/[\u0600-\u06FF][\u0600-\u06FF\s\u060C\u061B\u061F\u0640-\u064A\u0660-\u0669.,:!?()\-]*/g, (run) => '\u2067' + run.replace(/\s+$/, '') + '\u2069' + (/\s$/.test(run) ? ' ' : ''));
+}
