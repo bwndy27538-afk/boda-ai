@@ -1416,3 +1416,6 @@ body {
 .jumpnew { bottom: 214px; right: 14px; }
 .chattop { direction: ltr; }
 .chattop .chattitle { direction: rtl; }
+.secbar { display: none !important; }
+.think-pill { width: auto !important; min-width: 74px !important; padding: 0 10px !important; overflow: visible !important; }
+.think-pill span { display: inline !important; font-size: 12.5px !important; opacity: 1 !important; }
