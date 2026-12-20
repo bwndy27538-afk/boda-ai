@@ -49,3 +49,23 @@ export function WidgetBlock({ spec, fallback }: { spec: WidgetSpec | null; fallb
 export function widgetFence(spec: WidgetSpec): string {
     return '```' + WIDGET_LANG + '\n' + JSON.stringify(spec) + '\n```';
 }
+
+// ---------- copy boxes: authored text he will carry somewhere else ----------
+// A box is its own part, not a code block: no syntax colouring, a label saying what it is, and a
+// button that copies exactly its own text. One reply can carry several.
+export type CopyPart = { label: string; body: string };
+
+export function parseCopyBlock(lang: string, body: string): CopyPart {
+    const label = String(lang || '').split(':').slice(1).join(':').trim();
+    return { label: label || 'نص جاهز', body: String(body || '').replace(/^\n+/, '').replace(/\s+$/, '') };
+}
+
+// What the whole-message copy button should produce: the words, without the fence markers or the
+// widget payloads.
+export function plainOf(text: string): string {
+    return String(text || '')
+        .replace(/```widget\n[\s\S]*?```/g, '')
+        .replace(/```copy[^\n]*\n([\s\S]*?)```/g, '$1')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}

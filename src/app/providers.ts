@@ -167,12 +167,23 @@ const STYLE_LINE: Record<string, string> = {
     code: 'لو الرد فيه كود، حط الكود كامل في بلوك كود واحد، وشرح قصير بعده.',
 };
 
+
+// The output contract: anything he might carry somewhere else leaves in its own copy box, on the
+// first reply, without being asked. This lives in the prompt, not only in the renderer.
+const COPY_CONTRACT = [
+    'قاعدة الإخراج: أي نص هو ممكن ياخده ويستخدمه في مكان تاني — قصيدة، بوست، كابشن، رسالة لواحد، إعلان، بايو، قائمة، خطبة، أي كلام مكتوب — لازم يطلع في صندوق نسخ لوحده، من أول رد، من غير ما يطلبه.',
+    'شكل الصندوق: سطر فيه ثلاث علامات backtick وكلمة copy ونقطتين واسم المحتوى (مثال: copy:قصيدة)، وبعده النص نفسه في سطور، وبعدين سطر فيه ثلاث علامات backtick تاني.',
+    'ممكن يكون في الرد أكتر من صندوق، كل واحد بعلاماته واسمه. الشرح والتعليق والكلام العادي يفضل نص عادي من غير صندوق.',
+    'لو طلب صراحةً نص عادي من غير صندوق، اكتبه عادي.',
+].join(' ');
+
 function personal(): string {
     let out = '';
     try {
         const raw = window.localStorage.getItem('boda_settings_v1');
         const v = raw ? JSON.parse(raw) : null;
-        if (!v) return '';
+        if (!v) return '\n' + COPY_CONTRACT;
+        out += '\n' + COPY_CONTRACT;
         const style = STYLE_LINE[String(v.style || 'default')] || '';
         if (style) out += '\n' + style;
         const mem = String(v.memory || '').trim();

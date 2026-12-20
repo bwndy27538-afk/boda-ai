@@ -15,7 +15,7 @@ import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 import MusicSection from './music';
 import { readCsv, readPdf, readXlsx } from './files';
 import { Highlighted, CodeArea } from './highlight';
-import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence } from './widgets';
+import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence, parseCopyBlock, plainOf } from './widgets';
 import Gallery from './Gallery';
 import { TOOL_META, ToolScreen, type ToolId } from './tools';
 import MusicBar from './musicBar';
@@ -108,13 +108,15 @@ export function saveTextFile(name: string, text: string) {
 }
 
 function RichText({ text, onCopy, fileName }: { text: string; onCopy: (t: string, l: string) => void; fileName?: string }) {
-    const parts: { code?: string; lang?: string; text?: string }[] = [];
-    const re = /```([a-zA-Z0-9+#._-]*)\n?([\s\S]*?)```/g;
+    const parts: { code?: string; lang?: string; label?: string; text?: string }[] = [];
+    const re = /```([^\n`]*)\n?([\s\S]*?)```/g;
     let last = 0;
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
         if (m.index > last) parts.push({ text: text.slice(last, m.index) });
-        parts.push({ code: m[2].replace(/\n$/, ''), lang: m[1] || 'code' });
+        const rawLang = String(m[1] || '').trim();
+        const lang = rawLang.split(':')[0] || 'code';
+        parts.push({ code: m[2].replace(/\n$/, ''), lang: rawLang || 'code', label: rawLang.split(':').slice(1).join(':').trim() });
         last = m.index + m[0].length;
     }
     if (last < text.length) parts.push({ text: text.slice(last) });
@@ -124,7 +126,18 @@ function RichText({ text, onCopy, fileName }: { text: string; onCopy: (t: string
     return <>
         {parts.map((part, i) => part.code !== undefined && part.lang === WIDGET_LANG ? (
             <WidgetBlock key={i} spec={parseWidget(part.code || '')} fallback={part.code || ''} />
-        ) : part.code !== undefined ? (
+        ) : part.code !== undefined && part.lang.split(':')[0] === 'copy' ? (() => {
+            const box = parseCopyBlock(part.lang, part.code || '');
+            return (
+                <div className="copybox" key={i}>
+                    <div className="copybox-head">
+                        <span className="copybox-label">{box.label}</span>
+                        <button type="button" className="ghost tiny" onClick={() => onCopy(box.body, box.label)}>نسخ</button>
+                    </div>
+                    <div className="copybox-body" dir="auto">{box.body}</div>
+                </div>
+            );
+        })() : part.code !== undefined ? (
             <div className="code" key={i}>
                 <div className="code-head">
                     <span>{part.lang}</span>
@@ -2039,7 +2052,7 @@ export function App() {
                                 {m.role === 'assistant' && m.model ? <p className="model-tag">{iso(m.model)}</p> : null}
                                 {m.role === 'assistant' && (
                                     <div className="msg-actions">
-                                        <button type="button" className="ghost tiny" onClick={() => doCopy(m.text, 'الرد')}>نسخ</button>
+                                        <button type="button" className="ghost tiny" onClick={() => doCopy(plainOf(m.text), 'الرد')}>نسخ</button>
                                         <button type="button" className="ghost tiny" onClick={() => shareMsg(m.text)}>مشاركة</button>
                                         <button type="button" className="ghost tiny" onClick={() => { shareAsImage(m.text); }}>صورة</button>
                                         <button type="button" className="ghost tiny" onClick={() => { sayReply(m.text, midOf(m, i)); }}>اقرأ{keptAudio.indexOf(midOf(m, i)) >= 0 ? ' ✓' : ''}</button>
