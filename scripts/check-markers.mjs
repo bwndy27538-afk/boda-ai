@@ -16,6 +16,8 @@ const cases = [
     { name: 'bare marker after a colon line', input: 'وبعده: copy:رسالة\nصباح الخير\n' },
     { name: 'two bare markers in a row', input: 'copy:أ\nنص أول\ncopy:ب\nنص تاني' },
     { name: 'four backticks', input: '````copy:كود\nنص\n````' },
+    { name: 'label and words on one line', input: 'copy:كابشن انستجرام قهوة الصبح عادة مش مشروب، هي بداية يومك الصغير.' },
+    { name: 'bare marker with no body at all', input: 'copy:كابشن', noBox: true },
 ];
 
 let bad = 0;
@@ -24,9 +26,11 @@ for (const c of cases) {
     const boxes = parts.filter((p) => p.code !== undefined && String(p.lang).split(':')[0] === 'copy');
     const visible = parts.filter((p) => p.text !== undefined).map((p) => p.text).join(' ');
     const leak = /copy\s*:/i.test(visible) || /copy\s*:/i.test(wordsOf(c.input));
-    if (!boxes.length || leak) {
+    const emptyBody = boxes.some((b) => !String(b.code || '').trim());
+    const want = c.noBox ? 0 : 1;
+    if (boxes.length < want || leak || emptyBody) {
         bad += 1;
-        console.error('FAIL ' + c.name + ' boxes=' + boxes.length + ' leak=' + leak + ' visible=' + JSON.stringify(visible.slice(0, 80)));
+        console.error('FAIL ' + c.name + ' boxes=' + boxes.length + ' leak=' + leak + ' emptyBody=' + emptyBody + ' visible=' + JSON.stringify(visible.slice(0, 80)));
     } else {
         console.log('ok   ' + c.name + ' -> ' + boxes.length + ' box(es), labels ' + JSON.stringify(boxes.map((b) => b.label)));
     }
