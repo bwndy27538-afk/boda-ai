@@ -14,6 +14,7 @@ import { editImage, generateImage, isDescribeRequest, isEditRequest, isImageRequ
 import { generateSceneVideo, isSceneVideoRequest } from './sceneVideo';
 import MusicSection from './music';
 import { readCsv, readPdf, readXlsx } from './files';
+import { Highlighted, CodeArea } from './highlight';
 import Gallery from './Gallery';
 import { TOOL_META, ToolScreen, type ToolId } from './tools';
 import MusicBar from './musicBar';
@@ -129,7 +130,7 @@ function RichText({ text, onCopy, fileName }: { text: string; onCopy: (t: string
                         <button type="button" className="ghost tiny" onClick={() => saveTextFile(fileName, part.code || '')}>نزّل الملف</button>
                     ) : null}
                 </div>
-                <pre><code>{part.code}</code></pre>
+                <pre><code><Highlighted code={part.code || ''} /></code></pre>
             </div>
         ) : (
             <div className="txtblock" key={i}><TextLines text={part.text || ''} /></div>
@@ -2272,12 +2273,11 @@ export function App() {
                     ) : (
                         <div className="art-code">
                             <pre className="gutter" aria-hidden="true">{art.code.split('\n').map((_l, i) => i + 1).join('\n')}</pre>
-                            <textarea
+                            <CodeArea
                                 className="art-edit"
                                 value={art.code}
-                                spellCheck={false}
-                                onChange={(e) => setArt({ ...art, code: e.target.value })}
-                                aria-label="كود القطعة"
+                                onChange={(v) => setArt({ ...art, code: v })}
+                                ariaLabel="كود القطعة"
                             />
                         </div>
                     )}

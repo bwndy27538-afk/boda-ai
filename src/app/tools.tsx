@@ -5,6 +5,7 @@
 import React from 'react';
 import { runCode } from './sandbox';
 import { iso } from './bidi';
+import { CodeArea } from './highlight';
 import { ask } from './providers';
 
 export type ToolId = 'translate' | 'summary' | 'ocr' | 'tts' | 'calc' | 'qr' | 'remind' | 'weather' | 'pdf' | 'dict' | 'fetch' | 'run';
@@ -1013,7 +1014,7 @@ function RunJs() {
     return (
         <div className="tool-wrap">
             <Head title="تشغيل كود" hint="جافاسكريبت بس، في صندوق معزول عن الصفحة: مفيش وصول لبيانات التطبيق ولا للتخزين، ولو الكود عدّى ثانيتين بيتوقف لوحده." />
-            <textarea className="t-in run-code" value={code} onChange={(e) => setCode(e.target.value)} rows={7} dir="ltr" spellCheck={false} aria-label="الكود" />
+            <CodeArea value={code} onChange={setCode} ariaLabel="الكود" className="run-code" minHeight={168} />
             <div className="t-row">
                 <button type="button" className="t-btn" onClick={run} disabled={busy}>{busy ? 'بيشغّل…' : 'شغّل'}</button>
                 <button type="button" className="t-btn ghost" onClick={() => { setOut([]); setMs(0); }}>امسح الناتج</button>
