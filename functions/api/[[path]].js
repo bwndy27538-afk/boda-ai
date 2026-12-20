@@ -162,6 +162,22 @@ export async function onRequest(context) {
     }
     return search(url.searchParams.get('q'), h);
   }
+  // Voice notes: the page asks its own address for the speech, so the audio arrives as a normal
+  // same-origin request that can be cached and replayed without regenerating it.
+  if (path.endsWith('/tts')) {
+    const text = clean(url.searchParams.get('t'), 300);
+    if (!text) return json({ error: 'empty' }, 400, h);
+    const lang = /[\u0600-\u06ff]/.test(text) ? 'ar' : 'en';
+    const q = encodeURIComponent(text);
+    const upstream = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&ttsspeed=1&tl=' + lang + '&q=' + q;
+    const r = await fetch(upstream, { headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36', Referer: 'https://translate.google.com/' } });
+    if (!r.ok) return json({ error: 'tts unavailable' }, 502, h);
+    const buf = await r.arrayBuffer();
+    return new Response(buf, {
+      status: 200,
+      headers: { ...h, 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=31536000, immutable' },
+    });
+  }
   if (path.endsWith('/chat')) {
     if (request.method !== 'POST') return json({ error: 'not found' }, 404, h);
     let b = {};
