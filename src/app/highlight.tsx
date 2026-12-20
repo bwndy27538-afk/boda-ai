@@ -83,7 +83,7 @@ export function CodeArea({ value, onChange, ariaLabel, className, minHeight }: {
     const ref = React.useRef<HTMLTextAreaElement | null>(null);
     return (
         <div className={'code-edit' + (className ? ' ' + className : '')} style={minHeight ? { minHeight } : undefined}>
-            <pre className="code-hl" aria-hidden="true"><Highlighted code={value + '\n'} /></pre>
+            <pre className="code-hl" dir="ltr" aria-hidden="true"><Highlighted code={value + '\n'} /></pre>
             <textarea
                 ref={ref}
                 className="code-input"
