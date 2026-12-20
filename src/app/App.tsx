@@ -320,6 +320,8 @@ export function App() {
     const stickRef = React.useRef<boolean>(true);
     const [sideOpen, setSideOpen] = React.useState(false);
     const [convQuery, setConvQuery] = React.useState('');
+    const [projFilter, setProjFilter] = React.useState('');
+    const [newProj, setNewProj] = React.useState('');
     const [renamingId, setRenamingId] = React.useState('');
     const [menuFor, setMenuFor] = React.useState('');
     const [renameText, setRenameText] = React.useState('');
@@ -2241,6 +2243,19 @@ export function App() {
                     </div>
                     <input className="side-search" value={convQuery} onChange={(e) => setConvQuery(e.target.value)}
                         placeholder="دوّر في محادثاتك…" aria-label="دوّر في المحادثات" />
+                    <div className="side-tools" style={{ flexWrap: 'wrap' }}>
+                        <button type="button" className={'seg-b' + (projFilter === '' ? ' on' : '')} onClick={() => setProjFilter('')}>كل المشاريع</button>
+                        {(() => {
+                            const names = Array.from(new Set(convs.map((c) => c.project).filter(Boolean))) as string[];
+                            return names.map((n) => (
+                                <button key={n} type="button" className={'seg-b' + (projFilter === n ? ' on' : '')} onClick={() => setProjFilter(projFilter === n ? '' : n)}>{iso(n)}</button>
+                            ));
+                        })()}
+                        <input value={newProj} onChange={(e) => setNewProj(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter' && newProj.trim()) { setProjFilter(newProj.trim()); setNewProj(''); } }}
+                            placeholder="+ مشروع جديد" aria-label="اسم مشروع جديد"
+                            style={{ minWidth: 110, padding: '6px 8px', borderRadius: 10 }} />
+                    </div>
                     <button type="button" className="ghost wide" onClick={shareThread}>شارك المحادثة برابط</button>
                     <div className="side-tools">
                         <button type="button" className={'seg-b' + (!showArchived ? ' on' : '')} onClick={() => setShowArchived(false)}>المحادثات</button>
@@ -2274,6 +2289,7 @@ export function App() {
                             };
                             const list = convs
                                 .filter((c) => (showArchived ? !!c.archived : !c.archived))
+                                .filter((c) => !projFilter || c.project === projFilter)
                                 .filter((c) => {
                                     const q = convQuery.trim().toLowerCase();
                                     if (!q) return true;
@@ -2300,7 +2316,7 @@ export function App() {
                                                     style={{ flex: 1, minWidth: 0, background: 'none', border: 0, color: 'inherit', textAlign: 'right', padding: '8px 4px', font: 'inherit', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                     {iso(c.title || 'محادثة')}
                                                 </button>
-                                                <span className="hint" style={{ fontSize: 10.5, opacity: 0.65 }}>{iso(topicOf(c))}</span>
+                                                <span className="hint" style={{ fontSize: 10.5, opacity: 0.65 }}>{iso(c.project ? c.project + ' · ' + topicOf(c) : topicOf(c))}</span>
                                                 <button type="button" className="ghost tiny" aria-label="خيارات المحادثة"
                                                     onClick={() => setMenuFor(menuFor === c.id ? '' : c.id)}>⋮</button>
                                             </div>
@@ -2311,6 +2327,12 @@ export function App() {
                                                 <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); startRename(c); }}>غيّر الاسم</button>
                                                 <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); exportConv(c); }}>نزّل</button>
                                                 <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); patchConv(c.id, { archived: !c.archived }); }}>{iso(c.archived ? 'رجّعه' : 'أرشف')}</button>
+                                                {projFilter && (
+                                                    <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); patchConv(c.id, { project: projFilter }); }}>{iso('حطها في ' + projFilter)}</button>
+                                                )}
+                                                {!!c.project && (
+                                                    <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); patchConv(c.id, { project: '' }); }}>شيلها من المشروع</button>
+                                                )}
                                                 <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); setConvs((prev) => { const next = prev.filter((x) => x.id !== c.id); saveConvs(next); return next; }); }}>امسح</button>
                                             </div>
                                         )}
