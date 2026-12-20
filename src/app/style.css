@@ -1233,3 +1233,30 @@ body {
 .ttt-cell.x { color: #ff8fa0; }
 .ttt-cell.o { color: #8fc9ff; }
 .ttt-cell.win { border-color: rgba(60, 200, 120, 0.65); background: rgba(60, 200, 120, 0.14); }
+
+/* connect four */
+.c4-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; width: 100%; max-width: 320px; margin: 0 auto 4px; }
+.c4-drop { border: 0; background: transparent; color: var(--ink-3); font-size: 14px; padding: 2px 0; cursor: pointer; touch-action: manipulation; }
+.c4-board { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; width: 100%; max-width: 320px; margin: 0 auto; background: #0b0810; border: 1px solid var(--line); border-radius: 14px; padding: 6px; }
+.c4-cell { aspect-ratio: 1 / 1; border-radius: 50%; background: #16111a; border: 1px solid var(--line); }
+.c4-cell.x { background: linear-gradient(180deg, #ff8fa0, #c3122b); border-color: rgba(255,255,255,0.2); }
+.c4-cell.o { background: linear-gradient(180deg, #a9d6ff, #2f6fb0); border-color: rgba(255,255,255,0.2); }
+.c4-cell.win { box-shadow: 0 0 0 2px rgba(60,200,120,0.8) inset; }
+
+/* memory */
+.mem-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; max-width: 320px; margin: 0 auto; }
+.mem-card { aspect-ratio: 1 / 1; border-radius: 14px; background: #16111a; border: 1px solid var(--line); color: var(--ink-3); font-size: 22px; cursor: pointer; touch-action: manipulation; }
+.mem-card.on { background: #241521; color: var(--ink); border-color: rgba(195,18,43,0.5); }
+.mem-card.done { background: rgba(60,200,120,0.14); border-color: rgba(60,200,120,0.5); }
+
+/* number guessing */
+.guess-row { display: flex; gap: 8px; align-items: center; }
+.guess-in { flex: 1 1 auto; min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #0d0a10; color: var(--ink); font: inherit; font-size: 15px; text-align: center; }
+.guess-hint { margin: 0; font-size: 13.5px; color: var(--ink-2); min-height: 20px; }
+
+/* rock paper scissors */
+.rps-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rps-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border-radius: 14px; background: #0d0a10; border: 1px solid var(--line); color: var(--ink-2); font: inherit; font-size: 12.5px; cursor: pointer; touch-action: manipulation; }
+.rps-btn:active { border-color: rgba(195,18,43,0.5); }
+.rps-icon { font-size: 24px; }
+.rps-last { display: flex; gap: 14px; justify-content: center; font-size: 13px; color: var(--ink-2); min-height: 20px; }

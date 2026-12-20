@@ -1667,6 +1667,10 @@ export function App() {
     const gameFor = (text: string): string => {
         const q = String(text || '').toLowerCase();
         if (/إكس.?أو|اكس.?او|تيك تاك|tic.?tac|x-?o\b/.test(q)) return 'game.tictactoe';
+        if (/أربع|اربعه|أربعة في صف|connect ?4|كونكت/.test(q)) return 'game.connect4';
+        if (/ذاكرة|memory|كروت متشابهة/.test(q)) return 'game.memory';
+        if (/تخمين|خمن|خمّن|guess/.test(q)) return 'game.guess';
+        if (/حجر|ورقة|مقص|rock|paper|scissors/.test(q)) return 'game.rps';
         return '';
     };
 
