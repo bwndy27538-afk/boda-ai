@@ -459,6 +459,14 @@ async function investigate(question: string, lang: string, startingTime: number)
 // /chat/completions with stream:true is read chunk by chunk, and each piece is handed to onText
 // so the page can show the words and start speaking the first sentence instead of waiting for
 // the last one. Anything that cannot stream falls back to one normal call for that route.
+// Which route to try first when the words have to start moving: the one seen streaming fastest.
+function rank(p: Provider): number {
+    if (p.id === 'kilo-auto') return 0;
+    if (p.id === 'pollinations') return 1;
+    if (p.kind === 'boda') return 9;
+    return 5;
+}
+
 export async function askStream(
     messages: Msg[],
     opts: AskOptions | undefined,
@@ -467,7 +475,10 @@ export async function askStream(
     const lang = (opts && opts.lang) || 'ar';
     const started = Date.now();
     const errors: string[] = [];
-    for (const p of order(opts && opts.preferred)) {
+    // The route that actually streams goes first. Walking the chain in its old order meant a
+    // slow refusal from a route ahead of it was paid before a single character could appear.
+    const chain = order(opts && opts.preferred).slice().sort((a, b) => rank(a) - rank(b));
+    for (const p of chain) {
         if (p.kind === 'boda') continue; // our Worker answers in one piece
         const ctrl = new AbortController();
         const timer = window.setTimeout(() => ctrl.abort(), p.timeoutMs);
