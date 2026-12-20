@@ -1390,7 +1390,7 @@ export function App() {
         if (settings.haptics) buzz(10);
         const next = msgs.concat([{ role: 'user' as const, text }]);
         setMsgs(next);
-        const mode: 'auto' | 'search' | 'direct' = m.id === 'search' ? 'search' : m.id === 'flash' ? 'direct' : (forceSearch ? 'search' : settings.mode);
+        const mode: 'auto' | 'search' | 'deep' | 'direct' = m.id === 'search' ? 'search' : m.id === 'flash' ? 'direct' : (forceSearch ? 'search' : settings.mode);
         runAsk(next, mode);
     };
 
