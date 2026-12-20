@@ -2,7 +2,7 @@ import React from 'react';
 
 // Bumped with public/version.json on every release. A mismatch means a newer build exists.
 const BUILD_ID = '2026-12-18-2045';
-import { ask, askStream, describeImage, routeAsk, type Msg, setExtra } from './providers';
+import { ask, askStream, describeImage, makeTitle, routeAsk, type Msg, setExtra } from './providers';
 import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveConvs, saveHistory, saveSettings, type Conv, type Settings } from './memory';
 import { ar, countLabel, dirOf, iso } from './bidi';
 import { MARK_SVG } from './logo';
@@ -321,6 +321,7 @@ export function App() {
     const [sideOpen, setSideOpen] = React.useState(false);
     const [convQuery, setConvQuery] = React.useState('');
     const [renamingId, setRenamingId] = React.useState('');
+    const [menuFor, setMenuFor] = React.useState('');
     const [renameText, setRenameText] = React.useState('');
     const [showArchived, setShowArchived] = React.useState(false);
     const [art, setArt] = React.useState<Artifact | null>(null);
@@ -404,7 +405,11 @@ export function App() {
         const title = (first.text || 'محادثة').slice(0, 42);
         setConvs((prev) => {
             const rest = prev.filter((c) => c.id !== currentId);
-            const next = [{ id: currentId, title, msgs, at: Date.now() }, ...rest].slice(0, 30);
+            const was = prev.find((c) => c.id === currentId);
+            // A name already given to this conversation is kept: the first words are only a
+            // placeholder until the conversation names itself.
+            const keep = was && was.title && was.title !== 'محادثة' ? was.title : title;
+            const next = [{ id: currentId, title: keep, msgs, at: Date.now(), pinned: was ? was.pinned : false, archived: was ? was.archived : false }, ...rest].slice(0, 30);
             saveConvs(next);
             return next;
         });
@@ -1148,6 +1153,14 @@ export function App() {
                     const tail = a.text.slice(fed);
                     if (tail.trim()) queue.push(tail);
                     queue.end().finally(() => { if (speechRef.current === queue) speechRef.current = null; });
+                }
+                // Name the conversation from its own content, once, and only after the answer is
+                // already on screen: a name is not worth a second of his time.
+                const firstAsk = base.filter((m) => m.role === 'user')[0];
+                if (firstAsk && base.filter((m) => m.role === 'user').length === 1 && a.text) {
+                    makeTitle(firstAsk.text || '', a.text).then((t) => {
+                        if (t && t.length > 2) patchConv(currentId, { title: t });
+                    }).catch(() => { /* the first words stay as the name */ });
                 }
                 if (settingsRef.current.sound) chime();
                 if (settingsRef.current.haptics) buzz(18);
@@ -2212,39 +2225,76 @@ export function App() {
                         </button>
                     </div>
                     <ul className="side-list">
-                        {convs
-                            .filter((c) => (showArchived ? !!c.archived : !c.archived))
-                            .filter((c) => {
-                                const q = convQuery.trim().toLowerCase();
-                                if (!q) return true;
-                                return (c.title + ' ' + c.msgs.map((m) => m.text).join(' ')).toLowerCase().indexOf(q) !== -1;
-                            })
-                            .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.at - a.at)
-                            .map((c) => (
-                                <li key={c.id} className={(c.id === currentId ? 'on' : '') + (c.pinned ? ' pinned' : '')}>
-                                    {renamingId === c.id ? (
-                                        <div className="side-rename">
-                                            <input value={renameText} onChange={(e) => setRenameText(e.target.value)}
-                                                onKeyDown={(e) => { if (e.key === 'Enter') commitRename(); }}
-                                                aria-label="اسم المحادثة" autoFocus />
-                                            <button type="button" className="ghost tiny" onClick={commitRename}>حفظ</button>
-                                        </div>
-                                    ) : (
-                                        <button type="button" className="side-open" onClick={() => openConv(c.id)}>
-                                            <span className="side-title">{iso(c.title || 'محادثة')}</span>
-                                            <span className="side-sub">{iso(ar(c.id === currentId ? msgs.length : c.msgs.length) + ' رسالة')}</span>
-                                        </button>
-                                    )}
-                                    <div className="side-acts">
-                                        <button type="button" className={'side-act' + (c.pinned ? ' on' : '')} onClick={() => patchConv(c.id, { pinned: !c.pinned })} aria-label={c.pinned ? 'شيل التثبيت' : 'ثبّت'}>📌</button>
-                                        <button type="button" className="side-act" onClick={() => startRename(c)} aria-label="غيّر الاسم">✎</button>
-                                        <button type="button" className="side-act" onClick={() => exportConv(c)} aria-label="نزّل المحادثة">⤓</button>
-                                        <button type="button" className="side-act" onClick={() => patchConv(c.id, { archived: !c.archived })} aria-label={c.archived ? 'رجّعها' : 'أرشف'}>{c.archived ? '↩' : '🗄'}</button>
-                                        <button type="button" className="side-del" onClick={() => delConv(c.id)} aria-label="امسح المحادثة">✕</button>
-                                    </div>
-                                </li>
-                            ))}
-                        {!convs.length && <li className="side-empty">مفيش محادثات محفوظة لسه. أول رسالة بتتحفظ لوحدها.</li>}
+                        {(() => {
+                            const day = 86400000;
+                            const now = Date.now();
+                            const bucket = (t: number) => {
+                                const d = new Date(t);
+                                const today = new Date();
+                                const sameDay = d.toDateString() === today.toDateString();
+                                if (sameDay) return 'النهاردة';
+                                const y = new Date(now - day);
+                                if (d.toDateString() === y.toDateString()) return 'امبارح';
+                                if (now - t < 7 * day) return 'آخر ٧ أيام';
+                                if (now - t < 30 * day) return 'آخر ٣٠ يوم';
+                                return 'أقدم';
+                            };
+                            const topicOf = (c: Conv) => {
+                                const text = c.msgs.map((m) => m.text || '').join(' ').slice(0, 1200);
+                                if (/كود|برمج|دالة|بايثون|جافا|react|css|html|api|خطأ|error/i.test(text)) return 'برمجة';
+                                if (/درس|مذاكرة|امتحان|شرح|مشروع|بحث/i.test(text)) return 'دراسة';
+                                if (/أخبار|اليوم|سعر|الدولار|مباراة|رئيس/i.test(text)) return 'أخبار';
+                                if (/أغنية|أغاني|مطرب|موسيقى|فيلم|مسلسل/i.test(text)) return 'ترفيه';
+                                if (/صورة|صور|تصميم|ارسم/i.test(text)) return 'صور';
+                                return 'عام';
+                            };
+                            const list = convs
+                                .filter((c) => (showArchived ? !!c.archived : !c.archived))
+                                .filter((c) => {
+                                    const q = convQuery.trim().toLowerCase();
+                                    if (!q) return true;
+                                    return (c.title + ' ' + c.msgs.map((m) => m.text).join(' ')).toLowerCase().indexOf(q) !== -1;
+                                })
+                                .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.at - a.at);
+                            const rows: any[] = [];
+                            let last = '';
+                            list.forEach((c) => {
+                                const b = c.pinned ? 'مثبتة' : bucket(c.at);
+                                if (b !== last) { rows.push(<li key={'h-' + b} className="side-title" style={{ marginTop: 8 }}>{iso(b)}</li>); last = b; }
+                                rows.push(
+                                    <li key={c.id} className={(c.id === currentId ? 'on' : '') + (c.pinned ? ' pinned' : '')}>
+                                        {renamingId === c.id ? (
+                                            <div className="side-rename">
+                                                <input value={renameText} onChange={(e) => setRenameText(e.target.value)}
+                                                    onKeyDown={(e) => { if (e.key === 'Enter') commitRename(); }}
+                                                    aria-label="اسم المحادثة" autoFocus />
+                                                <button type="button" className="ghost tiny" onClick={commitRename}>حفظ</button>
+                                            </div>
+                                        ) : (
+                                            <div className="side-row" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                                <button type="button" onClick={() => openConv(c.id)}
+                                                    style={{ flex: 1, minWidth: 0, background: 'none', border: 0, color: 'inherit', textAlign: 'right', padding: '8px 4px', font: 'inherit', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                    {iso(c.title || 'محادثة')}
+                                                </button>
+                                                <span className="hint" style={{ fontSize: 10.5, opacity: 0.65 }}>{iso(topicOf(c))}</span>
+                                                <button type="button" className="ghost tiny" aria-label="خيارات المحادثة"
+                                                    onClick={() => setMenuFor(menuFor === c.id ? '' : c.id)}>⋮</button>
+                                            </div>
+                                        )}
+                                        {menuFor === c.id && renamingId !== c.id && (
+                                            <div className="side-menu" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '4px 4px 8px' }}>
+                                                <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); patchConv(c.id, { pinned: !c.pinned }); }}>{iso(c.pinned ? 'شيل التثبيت' : 'ثبّت')}</button>
+                                                <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); startRename(c); }}>غيّر الاسم</button>
+                                                <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); exportConv(c); }}>نزّل</button>
+                                                <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); patchConv(c.id, { archived: !c.archived }); }}>{iso(c.archived ? 'رجّعه' : 'أرشف')}</button>
+                                                <button type="button" className="ghost tiny" onClick={() => { setMenuFor(''); setConvs((prev) => { const next = prev.filter((x) => x.id !== c.id); saveConvs(next); return next; }); }}>امسح</button>
+                                            </div>
+                                        )}
+                                    </li>
+                                );
+                            });
+                            return rows;
+                        })()}
                     </ul>
                 </aside>
             </div>

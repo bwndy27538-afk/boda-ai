@@ -176,7 +176,7 @@ function personal(): string {
         const style = STYLE_LINE[String(v.style || 'default')] || '';
         if (style) out += '\n' + style;
         const mem = String(v.memory || '').trim();
-        if (mem) out += '\nحاجات مهمة عنه، خدها في اعتبارك في كل رد: ' + mem.slice(0, 1200);
+        if (mem) out += '\nمعلومات ثابتة عن المستخدم، اعتبرها معروفة من غير ما تسأل عنها: ' + mem.slice(0, 1200);
         const custom = String(v.custom || '').trim();
         if (custom) out += '\nتعليمات ثابتة هو طالبها في كل محادثة: ' + custom.slice(0, 1200);
     } catch (e) { /* no storage, no preferences */ }
@@ -352,7 +352,7 @@ async function callOne(p: Provider, messages: Msg[], context: string, hasSources
         } else if (lookup) {
             sys = SYSTEM + '\n\nمفيش مصادر متاحة لهذا السؤال، فاكتب «البحث مجابش إجابة واضحة» وسطر واحد يقول إيه الناقص.';
         } else {
-            sys = DIRECT_SYSTEM + personal() + fileRule(messages);
+            sys = personal() + DIRECT_SYSTEM + fileRule(messages);
         }
         if (EXTRA) sys += '\n' + EXTRA;
         if (lang === 'en') sys += '\nاكتب الرد كله بالإنجليزي.';
@@ -530,7 +530,7 @@ export async function askStream(
     const ctrls = new Map<string, AbortController>();
     const payloadFor = (p: Provider) => ({
         model: p.model,
-        messages: [{ role: 'system', content: DIRECT_SYSTEM + personal() + fileRule(messages) + (EXTRA ? '\n' + EXTRA : '') + (lang === 'ar' ? '\nاكتب الرد كله بالعربي.' : lang === 'en' ? '\nاكتب الرد كله بالإنجليزي.' : '') }]
+        messages: [{ role: 'system', content: personal() + DIRECT_SYSTEM + fileRule(messages) + (EXTRA ? '\n' + EXTRA : '') + (lang === 'ar' ? '\nاكتب الرد كله بالعربي.' : lang === 'en' ? '\nاكتب الرد كله بالإنجليزي.' : '') }]
             .concat(wireMessages(messages)),
         max_tokens: p.maxTokens,
         temperature: 0.25,
@@ -724,6 +724,20 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
         throw new Error('التطبيق مشغول دلوقتي وكل الطرق واقفة. هيرجع يشتغل لوحده بعد شوية، ولو فضل واقف جرّب تاني بعد ساعة.');
     }
     throw new Error('مش قادر أجيب رد دلوقتي. جرّب تاني بعد شوية.');
+}
+
+// A short name for the conversation, made from what was actually said, after the first answer has
+// already reached him. It never delays the reply: it runs when the exchange is over.
+export async function makeTitle(question: string, answer: string): Promise<string> {
+    const q = String(question || '').slice(0, 400);
+    const a = String(answer || '').slice(0, 400);
+    const raw = await llmText(
+        'اكتب عنوان قصير للمحادثة دي من ٢ لـ ٥ كلمات، بالعربي، من غير علامات ترقيم ومن غير كلمة محادثة. العنوان بس، مفيش أي كلام تاني.',
+        'السؤال: ' + q + '\nالجواب: ' + a,
+        40,
+    ).catch(() => null);
+    const t = String(raw || '').replace(/["\n]/g, ' ').replace(/\s+/g, ' ').trim();
+    return t.slice(0, 60);
 }
 
 export async function describeImage(image: string, question: string): Promise<Answer> {
