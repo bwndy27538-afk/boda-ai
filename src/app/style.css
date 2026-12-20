@@ -1326,3 +1326,7 @@ body {
 .copybox-code { padding: 10px 12px; overflow-x: auto; }
 .copybox-code pre { margin: 0; }
 .copybox-code code { font-size: 13px; line-height: 1.65; }
+/* Code lines wrap instead of disappearing past the right edge on a narrow phone. Copying still
+   produces the original text; only the display wraps. */
+.copybox-code { overflow-x: auto; }
+.copybox-code pre, .copybox-code code { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
