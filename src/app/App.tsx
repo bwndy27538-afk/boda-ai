@@ -316,6 +316,7 @@ export function App() {
     const [flash, setFlash] = React.useState('');
     const [meta, setMeta] = React.useState<Meta | null>(null);
     const [panel, setPanel] = React.useState(false);
+    const [tab, setTab] = React.useState<'chat' | 'cat' | 'hist' | 'set'>('chat');
     const [installEvt, setInstallEvt] = React.useState<any>(null);
     const [installNote, setInstallNote] = React.useState('');
     // A newer build on the server covers the screen until he updates. If the version file cannot
@@ -2065,9 +2066,10 @@ export function App() {
             <div className="chat" dir="rtl">
                 <div className="msgs" ref={boxRef} onScroll={onScrollBox} aria-live="polite">
                     {msgs.length === 0 && (
-                        <div className="empty">
-                            <Mark size={56} />
-                            <p>اكتب سؤالك، أو ابعت صورة. السؤال العادي بيتجاوب على طول، والبحث بيرجع بمصادر.</p>
+                        <div className="welcome">
+                            <Mark size={92} />
+                            <p className="welcome-p">{iso('أهلاً، أنا 𝐵𝑜𝑑𝑎. اسألني في أي حاجة، أو ابعت صورة أو ملف، وأنا أجاوبك بالمصادر. جرّب تقولي عايز تعمل إيه النهارده.')}</p>
+                            <button type="button" className="welcome-go" onClick={() => { const ta = document.querySelector('.composer textarea') as HTMLTextAreaElement | null; if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }}>ابدأ محادثة</button>
                         </div>
                     )}
                     {msgs.map((m, i) => {
@@ -2080,6 +2082,13 @@ export function App() {
                         <React.Fragment key={i}>
                         {showDay && <div className="daybreak"><span>{label}</span></div>}
                         <div className={'row ' + (m.role === 'user' ? 'is-user' : 'is-bot')}>
+                            {m.role === 'assistant' ? (
+                                <div className="msg-head">
+                                    <span className="msg-av"><Mark size={15} /></span>
+                                    <span className="msg-name">𝐵𝑜𝑑𝑎</span>
+                                    <span className="msg-time">{clock}</span>
+                                </div>
+                            ) : null}
                             <div className="bubble">
                                 {m.video && (
                                     <div className="shot">
@@ -2359,6 +2368,71 @@ export function App() {
             <a className="foot-contact" href="https://wa.me/201147736503?text=%D8%AC%D8%A7%D9%8A%D9%84%D9%83%20%D9%85%D9%86%20%F0%9D%90%B5%F0%9D%91%9C%F0%9D%91%91%F0%9D%91%8E%20%F0%9D%91%8A%20%D9%82%D9%84%D8%A8%D9%8A" target="_blank" rel="noreferrer">{iso('تواصل مع المطوّر')}</a>
         </footer>
         )}
+
+        {tab === 'cat' && (
+            <section className="tabpanel" aria-label="الأقسام">
+                <div className="tabpanel-head">
+                    <h2>الأقسام</h2>
+                    <button type="button" className="icon-btn" onClick={() => setTab('chat')} aria-label="اقفل">✕</button>
+                </div>
+                <div className="catgrid">
+                    {TOOL_META.map((t) => (
+                        <button key={t.id} type="button" className="catcard"
+                            onClick={() => { setTool(t.id); setMusicOpen(false); setGalleryOpen(false); setTab('chat'); }}>
+                            <span className="catcard-ic">{t.icon}</span>
+                            <span className="catcard-lbl">{t.short}</span>
+                            <span className="catcard-sub">{t.hint}</span>
+                        </button>
+                    ))}
+                    <button type="button" className="catcard" onClick={() => { setAllSections(true); setTab('chat'); }}>
+                        <span className="catcard-ic">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="4" width="6.4" height="6.4" rx="1.6" /><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.6" /><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.6" /><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.6" /></svg>
+                        </span>
+                        <span className="catcard-lbl">كل الأقسام</span>
+                        <span className="catcard-sub">الشغل والدراسة والصحة والسفر</span>
+                    </button>
+                </div>
+            </section>
+        )}
+
+        {tab === 'hist' && (
+            <section className="tabpanel" aria-label="المحادثات">
+                <div className="tabpanel-head">
+                    <h2>المحادثات</h2>
+                    <button type="button" className="ghost tiny" onClick={() => { newChat(); setTab('chat'); }}>محادثة جديدة</button>
+                </div>
+                <ul className="histlist">
+                    {convs.length === 0 ? <li className="hint" style={{ padding: '18px 6px' }}>لسه مفيش محادثات محفوظة.</li> : null}
+                    {convs.map((c) => (
+                        <li key={c.id}>
+                            <button type="button" className={'histrow' + (c.id === currentId ? ' on' : '')} onClick={() => { openConv(c.id); setTab('chat'); }}>
+                                <span className="hist-title">{iso(c.title || 'محادثة')}</span>
+                                <span className="hist-when" dir="ltr">{c.at ? new Date(c.at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) : ''}</span>
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            </section>
+        )}
+
+        <nav className="tabbar" aria-label="تنقل">
+            <button type="button" className={'tab' + (tab === 'cat' ? ' on' : '')} onClick={() => setTab('cat')} aria-pressed={tab === 'cat'}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3.6" y="3.6" width="7" height="7" rx="2" /><rect x="13.4" y="3.6" width="7" height="7" rx="2" /><rect x="3.6" y="13.4" width="7" height="7" rx="2" /><rect x="13.4" y="13.4" width="7" height="7" rx="2" /></svg>
+                <span>الأقسام</span>
+            </button>
+            <button type="button" className={'tab' + (tab === 'hist' ? ' on' : '')} onClick={() => setTab('hist')} aria-pressed={tab === 'hist'}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 6.5h16M4 12h10M4 17.5h13" strokeLinecap="round" /></svg>
+                <span>المحادثات</span>
+            </button>
+            <button type="button" className={'tab' + (tab === 'chat' ? ' on' : '')} onClick={() => setTab('chat')} aria-pressed={tab === 'chat'}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4.6 6.6a2.6 2.6 0 0 1 2.6-2.6h9.6a2.6 2.6 0 0 1 2.6 2.6v6.8a2.6 2.6 0 0 1-2.6 2.6H9.4l-4.8 3.2z" strokeLinejoin="round" /></svg>
+                <span>الشات</span>
+            </button>
+            <button type="button" className={'tab' + (tab === 'set' ? ' on' : '')} onClick={() => { setPanel(true); setTab('chat'); }} aria-pressed={tab === 'set'}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 3.4v2.2M12 18.4v2.2M3.4 12h2.2M18.4 12h2.2M5.9 5.9l1.6 1.6M16.5 16.5l1.6 1.6M18.1 5.9l-1.6 1.6M7.5 16.5l-1.6 1.6" strokeLinecap="round" /></svg>
+                <span>الإعدادات</span>
+            </button>
+        </nav>
 
         {art && (
             <section className="art" aria-label="لوحة العمل">
