@@ -1,6 +1,7 @@
 // فويس نوت جوه الشات: فقاعة فيها تشغيل/إيقاف وموجة ومدة، والنص مكتوب تحتها.
 // الصوت بيتطلب من عنوان التطبيق نفسه أول مرة بس، وبعدها بيتشغل من الكاش من غير ما يتولد تاني.
 import React from 'react';
+import { neuralSpeech } from './edgevoice';
 
 const CORE = 'https://boda-ai.pages.dev';
 
@@ -54,11 +55,17 @@ export function VoiceNote({ text }: { text: string }) {
                 const known = cache.get(clean);
                 if (known) { a = make(known); }
                 else {
-                    // A normal fetch, so the request carries the app's own origin and the
-                    // endpoint keeps refusing everyone else.
-                    const r = await fetch(ttsUrl(clean));
-                    if (!r.ok) throw new Error('tts');
-                    const url = URL.createObjectURL(await r.blob());
+                    let url = '';
+                    try {
+                        // The neural voice first, straight from the phone.
+                        const blob = await neuralSpeech(clean);
+                        url = URL.createObjectURL(blob);
+                    } catch (e) {
+                        // Refused or offline: the server voice, then the device's own speech.
+                        const r = await fetch(ttsUrl(clean));
+                        if (!r.ok) throw new Error('tts');
+                        url = URL.createObjectURL(await r.blob());
+                    }
                     cache.set(clean, url);
                     a = make(url);
                 }
