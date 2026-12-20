@@ -42,20 +42,45 @@ function decodeXml(s) {
     .trim();
 }
 
-async function newsSearch(query) {
-  const url = 'https://news.google.com/rss/search?q=' + encodeURIComponent(query) + '&hl=ar&gl=EG&ceid=EG:ar';
-  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-  if (!r.ok) return [];
-  const xml = await r.text();
+function parseFeed(xml, limit) {
   const out = [];
-  for (const it of xml.split('<item>').slice(1)) {
+  for (const it of String(xml || '').split('<item>').slice(1)) {
     const title = decodeXml((it.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '');
     const link = decodeXml((it.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || '');
     const when = decodeXml((it.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1] || '');
-    const src = decodeXml((it.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1] || '');
     if (!title || !/^https?:/i.test(link)) continue;
-    out.push({ title: title.slice(0, 200), url: link, snippet: (src ? src + ' - ' : '') + when.slice(0, 40) });
-    if (out.length >= 12) break;
+    out.push({ title: title.slice(0, 200), url: link, snippet: when.slice(0, 40) });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+// Two feeds, because one of them regularly refuses traffic that comes from a data centre. The
+// first that answers wins; if both answer, the results are merged.
+async function newsSearch(query) {
+  const ua = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/121 Safari/537.36', 'Accept-Language': 'ar,en;q=0.8' };
+  const feeds = [
+    'https://www.bing.com/news/search?q=' + encodeURIComponent(query) + '&format=RSS',
+    'https://news.google.com/rss/search?q=' + encodeURIComponent(query) + '&hl=ar&gl=EG&ceid=EG:ar',
+  ];
+  const lists = await Promise.all(feeds.map(async (u) => {
+    try {
+      const r = await fetch(u, { headers: ua });
+      if (!r.ok) return [];
+      return parseFeed(await r.text(), 12);
+    } catch (e) {
+      return [];
+    }
+  }));
+  const seen = new Set();
+  const out = [];
+  for (const list of lists) {
+    for (const item of list) {
+      if (seen.has(item.url)) continue;
+      seen.add(item.url);
+      out.push(item);
+      if (out.length >= 15) return out;
+    }
   }
   return out;
 }
