@@ -373,7 +373,7 @@ export default function MusicSection({ onBack }: { onBack?: () => void } = {}): 
         // fuzzy search drags in noise ("AMOR TÓXICO" for "Amr Diab"), so once there are enough
         // real name matches the rest is dropped instead of padding the grid with strangers
         const strong = all.filter((t) => hit(t) === 1);
-        const list = strong.length >= 6 ? strong : all;
+        const list = strong.length >= 2 ? strong : all;
 
         const seen = new Set<string>();
         const merged: Track[] = [];
