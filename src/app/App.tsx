@@ -1325,7 +1325,9 @@ export function App() {
             const r = new FileReader();
             r.onload = () => {
                 const txt = String(r.result || '').slice(0, 20000);
-                setDraft((d) => (d ? d + '\n' : '') + txt);
+                // The name goes in with the contents so the app knows this turn is file work, and
+                // the model knows which file it is looking at.
+                setDraft((d) => (d ? d + '\n' : '') + '=== ' + f.name + ' ===\n' + txt);
                 setPlusOpen(false);
                 setFlash('الملف اتحط في الخانة (' + ar(Math.round(f.size / 1024)) + ' ك.ب)');
             };
