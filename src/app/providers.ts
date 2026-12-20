@@ -177,13 +177,22 @@ const COPY_CONTRACT = [
     'لو طلب صراحةً نص عادي من غير صندوق، اكتبه عادي.',
 ].join(' ');
 
+
+// The action contract: a reply may carry one small block that the app runs, so "افتح الإعدادات"
+// or "غيّر اللون" actually happens instead of being described.
+const ACTION_CONTRACT = [
+    'لو طلب حاجة من دول، اكتب في آخر الرد بلوك فيه ثلاث backticks وكلمة action وجواه JSON بالشكل ده: {"v":1,"do":"open_section","arg":"settings"}.',
+    'الأوامر المسموحة بس: open_section (arg: settings, tools, music, gallery, chats, voice)، start_project (arg: اسم المشروع)، run_code، set_theme (arg: blood, deep, fire, crimson)، start_game (arg: tictactoe, connect4, memory, guess, rps)، share.',
+    'ممنوع أي أمر بيمسح أو بيكتب فوق بيانات أو بينشر. لو الطلب مش من القائمة، اشرحه بالكلام بس من غير بلوك.',
+].join(' ');
+
 function personal(): string {
     let out = '';
     try {
         const raw = window.localStorage.getItem('boda_settings_v1');
         const v = raw ? JSON.parse(raw) : null;
-        if (!v) return '\n' + COPY_CONTRACT;
-        out += '\n' + COPY_CONTRACT;
+        if (!v) return '\n' + COPY_CONTRACT + ' ' + ACTION_CONTRACT;
+        out += '\n' + COPY_CONTRACT + ' ' + ACTION_CONTRACT;
         const style = STYLE_LINE[String(v.style || 'default')] || '';
         if (style) out += '\n' + style;
         const mem = String(v.memory || '').trim();

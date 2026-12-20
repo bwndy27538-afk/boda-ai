@@ -17,6 +17,7 @@ import { readCsv, readPdf, readXlsx } from './files';
 import { Highlighted, CodeArea } from './highlight';
 import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence, parseCopyBlock, plainOf } from './widgets';
 import { VoiceNote } from './voicenote';
+import { ACTION_LANG, ActionCard, parseAction, runAction, type ActionCtx } from './actions';
 import Gallery from './Gallery';
 import { TOOL_META, ToolScreen, type ToolId } from './tools';
 import MusicBar from './musicBar';
@@ -108,7 +109,7 @@ export function saveTextFile(name: string, text: string) {
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-function RichText({ text, onCopy, fileName }: { text: string; onCopy: (t: string, l: string) => void; fileName?: string }) {
+function RichText({ text, onCopy, fileName, actCtx, acted }: { text: string; onCopy: (t: string, l: string) => void; fileName?: string; actCtx?: ActionCtx; acted?: (id: string) => boolean }) {
     const parts: { code?: string; lang?: string; label?: string; text?: string }[] = [];
     const re = /```+([^\n`]*)\n?([\s\S]*?)```+/g;
     let last = 0;
@@ -138,7 +139,9 @@ function RichText({ text, onCopy, fileName }: { text: string; onCopy: (t: string
                     <div className="copybox-body" dir="auto">{box.body}</div>
                 </div>
             );
-        })() : part.code !== undefined && part.lang.split(':')[0] === 'voice' ? (
+        })() : part.code !== undefined && part.lang === ACTION_LANG ? (
+            <ActionCard key={i} spec={parseAction(part.code || '')} raw={part.code || ''} ctx={actCtx as ActionCtx} done={!!(acted && acted(part.code || ''))} />
+        ) : part.code !== undefined && part.lang.split(':')[0] === 'voice' ? (
             <VoiceNote key={i} text={part.code || ''} />
         ) : part.code !== undefined ? (
             <div className="code" key={i}>
@@ -1704,6 +1707,52 @@ export function App() {
         return '';
     };
 
+    // The action layer's hands: the same setters the buttons use. Nothing destructive is here.
+    const actedRef = React.useRef<Record<string, boolean>>({});
+    const actCtx: ActionCtx = {
+        openSection: (name: string) => {
+            if (name === 'settings') setPanel(true);
+            else if (name === 'tools') { setTool('run'); setMusicOpen(false); setGalleryOpen(false); }
+            else if (name === 'music') { setMusicOpen(true); setGalleryOpen(false); setTool(''); }
+            else if (name === 'gallery') { setGalleryOpen(true); setMusicOpen(false); setTool(''); }
+            else if (name === 'chats') setSideOpen(true);
+            else if (name === 'voice') openVoice();
+        },
+        startProject: (name: string) => {
+            const n = String(name || '').trim().slice(0, 40);
+            if (!n) return;
+            if (projects.indexOf(n) === -1) saveProjects(projects.concat([n]));
+            setProjFilter(n);
+            setSideOpen(true);
+        },
+        runCode: () => { setTool('run'); setMusicOpen(false); setGalleryOpen(false); },
+        setTheme: (accent: string) => {
+            const ok = ['blood', 'deep', 'fire', 'crimson'].indexOf(accent) >= 0 ? accent : 'blood';
+            setSettings({ ...settingsRef.current, accent: ok });
+        },
+        startGame: (type: string) => {
+            const key = String(type || '').toLowerCase();
+            const map: Record<string, string> = { tictactoe: 'إكس-أو', connect4: 'أربعة في صف واحد', memory: 'الذاكرة', guess: 'تخمين الرقم', rps: 'حجر ورقة مقص' };
+            return map[key] || 'إكس-أو';
+        },
+        share: () => { shareThread(); },
+    };
+
+    // A reply that carries an action runs it once, as soon as it lands.
+    React.useEffect(() => {
+        const last = msgs[msgs.length - 1];
+        if (!last || last.role !== 'assistant') return;
+        const re = /```action\n([\s\S]*?)```/g;
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(last.text || '')) !== null) {
+            const body = m[1] || '';
+            if (actedRef.current[body]) continue;
+            actedRef.current[body] = true;
+            const spec = parseAction(body);
+            if (spec) runAction(spec, actCtx);
+        }
+    }, [msgs]);
+
     const newChat = () => {
         setMsgs([]);
         setMeta(null);
@@ -2045,7 +2094,7 @@ export function App() {
                                     </details>
                                 )}
                                 {m.role === 'assistant'
-                                    ? <RichText text={m.text} onCopy={doCopy} fileName={fileOfTurn(i)} />
+                                    ? <RichText text={m.text} onCopy={doCopy} fileName={fileOfTurn(i)} actCtx={actCtx} acted={(id) => !!actedRef.current[id]} />
                                     : <div className="txtblock"><TextLines text={m.text} /></div>}
                                 {m.role === 'assistant' && (m as any).srcs && (m as any).srcs.length > 0 && (
                                     <details className="cites">
