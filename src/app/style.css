@@ -19,6 +19,8 @@
 
 html, body, #root {
     height: 100%;
+    /* The phone's keyboard shrinks this instead of covering the composer's controls. */
+    height: 100dvh;
     margin: 0;
     background: var(--bg);
     color: var(--ink);
@@ -453,9 +455,14 @@ body {
 @media (max-width: 520px) {
     html, body, #root { height: 100dvh; }
     .page { height: 100dvh; }
+    :root { --col: 100%; }
+    .chat { padding: 0 14px; }
     .top { padding: 8px 12px; }
-    .msgs { padding: 10px 2px 6px; }
-    .row { margin-bottom: 16px; }
+    .msgs { padding: 10px 0 6px; overscroll-behavior: contain; }
+    .row { margin-bottom: 20px; }
+    .row.is-bot .bubble { max-width: 100%; font-size: 16px; }
+    .row.is-bot .bubble .txt { line-height: 1.72; }
+    .row.is-user .bubble { max-width: 84%; font-size: 15.5px; padding: 10px 14px; border-radius: 18px; }
     .composer { padding: 4px 0 2px; }
     .composer-inner { border-radius: 22px; padding: 5px 8px; }
     .composer textarea { max-height: 84px; padding: 5px 8px 2px; font-size: 15px; }

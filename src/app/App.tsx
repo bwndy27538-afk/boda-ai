@@ -236,7 +236,7 @@ function fileToDataUrl(file: File): Promise<string> {
 
 // How close to the end of the thread counts as "reading the live answer".
 function nearBottomOf(el: HTMLElement): boolean {
-    return el.scrollHeight - el.scrollTop - el.clientHeight < 140;
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 80;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -518,14 +518,42 @@ export function App() {
         return () => window.clearTimeout(t);
     }, [flash]);
 
+    // A copy that starts in a field but lands on the document still copies exactly what is
+    // selected in that field. Outside a field, the browser keeps its own behaviour.
+    React.useEffect(() => {
+        const onCopy = (e: ClipboardEvent) => {
+            const el = document.activeElement as HTMLTextAreaElement | HTMLInputElement | null;
+            if (!el || (el.tagName !== 'TEXTAREA' && el.tagName !== 'INPUT')) return;
+            const start = (el as any).selectionStart;
+            const end = (el as any).selectionEnd;
+            if (typeof start !== 'number' || typeof end !== 'number' || end <= start) return;
+            const sel = String((el as any).value || '').slice(start, end);
+            if (!sel) return;
+            try { e.clipboardData && e.clipboardData.setData('text/plain', sel); e.preventDefault(); } catch (err) { /* browser wins */ }
+        };
+        document.addEventListener('copy', onCopy, true);
+        return () => document.removeEventListener('copy', onCopy, true);
+    }, []);
+
     // Jump to the end at once: the thread is scrolled with smooth behaviour, and a smooth
     // jump started before the new bubble had its height stops at the old bottom.
+    // Pinning to the last rendered line rather than to the container's scrollHeight: the
+    // scrollHeight includes everything still to be laid out, which is how the view ended up
+    // past the answer in empty space. The composer's own height is taken off, so the end of the
+    // text sits just above the box instead of behind it.
     const pinNow = () => {
         const el = boxRef.current;
         if (!el) return;
+        const rows = el.querySelectorAll('.row');
+        const last = rows.length ? (rows[rows.length - 1] as HTMLElement) : null;
         const prev = el.style.scrollBehavior;
         el.style.scrollBehavior = 'auto';
-        el.scrollTop = el.scrollHeight;
+        if (last) {
+            const want = last.offsetTop + last.offsetHeight - el.clientHeight + 24;
+            el.scrollTop = Math.max(0, Math.min(want, el.scrollHeight - el.clientHeight));
+        } else {
+            el.scrollTop = el.scrollHeight;
+        }
         el.style.scrollBehavior = prev;
     };
 
@@ -1587,6 +1615,16 @@ export function App() {
             .finally(() => { setBusy(false); scrollDown(); });
     };
 
+    // Copying inside the box must copy the selection, never the page. Android can hand the copy
+    // to the document when the field is inside a scroll container, so the selection is written
+    // explicitly here and again by the document guard below.
+    const onComposerCopy = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+        const ta = e.currentTarget;
+        const sel = String(ta.value || '').slice(ta.selectionStart, ta.selectionEnd);
+        if (!sel) return;
+        try { e.clipboardData.setData('text/plain', sel); e.preventDefault(); } catch (err) { /* let the browser do it */ }
+    };
+
     const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.key !== 'Enter') return;
         const withMod = e.ctrlKey || e.metaKey;
@@ -2104,6 +2142,7 @@ export function App() {
                             value={draft}
                             onChange={(e) => setDraft(e.target.value)}
                             onKeyDown={onKey}
+                            onCopy={onComposerCopy}
                             rows={1}
                             placeholder="اكتب رسالتك… (Enter يرسل، Shift+Enter سطر جديد)"
                             aria-label="رسالتك"

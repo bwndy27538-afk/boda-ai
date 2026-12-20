@@ -21,7 +21,7 @@ self.onmessage = function (e) {
   var P = ['console','fetch','XMLHttpRequest','importScripts','WebSocket','indexedDB','caches','self','globalThis',
     'window','document','localStorage','sessionStorage','navigator','postMessage','open'];
   var A = [c, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none];
-  var mk = function (body) { return new Function.apply(null, P.concat(['"use strict";' + body])); };
+  var mk = function (body) { return Function.apply(null, P.concat(['"use strict";' + body])); };
   var code = String(e.data.code || '');
   var done = function (r) {
     if (r && typeof r.then === 'function') {
