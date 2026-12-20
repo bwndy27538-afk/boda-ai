@@ -2014,7 +2014,7 @@ export function App() {
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true"><path d="M15 5l-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
             <button type="button" className="chattitle" onClick={() => setTab('hist')} aria-label="اسم المحادثة">
-                <span className="chattitle-txt">{iso((convs.find((c) => c.id === currentId) || { title: 'محادثة جديدة' }).title || 'محادثة جديدة')}</span>
+                <span className="chattitle-txt">{iso(cleanTitle((convs.find((c) => c.id === currentId) || { title: 'محادثة جديدة' }).title || 'محادثة جديدة'))}</span>
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
             <button type="button" className="icon-btn" onClick={() => { const last = msgs[msgs.length - 1]; if (last) shareAsImage(last.text); }} aria-label="مشاركة">
@@ -2429,7 +2429,7 @@ export function App() {
                     {convs.map((c) => (
                         <li key={c.id}>
                             <button type="button" className={'histrow' + (c.id === currentId ? ' on' : '')} onClick={() => { openConv(c.id); setTab('chat'); }}>
-                                <span className="hist-title">{iso(c.title || 'محادثة')}</span>
+                                <span className="hist-title">{iso(cleanTitle(c.title || 'محادثة'))}</span>
                                 <span className="hist-when" dir="ltr">{c.at ? new Date(c.at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) : ''}</span>
                             </button>
                         </li>
