@@ -467,7 +467,7 @@ export async function askStream(
     const lang = (opts && opts.lang) || 'ar';
     const started = Date.now();
     const errors: string[] = [];
-    for (const p of order(opts && opts.preferred, wantsWork(messages))) {
+    for (const p of order(opts && opts.preferred)) {
         if (p.kind === 'boda') continue; // our Worker answers in one piece
         const ctrl = new AbortController();
         const timer = window.setTimeout(() => ctrl.abort(), p.timeoutMs);
@@ -554,7 +554,7 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
         await new Promise((r) => window.setTimeout(r, 1500));
         errors.push('محاولة تانية');
     }
-    for (const p of order(opts && opts.preferred, wantsWork(messages))) {
+    for (const p of order(opts && opts.preferred)) {
         if (off.indexOf(p.id) >= 0) {
             errors.push(p.label + ': متوقف للاختبار');
             continue;
