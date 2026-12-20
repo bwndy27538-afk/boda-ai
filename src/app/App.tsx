@@ -2626,6 +2626,14 @@ export function App() {
                         </div>
                         <div className="btns" style={{ marginTop: 8 }}>
                             <button type="button" className="ghost" onClick={openVoice}>افتح وضع الصوت</button>
+                            <p className="label" style={{ marginTop: 12 }}>فويس نوت في الشات</p>
+                            <div className="seg">
+                                <button type="button" className={'seg-b' + (settings.voiceNotes ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, voiceNotes: true })}>ابعت فويس دايماً</button>
+                                <button type="button" className={'seg-b' + (!settings.voiceNotes ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, voiceNotes: false })}>اكتب</button>
+                            </div>
+                            <p className="hint">{iso('لما يكون مفتوح، كل رد بيوصله فويس نوت في الشات جنب النص، ويفضل مفتوح لحد ما تقفله.')}</p>
                             <button type="button" className="ghost" onClick={testMic}>جرّب المايك</button>
                         </div>
                         <p className="hint">{!speechInSupported()
