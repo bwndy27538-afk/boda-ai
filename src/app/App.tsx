@@ -2468,10 +2468,14 @@ export function App() {
                                 onClick={() => setSettings({ ...settings, mode: 'auto' })}>تلقائي</button>
                             <button type="button" className={'seg-b' + (settings.mode === 'search' ? ' on' : '')}
                                 onClick={() => setSettings({ ...settings, mode: 'search' })}>بحث في الويب دايمًا</button>
+                            <button type="button" className={'seg-b' + (settings.mode === 'deep' ? ' on' : '')}
+                                onClick={() => setSettings({ ...settings, mode: 'deep' })}>تقرير بحث</button>
                         </div>
                         <p className="hint">{settings.mode === 'auto'
                             ? 'الصفحة بتقرر: سؤال عادي = إجابة مباشرة، وبحث = مصادر.'
-                            : 'كل رسالة هتبحث في الويب وترجع بمصادر.'}</p>
+                            : settings.mode === 'deep'
+                                ? 'بيدوّر من كذا زاوية ويرجع بتقرير منظّم بمصادر مرقّمة. بياخد وقت أطول.'
+                                : 'كل رسالة هتبحث في الويب وترجع بمصادر.'}</p>
                     </div>
 
                     <div className="field">

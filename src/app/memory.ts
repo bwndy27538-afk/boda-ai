@@ -88,7 +88,7 @@ export function clearHistory(): void {
 const SKEY = 'boda_settings_v1';
 
 export type Settings = {
-    mode: 'auto' | 'search';
+    mode: 'auto' | 'search' | 'deep';
     preferred: string;
     think: boolean;
     search: boolean;
@@ -127,7 +127,7 @@ export function loadSettings(): Settings {
         if (!raw) return { ...DEFAULT_SETTINGS };
         const v = JSON.parse(raw);
         return {
-            mode: v && v.mode === 'search' ? 'search' : 'auto',
+            mode: v && v.mode === 'search' ? 'search' : v && v.mode === 'deep' ? 'deep' : 'auto',
             preferred: v && typeof v.preferred === 'string' ? v.preferred : 'auto',
             think: !!(v && v.think),
             search: !!(v && v.search),
