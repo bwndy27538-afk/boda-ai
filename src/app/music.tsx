@@ -307,6 +307,24 @@ export default function MusicSection({ onBack }: { onBack?: () => void } = {}): 
         ]);
         if (mine !== seq.current) return;
 
+        // An Arabic name and its Latin spelling are the same artist. The catalogue that carries
+        // Arabic tracks spells him in Latin, so the spelling is read off its own results and
+        // searched too, instead of showing whatever else the fuzzy search dragged in.
+        if (hasArabic(term) && itunesList.length) {
+            const counts = new Map<string, number>();
+            for (const t of itunesList.slice(0, 14)) {
+                const a = String(t.artist || '').trim();
+                if (a) counts.set(a, (counts.get(a) || 0) + 1);
+            }
+            const best = [...counts.entries()].sort((x, y) => y[1] - x[1])[0];
+            if (best && best[0] && fold(best[0]) !== fold(term) && !forms.some((f) => fold(f) === fold(best[0]))) {
+                forms.push(best[0]);
+                const extra = await audiusSearch(best[0], 50).catch(() => [] as Track[]);
+                if (mine !== seq.current) return;
+                if (extra.length) { round.push({ ok: true, list: extra }); }
+            }
+        }
+
         let anyAudius = round.some((r) => r.ok);
         let pool: Track[] = [];
         for (const r of round) pool = pool.concat(r.list);
