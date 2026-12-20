@@ -1712,6 +1712,30 @@ export function App() {
         setFlash('المحادثة نزلت كملف نص');
     };
 
+    const exportAll = () => {
+        const all = convs.map((c) => ({
+            title: c.title || 'بدون عنوان',
+            pinned: !!c.pinned,
+            archived: !!c.archived,
+            messages: (c.msgs || []).map((m) => ({ who: m.role === 'user' ? 'أنا' : '𝐵𝑜𝑑𝑎', text: m.text, why: m.reasoning || '' })),
+        }));
+        if (!all.length) { setFlash('مفيش محادثات تتصدّر'); return; }
+        const body = all.map((c) => {
+            const lines = c.messages.map((m) => m.who + ': ' + m.text + (m.why ? '\n[تفكير] ' + m.why : ''));
+            return '=== ' + c.title + (c.pinned ? ' (مثبتة)' : '') + (c.archived ? ' (مؤرشفة)' : '') + ' ===\n' + lines.join('\n\n');
+        }).join('\n\n\n');
+        const blob = new Blob(['\ufeff' + body], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'boda-all-chats.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+        setFlash('كل المحادثات نزلت في ملف واحد');
+    };
+
     const forceUpdateReload = async () => {
         try {
             if (navigator.serviceWorker) {
@@ -2533,7 +2557,7 @@ export function App() {
                     <div className="field">
                         <p className="label">محادثاتك</p>
                         <div className="seg">
-                            <button type="button" className="seg-b" onClick={exportChat}>صدّر كل المحادثات</button>
+                            <button type="button" className="seg-b" onClick={exportAll}>صدّر كل المحادثات</button>
                             <button type="button" className="seg-b" onClick={() => { setConvs([]); saveConvs([]); setMsgs([]); saveHistory([]); setFlash('اتمسحت كل المحادثات من جهازك'); }}>امسح كل المحادثات</button>
                         </div>
                         <p className="label" style={{ marginTop: 12 }}>الاحتفاظ بالمحادثات</p>
