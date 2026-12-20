@@ -2,7 +2,7 @@ import React from 'react';
 
 // Bumped with public/version.json on every release. A mismatch means a newer build exists.
 const BUILD_ID = '2026-12-18-2045';
-import { ask, askStream, describeImage, type Msg, setExtra } from './providers';
+import { ask, askStream, describeImage, routeAsk, type Msg, setExtra } from './providers';
 import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveConvs, saveHistory, saveSettings, type Conv, type Settings } from './memory';
 import { ar, countLabel, dirOf, iso } from './bidi';
 import { MARK_SVG } from './logo';
@@ -1024,7 +1024,7 @@ export function App() {
         // written in a second call. Nothing here is canned text.
         const thinkTurn: Msg[] = base.concat([{
             role: 'user' as const,
-            text: 'فكّر في سطر واحد قصير، ٢٥ كلمة بحد أقصى: إيه أهم حاجة لازم تراعيها في الرد على السؤال ده. اكتبه بالعربي المصري البسيط، ومتكتبش الرد نفسه.',
+            text: 'فكّر بصوت مسموع في ٣ خطوات قصيرة، كل خطوة في سطر لوحدها وبتبدأ برقم: ١) إيه المطلوب بالظبط، ٢) إيه اللي هعمله، ٣) إيه اللي لازم أراعيه. عربي مصري بسيط، ومتكتبش الرد نفسه.',
         }]);
         const fast = settingsRef.current.model === 'flash';
         setThinkLive('');
@@ -1038,7 +1038,7 @@ export function App() {
                     why = soFar;
                     if (!answerBegan) setThinkLive(soFar);
                 }).then((a) => a.text.trim()).catch(() => ''),
-                new Promise<string>((res) => window.setTimeout(() => res(''), 9000)),
+                new Promise<string>((res) => window.setTimeout(() => res(''), 6000)),
             ])
             : Promise.resolve('');
         // With the voice on, the answer is written and spoken at the same time: the words appear
@@ -1067,10 +1067,10 @@ export function App() {
         };
         // The answer starts as soon as the first pass is done, and a first pass that hangs is cut
         // off by the timer above, so the reply always lands.
-        const answer = thinkP.then(() => (mode === 'direct'
-            ? askStream(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }, liveFeed)
-                .catch(() => ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }))
-            : ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang })));
+        // Every mode streams now: auto decides the search question first, then paints the words
+        // as they are written instead of waiting for the last one.
+        const answer = thinkP.then(() => routeAsk(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang }, liveFeed)
+            .catch(() => ask(base, { mode, preferred: settings.preferred, lang: settingsRef.current.lang })));
         // A reasoning pass that lands after the answer is still attached to it, above it.
         thinkP.then((w) => {
             if (!w) return;
@@ -1533,7 +1533,7 @@ export function App() {
         setArtBusy(true);
         const turn: Msg[] = [{
             role: 'user' as const,
-            text: 'دي القطعة الحالية:\n```' + art.lang + '\n' + art.code + '\n```\n\nعدّلها كده: ' + instruction + '\n\nرجّع القطعة كاملة بعد التعديل في بلوك كود واحد بس، من غير أي كلام تاني.',
+            text: 'دي القط��ة الحالية:\n```' + art.lang + '\n' + art.code + '\n```\n\nعدّلها كده: ' + instruction + '\n\nرجّع القطعة كاملة بعد التعديل في بلوك كود واحد بس، من غير أي كلام تاني.',
         }];
         ask(turn, { mode: 'direct', preferred: settings.preferred })
             .then((a) => {
@@ -1790,7 +1790,7 @@ export function App() {
                                 {m.reasoning && (
                                     <details className="reason">
                                         <summary>{iso('خطوات التفكير')}</summary>
-                                        <p className="reason-body">{iso(m.reasoning)}</p>
+                                        <p className="reason-body" style={{ whiteSpace: 'pre-line' }}>{iso(m.reasoning)}</p>
                                     </details>
                                 )}
                                 {m.role === 'assistant'
@@ -1856,7 +1856,7 @@ export function App() {
                             <div className="bubble">
                                 <details className="reason live" open>
                                     <summary>{iso('بيفكر…')}</summary>
-                                    <p className="reason-body">{iso(thinkLive)}</p>
+                                    <p className="reason-body" style={{ whiteSpace: 'pre-line' }}>{iso(thinkLive)}</p>
                                 </details>
                             </div>
                         </div>
