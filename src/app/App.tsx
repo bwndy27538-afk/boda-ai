@@ -16,7 +16,7 @@ import MusicSection from './music';
 import { readCsv, readPdf, readXlsx } from './files';
 import { Highlighted, CodeArea } from './highlight';
 import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence, parseCopyBlock, plainOf, CopyBox } from './widgets';
-import { partsOf, codeBoxes } from './markup';
+import { partsOf, codeBoxes, isCodeLabel, arNum } from './markup';
 import { VoiceNote } from './voicenote';
 import { ACTION_LANG, ActionCard, parseAction, runAction, type ActionCtx } from './actions';
 import Gallery from './Gallery';
@@ -112,6 +112,20 @@ export function saveTextFile(name: string, text: string) {
 
 function RichText({ text, onCopy, fileName, actCtx, acted }: { text: string; onCopy: (t: string, l: string) => void; fileName?: string; actCtx?: ActionCtx; acted?: (id: string) => boolean }) {
     const parts: { code?: string; lang?: string; label?: string; text?: string }[] = partsOf(text);
+    // Code boxes are numbered across the whole message: three copy:python boxes are one script
+    // in three parts, whichever way the model labelled them.
+    const codeMarks = new Map<number, { label: string; code: boolean }>();
+    {
+        const codeParts = parts
+            .map((p, k) => ({ p, k }))
+            .filter((x) => x.p.code !== undefined && String(x.p.lang || '').split(':')[0] === 'copy'
+                && isCodeLabel(parseCopyBlock(x.p.lang || '', x.p.code || '').label));
+        codeParts.forEach((x, n) => {
+            const base = parseCopyBlock(x.p.lang || '', x.p.code || '').label;
+            const label = codeParts.length > 1 ? base + ' · الجزء ' + arNum(n + 1) + ' من ' + arNum(codeParts.length) : base;
+            codeMarks.set(x.k, { label, code: true });
+        });
+    }
     let biggest = -1;
     let biggestLen = -1;
     parts.forEach((p, i) => { if (p.code !== undefined && (p.code || '').length > biggestLen) { biggestLen = (p.code || '').length; biggest = i; } });
@@ -120,7 +134,8 @@ function RichText({ text, onCopy, fileName, actCtx, acted }: { text: string; onC
             <WidgetBlock key={i} spec={parseWidget(part.code || '')} fallback={part.code || ''} />
         ) : part.code !== undefined && part.lang.split(':')[0] === 'copy' ? (() => {
             const box = parseCopyBlock(part.lang, part.code || '');
-            return <CopyBox key={i} label={box.label} body={box.body} onCopy={onCopy} />;
+            const mark = codeMarks.get(i);
+            return <CopyBox key={i} label={mark ? mark.label : box.label} body={box.body} onCopy={onCopy} code={!!(mark && mark.code)} />;
         })() : part.code !== undefined && part.lang === ACTION_LANG ? (
             <ActionCard key={i} spec={parseAction(part.code || '')} raw={part.code || ''} ctx={actCtx as ActionCtx} done={!!(acted && acted(part.code || ''))} />
         ) : part.code !== undefined && part.lang.split(':')[0] === 'voice' ? (
