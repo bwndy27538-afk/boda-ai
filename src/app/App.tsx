@@ -2261,7 +2261,7 @@ export function App() {
                         <div className="chips-row" role="toolbar" aria-label="أدوات الكتابة">
                             <button type="button" className={'tg think-pill' + (level === 'instant' ? ' on' : '')} onClick={cycleThink} aria-label="مستوى التفكير">
                                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z" strokeLinejoin="round" /></svg>
-                                <span>{THINK_LABEL[think]}</span>
+                                <span>{THINK_LABEL[level]}</span>
                             </button>
                             <button type="button" className="tg model-pill" onClick={() => setModelOpen(true)} aria-label="اختار الموديل">
                                 <span className="model-name">{iso(modelById(settings.model).name)}</span>
