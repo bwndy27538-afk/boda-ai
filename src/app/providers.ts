@@ -436,22 +436,17 @@ async function groundedAnswer(question: string, sources: Passage[], lang: string
 // three pages is not enough to stand behind an answer.
 async function widen(question: string, first: Passage[]): Promise<Passage[]> {
     const plain = question.replace(/[؟?!]/g, ' ').replace(/\s+/g, ' ').trim();
-    const year = String(new Date().getFullYear());
-    // Three phrasings at once: the plain question with the year, the same question asked as a
-    // fact to verify, and the English wording of it. They cost nothing extra in wall time
-    // because they run together, and between them they fill a fifteen-source answer.
-    const variants = [plain + ' ' + year, plain + ' ' + year + ' تقرير أرقام', plain + ' facts ' + year];
-    const lists = await Promise.all(variants.map((v) => searchWeb(v).catch(() => [] as Passage[])));
+    // One extra phrasing, asked after the first search rather than beside it: three at once made
+    // the free search throttle and answer with fewer pages, which is the opposite of the point.
+    const extra = await searchWeb(plain + ' ' + new Date().getFullYear()).catch(() => [] as Passage[]);
     const seen = new Set(first.map((p) => String(p.url || '').trim()));
     const out = first.slice();
-    for (const list of lists) {
-        for (const p of list) {
-            const u = String(p.url || '').trim();
-            if (!u || seen.has(u)) continue;
-            seen.add(u);
-            out.push(p);
-            if (out.length >= 20) return out;
-        }
+    for (const p of extra) {
+        const u = String(p.url || '').trim();
+        if (!u || seen.has(u)) continue;
+        seen.add(u);
+        out.push(p);
+        if (out.length >= 15) break;
     }
     return out;
 }
