@@ -66,7 +66,9 @@ async function audiusUserTop(userId: string, limit = 50): Promise<Track[]> {
 }
 
 async function itunesSearch(q: string, limit = 40): Promise<Track[]> {
-    const res = await fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&entity=song&limit=' + limit);
+    // The Egyptian store first: an Egyptian artist's catalogue is not in the US store, so a
+    // search without a country came back empty and the grid filled up with strangers.
+    const res = await fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&entity=song&limit=' + limit + '&country=EG');
     if (!res.ok) throw new Error('itunes ' + res.status);
     const json = await res.json();
     const list: any[] = Array.isArray(json && json.results) ? json.results : [];
