@@ -23,22 +23,31 @@ self.onmessage = function (e) {
   var A = [c, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none];
   var mk = function (body) { return Function.apply(null, P.concat(['"use strict";' + body])); };
   var code = String(e.data.code || '');
-  var done = function (r) {
-    if (r && typeof r.then === 'function') {
-      r.then(function (v) { post('ret', fmt(v)); }, function (x) { post('err', String((x && x.message) || x)); });
-    } else {
-      post('ret', r === undefined ? 'undefined' : fmt(r));
-    }
-  };
-  var fail = function (x) { post('err', String((x && x.name ? x.name + ': ' : '') + ((x && x.message) || x))); };
-  // A bare expression is what most people type, so it is tried as one first: the value it
-  // evaluates to becomes the result. Anything that is not an expression runs as statements.
+  var isExpr = false;
   var expr = null;
-  try { expr = mk('return (' + code + ');'); } catch (_) { expr = null; }
+  try { expr = mk('return (' + code + ');'); isExpr = true; } catch (_) { expr = null; isExpr = false; }
+  // A value worth showing: an expression's result, or the value the code returns. A snippet
+  // that ends in a statement has no result, and showing an empty 'undefined' row for it would
+  // read as a bug, so nothing is posted and the console lines stand alone.
+  var lastExpr = function () {
+    var lines = code.replace(/\s+$/, '').split('\n');
+    var last = String(lines[lines.length - 1] || '').trim().replace(/;\s*$/, '');
+    if (!last) return undefined;
+    if (/^(const|let|var|if|for|while|do|switch|try|catch|finally|function|class|return|throw|import|export|\}|\{)/.test(last)) return undefined;
+    if (/[{(,=&|?:+\-*/]$/.test(last)) return undefined;
+    try { return mk(lines.slice(0, -1).join('\n') + '\nreturn (' + last + ');').apply(null, A); } catch (_) { return undefined; }
+  };
   try {
-    if (expr) { done(expr.apply(null, A)); return; }
-    done(mk(code).apply(null, A));
-  } catch (x) { fail(x); }
+    var out = isExpr ? expr.apply(null, A) : mk(code).apply(null, A);
+    if (out === undefined && !isExpr) out = lastExpr();
+    if (out === undefined) { post('done', ''); }
+    else if (out && typeof out.then === 'function') {
+      out.then(function (v) { if (v === undefined) post('done', ''); else post('ret', fmt(v)); },
+               function (x) { post('err', String((x && x.message) || x)); });
+    } else { post('ret', fmt(out)); }
+  } catch (x) {
+    post('err', String((x && x.name ? x.name + ': ' : '') + ((x && x.message) || x)));
+  }
 };
 `;
 
@@ -69,6 +78,7 @@ export function runCode(code: string, timeoutMs: number, onEvent: (e: RunEvent) 
         }, timeoutMs);
         worker.onmessage = (ev: MessageEvent) => {
             const d = (ev.data || {}) as { t?: string; a?: string };
+            if (d.t === 'done') { finish('', ''); return; }
             const kind = (d.t === 'ret' || d.t === 'err' || d.t === 'warn' ? d.t : 'log') as RunEvent['kind'];
             onEvent({ kind, text: String(d.a == null ? '' : d.a) });
             if (kind === 'ret' || kind === 'err') finish('', '');
