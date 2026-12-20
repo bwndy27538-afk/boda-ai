@@ -326,6 +326,16 @@ export function App() {
     const [instOpen, setInstOpen] = React.useState(false);
     const [copyModal, setCopyModal] = React.useState('');
     const [think, setThink] = React.useState<boolean>(() => loadSettings().think);
+    // Thinking levels, the same ladder the reference app shows: instant at the top, then deeper.
+    const LEVELS = ['instant', 'low', 'medium', 'high', 'max'] as const;
+    const THINK_LABEL: Record<string, string> = { instant: 'فوري', low: 'منخفض', medium: 'متوسط', high: 'عالي', max: 'أقصى' };
+    const [level, setLevel] = React.useState<string>(() => (loadSettings().think ? 'medium' : 'instant'));
+    const cycleThink = () => {
+        const i = LEVELS.indexOf(level as (typeof LEVELS)[number]);
+        const next = LEVELS[(i + 1) % LEVELS.length];
+        setLevel(next);
+        setThink(next !== 'instant');
+    };
     const [forceSearch, setForceSearch] = React.useState<boolean>(() => loadSettings().search);
     const [convs, setConvs] = React.useState<Conv[]>(() => loadConvs());
     const [currentId, setCurrentId] = React.useState<string>(() => {
@@ -1999,15 +2009,18 @@ export function App() {
             </div>
         )}
 
-        <header className="top">
-            <div className="brand">
-                <Mark size={44} />
-                <div className="brand-txt">
-                    <h1>𝐵𝑜𝑑𝑎</h1>
-                    <p>مساعد عربي بيبحث ويجيب المصادر</p>
-                </div>
-            </div>
-            <div className="top-actions">
+        <header className="top chattop">
+            <button type="button" className="icon-btn" onClick={() => setSideOpen(true)} aria-label="رجوع للمحادثات">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true"><path d="M15 5l-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            <button type="button" className="chattitle" onClick={() => setTab('hist')} aria-label="اسم المحادثة">
+                <span className="chattitle-txt">{iso((convs.find((c) => c.id === currentId) || { title: 'محادثة جديدة' }).title || 'محادثة جديدة')}</span>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            <button type="button" className="icon-btn" onClick={() => { const last = msgs[msgs.length - 1]; if (last) shareAsImage(last.text); }} aria-label="مشاركة">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 16V4M8 8l4-4 4 4" strokeLinecap="round" strokeLinejoin="round" /><path d="M5 14v4.4A1.6 1.6 0 0 0 6.6 20h10.8A1.6 1.6 0 0 0 19 18.4V14" strokeLinecap="round" /></svg>
+            </button>
+            <div className="top-actions" hidden>
             <button type="button" className={'icon-btn' + (musicOpen ? ' on' : '')} onClick={() => { setMusicOpen((v) => !v); setGalleryOpen(false); setTool(''); }} aria-label="أغاني">
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                     <circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" strokeWidth="1.7" />
@@ -2246,6 +2259,10 @@ export function App() {
                             sideways instead of being squeezed into the mic, which is what made
                             them collide on his phone. */}
                         <div className="chips-row" role="toolbar" aria-label="أدوات الكتابة">
+                            <button type="button" className={'tg think-pill' + (level === 'instant' ? ' on' : '')} onClick={cycleThink} aria-label="مستوى التفكير">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z" strokeLinejoin="round" /></svg>
+                                <span>{THINK_LABEL[think]}</span>
+                            </button>
                             <button type="button" className="tg model-pill" onClick={() => setModelOpen(true)} aria-label="اختار الموديل">
                                 <span className="model-name">{iso(modelById(settings.model).name)}</span>
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
@@ -2362,9 +2379,15 @@ export function App() {
         </section>
         )}
 
+        {msgs.length > 3 && (
+            <button type="button" className="jumpnew" onClick={() => { const b = boxRef.current; if (b) b.scrollTop = b.scrollHeight; }} aria-label="روح لآخر رسالة">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 10l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+        )}
+
         {!musicOpen && !tool && (
         <footer className="foot">
-            <span>مفيش دفع، مفيش حساب، ومفيش حاجة من كلامك بتتخزن عندنا.</span>
+            <span>بمراسلتك 𝐵𝑜𝑑𝑎، كلامك بيتخزن على جهازك بس. مفيش حساب، ومفيش دفع، ومفيش حاجة بتتبعت لغيرك.</span>
             <a className="foot-contact" href="https://wa.me/201147736503?text=%D8%AC%D8%A7%D9%8A%D9%84%D9%83%20%D9%85%D9%86%20%F0%9D%90%B5%F0%9D%91%9C%F0%9D%91%91%F0%9D%91%8E%20%F0%9D%91%8A%20%D9%82%D9%84%D8%A8%D9%8A" target="_blank" rel="noreferrer">{iso('تواصل مع المطوّر')}</a>
         </footer>
         )}
