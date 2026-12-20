@@ -2401,6 +2401,7 @@ export function App() {
                         <button type="button" className="icon-btn" onClick={() => setPanel(false)} aria-label="اقفل">✕</button>
                     </div>
 
+                    <h3 className="label" style={{ margin: '4px 0 10px', fontSize: 15 }}>عام</h3>
                     <div className="field contact-field">
                         <p className="label">تواصل مع المطوّر</p>
                         <a className="contact-btn" href="https://wa.me/201147736503?text=%D8%AC%D8%A7%D9%8A%D9%84%D9%83%20%D9%85%D9%86%20%F0%9D%90%B5%F0%9D%91%9C%F0%9D%91%91%F0%9D%91%8E%20%F0%9D%91%8A%20%D9%82%D9%84%D8%A8%D9%8A" target="_blank" rel="noreferrer">
@@ -2498,6 +2499,7 @@ export function App() {
                         <p className="hint">{iso('الأسلوب والذاكرة والتعليمات بيتحفظوا على جهازك، وبيتبعتوا مع كل سؤال، ومش بيروحوا لأي مكان تاني.')}</p>
                     </div>
 
+                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>التخصيص</h3>
                     <div className="field">
                         <p className="label">درجة اللون</p>
                         <div className="seg">
@@ -2525,6 +2527,40 @@ export function App() {
                             ))}
                         </div>
                         <p className="hint">{iso('الإجابة بتتكتب باللغة اللي تختارها، مهما كانت لغة سؤالك.')}</p>
+                    </div>
+
+                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>التحكم في البيانات</h3>
+                    <div className="field">
+                        <p className="label">محادثاتك</p>
+                        <div className="seg">
+                            <button type="button" className="seg-b" onClick={exportChat}>صدّر كل المحادثات</button>
+                            <button type="button" className="seg-b" onClick={() => { setConvs([]); saveConvs([]); setMsgs([]); saveHistory([]); setFlash('اتمسحت كل المحادثات من جهازك'); }}>امسح كل المحادثات</button>
+                        </div>
+                        <p className="label" style={{ marginTop: 12 }}>الاحتفاظ بالمحادثات</p>
+                        <div className="seg">
+                            <button type="button" className={'seg-b' + (settings.keepHistory !== false ? ' on' : '')}
+                                onClick={() => setSettings({ ...settings, keepHistory: true })}>احتفظ بيها</button>
+                            <button type="button" className={'seg-b' + (settings.keepHistory === false ? ' on' : '')}
+                                onClick={() => { setSettings({ ...settings, keepHistory: false }); setConvs([]); saveConvs([]); setFlash('مش هحفظ محادثات بعد كده'); }}>متحفظهاش</button>
+                        </div>
+                        <p className="hint">{iso('كل حاجة على جهازك: مفيش حساب ومفيش نسخة عند حد. لو مسحت المحادثات مش هترجع.')}</p>
+                    </div>
+
+                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>الأمان</h3>
+                    <div className="field">
+                        <p className="label">الجلسات</p>
+                        <p className="hint">{iso('مفيش جلسات على أي جهاز تاني، لأن مفيش حساب أصلًا. اللي بيفتح التطبيق على جهازك بيلاقي محادثاتك، وغيره لأ.')}</p>
+                        <button type="button" className="ghost wide" onClick={() => { try { localStorage.clear(); } catch (e) { /* refused */ } location.reload(); }}>امسح كل حاجة من الجهاز ده</button>
+                    </div>
+
+                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>عن التطبيق</h3>
+                    <div className="field">
+                        <p className="label">الإصدار</p>
+                        <p className="hint">{iso('𝐵𝑜𝑑𝑎 — النسخة اللي على جهازك بتتحدّث لوحدها.')}</p>
+                        <div className="seg" style={{ marginTop: 8 }}>
+                            <button type="button" className="seg-b" onClick={() => setFlash('الصفحة بتتحدّث لوحدها لما يكون فيه جديد')}>الشروط</button>
+                            <button type="button" className="seg-b" onClick={() => setFlash('محادثاتك على جهازك، ومفيش حساب ومفيش تتبّع')}>الخصوصية</button>
+                        </div>
                     </div>
 
                     <div className="field">

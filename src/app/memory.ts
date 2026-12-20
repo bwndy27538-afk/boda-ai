@@ -107,6 +107,7 @@ export type Settings = {
     length: 'short' | 'mid' | 'long';
     speed: number;
     style: 'default' | 'short' | 'detailed' | 'friendly' | 'formal' | 'code';
+    keepHistory: boolean;
     memory: string;
     custom: string;
 };
@@ -115,7 +116,7 @@ export const DEFAULT_SETTINGS: Settings = {
     voice: 'ar-EG-SalmaNeural - ar-EG (Female)', voiceMode: false, model: 'extra',
     accent: 'blood', size: 'm', lang: 'ar', enterSend: true, sound: false, haptics: true,
     name: '', tone: 'slang', length: 'mid', speed: 1,
-    style: 'default', memory: '', custom: '',
+    style: 'default', memory: '', custom: '', keepHistory: true,
 };
 
 export function loadSettings(): Settings {
