@@ -1315,19 +1315,80 @@ export function App() {
         if (e.target) e.target.value = '';
         if (!f) return;
         if (/^image\//.test(f.type)) { takeImage(f); return; }
-        if (/^(text\/|application\/(json|xml))/.test(f.type) || /\.(txt|md|csv|json|log)$/i.test(f.name)) {
+        const ext = (f.name.split('.').pop() || '').toLowerCase();
+        if (ext === 'zip') { readZip(f); return; }
+        if (/^(text\/|application\/(json|xml|javascript|xhtml\+xml))/.test(f.type)
+            || /\.(txt|md|csv|json|log|html|htm|css|js|jsx|ts|tsx|py|java|c|cpp|h|cs|php|rb|go|rs|sql|yml|yaml|sh|xml|svg|ini|env)$/i.test(f.name)) {
             const r = new FileReader();
             r.onload = () => {
-                const txt = String(r.result || '').slice(0, 6000);
+                const txt = String(r.result || '').slice(0, 20000);
                 setDraft((d) => (d ? d + '\n' : '') + txt);
                 setPlusOpen(false);
-                setFlash('الملف اتحط في الخانة');
+                setFlash('الملف اتحط في الخانة (' + ar(Math.round(f.size / 1024)) + ' ك.ب)');
             };
             r.onerror = () => setErr('مقدرتش أقرا الملف ده.');
             r.readAsText(f);
             return;
         }
-        setErr('النوع ده لسه مش مدعوم. صورة أو ملف نصي.');
+        setErr('النوع ده لسه مش مدعوم. صورة أو ملف نصي أو ملف مضغوط.');
+    };
+    // A zip is opened and read here, in the page: the folder listing goes into the box first so
+    // he can see what is inside, then the text files themselves, each with its own name.
+    const readZip = async (f: File) => {
+        setFlash('بفك الملف المضغوط…');
+        try {
+            const buf = new Uint8Array(await f.arrayBuffer());
+            const dv = new DataView(buf.buffer);
+            let eocd = -1;
+            for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) {
+                if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+            }
+            if (eocd < 0) throw new Error('الملف مش مضغوط صح');
+            const count = dv.getUint16(eocd + 10, true);
+            let off = dv.getUint32(eocd + 16, true);
+            const items: { name: string; method: number; compSize: number; local: number }[] = [];
+            for (let k = 0; k < count && off + 46 <= buf.length; k++) {
+                if (dv.getUint32(off, true) !== 0x02014b50) break;
+                const nameLen = dv.getUint16(off + 28, true);
+                const extraLen = dv.getUint16(off + 30, true);
+                const commentLen = dv.getUint16(off + 32, true);
+                items.push({
+                    method: dv.getUint16(off + 10, true),
+                    compSize: dv.getUint32(off + 20, true),
+                    local: dv.getUint32(off + 42, true),
+                    name: new TextDecoder().decode(buf.slice(off + 46, off + 46 + nameLen)),
+                });
+                off += 46 + nameLen + extraLen + commentLen;
+            }
+            if (!items.length) throw new Error('الملف فاضي');
+            const textLike = /\.(txt|md|csv|json|html|htm|css|js|jsx|ts|tsx|py|java|c|cpp|h|cs|php|rb|go|rs|sql|yml|yaml|sh|xml|svg|ini|env)$/i;
+            const files = items.filter((it) => !it.name.endsWith('/'));
+            const read = files.filter((it) => textLike.test(it.name)).slice(0, 12);
+            let out = 'ملف مضغوط: ' + f.name + ' — فيه ' + ar(files.length) + ' ملف.\n';
+            out += 'المحتوى: ' + files.slice(0, 60).map((it) => it.name).join(' · ') + '\n\n';
+            for (const it of read) {
+                try {
+                    const nameLen = dv.getUint16(it.local + 26, true);
+                    const extraLen = dv.getUint16(it.local + 28, true);
+                    const start = it.local + 30 + nameLen + extraLen;
+                    const raw = buf.slice(start, start + it.compSize);
+                    let data: Uint8Array = raw;
+                    if (it.method === 8) {
+                        const ds = new DecompressionStream('deflate-raw');
+                        const stream = new Blob([raw]).stream().pipeThrough(ds);
+                        data = new Uint8Array(await new Response(stream).arrayBuffer());
+                    }
+                    const txt = new TextDecoder().decode(data).slice(0, 6000);
+                    out += '=== ' + it.name + ' ===\n' + txt + '\n\n';
+                } catch (e2) { out += '=== ' + it.name + ' === (مقدرتش أقراه)\n\n'; }
+                if (out.length > 18000) break;
+            }
+            setDraft((d) => (d ? d + '\n' : '') + out.slice(0, 20000));
+            setPlusOpen(false);
+            setFlash('اتفك: ' + ar(files.length) + ' ملف، و' + ar(read.length) + ' منهم اتحطوا في الخانة');
+        } catch (e) {
+            setErr('مقدرتش أفتح الملف المضغوط: ' + ((e as Error).message || ''));
+        }
     };
 
     const sendPicked = (dataUrl0: string, q: string) => {
