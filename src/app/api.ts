@@ -4,6 +4,27 @@ export const API = 'https://boda-ai-api.pages.dev';
 
 export type WebHit = { title: string; url: string; snippet: string; date?: string };
 
+// The second search lane: the app's own function, which reads news feeds and reference pages
+// itself and hands back up to fifteen links. It runs beside the first lane, not instead of it,
+// so a quiet minute on one never empties the answer.
+export const CORE = 'https://boda-ai.pages.dev';
+
+export async function searchCore(query: string): Promise<WebHit[]> {
+    try {
+        const r = await fetch(CORE + '/api/search?q=' + encodeURIComponent(String(query || '').slice(0, 300)), {
+            signal: AbortSignal.timeout(12000),
+        });
+        if (!r.ok) return [];
+        const d = await r.json();
+        const rows = d && Array.isArray(d.results) ? d.results : [];
+        return rows
+            .filter((x: any) => x && typeof x.url === 'string' && /^https?:\/\//.test(x.url))
+            .map((x: any) => ({ title: String(x.title || ''), url: String(x.url), snippet: String(x.snippet || ''), date: '' }));
+    } catch (e) {
+        return [];
+    }
+}
+
 async function post(path: string, body: unknown, timeoutMs: number): Promise<any> {
     const ctrl = new AbortController();
     const t = window.setTimeout(() => ctrl.abort(), timeoutMs);
@@ -34,33 +55,10 @@ export async function searchWorker(query: string): Promise<WebHit[]> {
 // Generation when there is no input picture, editing when there is one.
 export async function makeImage(prompt: string, image?: string): Promise<string> {
     const d = await post('/', { prompt, image, width: 768, height: 768 }, 90000);
-    if (d && d.ok && typeof d.image === 'string' && d.image.indexOf('data:image/') === 0) return d.image;
-    // The Worker's free image allowance can run out for the day. Generation has a keyless
-    // second route so pictures keep working until it resets; editing does not.
-    if (!image) {
-        const free = await freeImage(prompt);
-        if (free) return free;
+    if (!d || !d.ok || typeof d.image !== 'string' || d.image.indexOf('data:image/') !== 0) {
+        throw new Error('الصور مش شغالة دلوقتي');
     }
-    throw new Error('الصور مش شغالة دلوقتي');
-}
-
-async function freeImage(prompt: string): Promise<string | null> {
-    try {
-        const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt.slice(0, 900)) +
-            '?width=768&height=768&nologo=true&seed=' + Math.floor(Math.random() * 1e9);
-        const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
-        if (!r.ok) return null;
-        const blob = await r.blob();
-        if (!/^image\//.test(blob.type) || blob.size < 2000) return null;
-        return await new Promise<string>((resolve, reject) => {
-            const fr = new FileReader();
-            fr.onload = () => resolve(String(fr.result || ''));
-            fr.onerror = () => reject(new Error('read failed'));
-            fr.readAsDataURL(blob);
-        });
-    } catch (e) {
-        return null;
-    }
+    return d.image;
 }
 
 const ASK_IMAGE = /^(ارسم|ارسملي|اعمل|اعملي|صمم|صممي|ولّد|ولد|صورلي|هاتلي صورة|هاتلى صورة|عايز صورة|عاوز صورة)/;

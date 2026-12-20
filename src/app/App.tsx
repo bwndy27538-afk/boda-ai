@@ -2430,6 +2430,22 @@ export function App() {
                             ))}
                         </div>
                         <p className="hint">{iso('الاسم واللهجة والطول بيتحطوا في كل سؤال، فالإجابة تيجي على مقاسك. والسرعة بتتطبق على الصوت على طول.')}</p>
+                        <p className="label" style={{ marginTop: 14 }}>أسلوب الرد</p>
+                        <div className="seg">
+                            {([['default', 'زي ما هو'], ['short', 'قصير'], ['detailed', 'مفصّل'], ['friendly', 'ودود'], ['formal', 'رسمي'], ['code', 'كود']] as const).map(([id, name]) => (
+                                <button key={id} type="button" className={'seg-b' + (settings.style === id ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, style: id })}>{iso(name)}</button>
+                            ))}
+                        </div>
+                        <p className="label" style={{ marginTop: 14 }}>الذاكرة</p>
+                        <textarea className="side-search" rows={3} value={settings.memory}
+                            placeholder="اكتب هنا اللي عايز 𝐵𝑜𝑑𝑎 يفتكره عنك في كل محادثة: شغلك، مدينتك، طريقة اللي بتحبها."
+                            onChange={(e) => setSettings({ ...settings, memory: e.target.value.slice(0, 1200) })} />
+                        <p className="label" style={{ marginTop: 14 }}>تعليمات مخصصة</p>
+                        <textarea className="side-search" rows={3} value={settings.custom}
+                            placeholder="تعليمات تتنفذ في كل محادثة: رد بالعربي دايمًا، متستخدمش رموز، اشرح بمثال."
+                            onChange={(e) => setSettings({ ...settings, custom: e.target.value.slice(0, 1200) })} />
+                        <p className="hint">{iso('الأسلوب والذاكرة والتعليمات بيتحفظوا على جهازك، وبيتبعتوا مع كل سؤال، ومش بيروحوا لأي مكان تاني.')}</p>
                     </div>
 
                     <div className="field">

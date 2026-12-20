@@ -3,7 +3,7 @@
 // and the DuckDuckGo Instant Answer API. General web search (SearXNG, Google, Bing) sends no
 // CORS headers, so it cannot be used from a page like this one.
 
-import { API, searchWorker } from './api';
+import { API, searchCore, searchWorker, type WebHit } from './api';
 
 export type Passage = { title: string; url: string; text: string; publisher: string; date?: string; citation?: number };
 
@@ -347,7 +347,18 @@ function canonical(url: string): string {
 }
 
 async function primary(q: string): Promise<Passage[]> {
-    const rows = await searchWorker(q);
+    // Both lanes at once: the app's own function reads feeds and reference pages directly, and
+    // the older lane fills in whatever it misses. Between them a search answer has real depth.
+    const [a, b] = await Promise.all([searchWorker(q).catch(() => []), searchCore(q).catch(() => [])]);
+    const seen = new Set<string>();
+    const rows: WebHit[] = [];
+    for (const r of a.concat(b)) {
+        const u = String(r && r.url || '').trim();
+        if (!u || seen.has(u)) continue;
+        seen.add(u);
+        rows.push(r);
+        if (rows.length >= 24) break;
+    }
     return rows.map(r=>({title:r.title, url:r.url, text:strip(r.snippet).slice(0,820), date:r.date, publisher:domainOf(r.url)}));
 }
 function cleanText(text: string): string {

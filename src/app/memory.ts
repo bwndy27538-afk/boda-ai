@@ -106,12 +106,16 @@ export type Settings = {
     tone: 'slang' | 'formal';
     length: 'short' | 'mid' | 'long';
     speed: number;
+    style: 'default' | 'short' | 'detailed' | 'friendly' | 'formal' | 'code';
+    memory: string;
+    custom: string;
 };
 export const DEFAULT_SETTINGS: Settings = {
     mode: 'auto', preferred: 'auto', think: false, search: false, look: 'blood',
     voice: 'ar-EG-SalmaNeural - ar-EG (Female)', voiceMode: false, model: 'extra',
     accent: 'blood', size: 'm', lang: 'ar', enterSend: true, sound: false, haptics: true,
     name: '', tone: 'slang', length: 'mid', speed: 1,
+    style: 'default', memory: '', custom: '',
 };
 
 export function loadSettings(): Settings {

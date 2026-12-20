@@ -156,6 +156,33 @@ function fileRule(messages: Msg[]): string {
     return out;
 }
 
+// How he wants it written, what it should remember about him, and anything he set once for every
+// conversation. Read from the same saved settings the picker writes, so nothing needs rewiring.
+const STYLE_LINE: Record<string, string> = {
+    default: '',
+    short: 'اكتب قصير: الفكرة في سطرين أو تلاتة، من غير مقدمات.',
+    detailed: 'اكتب مفصّل: فقرات قصيرة تغطي التفاصيل المهمة، مع أمثلة لو تفيد.',
+    friendly: 'اكتب بأسلوب ودود وقريب، عامية مصرية خفيفة، زي صاحب بيساعد صاحبه.',
+    formal: 'اكتب بأسلوب مهني رسمي، فصحى واضحة ومن غير عامية.',
+    code: 'لو الرد فيه كود، حط الكود كامل في بلوك كود واحد، وشرح قصير بعده.',
+};
+
+function personal(): string {
+    let out = '';
+    try {
+        const raw = window.localStorage.getItem('boda_settings_v1');
+        const v = raw ? JSON.parse(raw) : null;
+        if (!v) return '';
+        const style = STYLE_LINE[String(v.style || 'default')] || '';
+        if (style) out += '\n' + style;
+        const mem = String(v.memory || '').trim();
+        if (mem) out += '\nحاجات مهمة عنه، خدها في اعتبارك في كل رد: ' + mem.slice(0, 1200);
+        const custom = String(v.custom || '').trim();
+        if (custom) out += '\nتعليمات ثابتة هو طالبها في كل محادثة: ' + custom.slice(0, 1200);
+    } catch (e) { /* no storage, no preferences */ }
+    return out;
+}
+
 const DIRECT_SYSTEM = [
     IDENTITY_RULE,
     'أنت مساعد عربي. السؤال ده سؤال عادي، جاوب من معرفتك العامة.',
@@ -325,7 +352,7 @@ async function callOne(p: Provider, messages: Msg[], context: string, hasSources
         } else if (lookup) {
             sys = SYSTEM + '\n\nمفيش مصادر متاحة لهذا السؤال، فاكتب «البحث مجابش إجابة واضحة» وسطر واحد يقول إيه الناقص.';
         } else {
-            sys = DIRECT_SYSTEM + fileRule(messages);
+            sys = DIRECT_SYSTEM + personal() + fileRule(messages);
         }
         if (EXTRA) sys += '\n' + EXTRA;
         if (lang === 'en') sys += '\nاكتب الرد كله بالإنجليزي.';
@@ -503,7 +530,7 @@ export async function askStream(
     const ctrls = new Map<string, AbortController>();
     const payloadFor = (p: Provider) => ({
         model: p.model,
-        messages: [{ role: 'system', content: DIRECT_SYSTEM + fileRule(messages) + (EXTRA ? '\n' + EXTRA : '') + (lang === 'ar' ? '\nاكتب الرد كله بالعربي.' : lang === 'en' ? '\nاكتب الرد كله بالإنجليزي.' : '') }]
+        messages: [{ role: 'system', content: DIRECT_SYSTEM + personal() + fileRule(messages) + (EXTRA ? '\n' + EXTRA : '') + (lang === 'ar' ? '\nاكتب الرد كله بالعربي.' : lang === 'en' ? '\nاكتب الرد كله بالإنجليزي.' : '') }]
             .concat(wireMessages(messages)),
         max_tokens: p.maxTokens,
         temperature: 0.25,
