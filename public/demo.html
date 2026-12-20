@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>𝐵𝑜𝑑𝑎 — الفيديو</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; background:#0d0407; color:#f3e9ec; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 28px 18px 56px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: .3px; }
+  p.lead { margin: 0 0 22px; color:#c9b6bc; font-size: 15px; line-height: 1.7; }
+  .card { background:#160a0e; border:1px solid #3a1620; border-radius:16px; padding:14px; }
+  video { width:100%; height:auto; border-radius:12px; display:block; background:#000; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  a.btn { display:inline-block; padding:12px 18px; border-radius:12px; text-decoration:none; font-weight:600; font-size:15px; }
+  a.primary { background:#c2183c; color:#fff; }
+  a.ghost { background:#221016; color:#f3e9ec; border:1px solid #3a1620; }
+  .note { margin-top:18px; color:#9b848b; font-size:13px; line-height:1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>𝐵𝑜𝑑𝑎</h1>
+  <p class="lead">فيديو قصير بيوري التطبيق وهو شغال: سؤال وجواب، كود، أغاني، صور، ترجمة، وصوت.</p>
+  <div class="card">
+    <video controls playsinline preload="metadata" src="boda-v2.mp4"></video>
+  </div>
+  <div class="row">
+    <a class="btn primary" href="boda-ai.apk" download>نزّل التطبيق (APK)</a>
+    <a class="btn ghost" href="./">افتح 𝐵𝑜𝑑𝑎</a>
+  </div>
+  <p class="note">الفيديو من شاشة الموبايل مباشرة. الأغاني في الفيديو بتشتغل من كتالوج عام، واللي بيظهر على الكارت اسم الفنان اللي الملف منسوب له.</p>
+</div>
+</body>
+</html>
