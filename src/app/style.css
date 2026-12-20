@@ -1409,3 +1409,10 @@ body {
     background: rgba(28, 20, 24, .96); color: var(--ink);
     border: 1px solid var(--line-2); box-shadow: 0 10px 24px rgba(0, 0, 0, .5);
 }
+/* the sections bar lives in the Category tab now; the chat screen keeps the reference layout */
+.secbar { display: none; }
+.think-pill { white-space: nowrap; min-width: auto; }
+.think-pill span { display: inline; }
+.jumpnew { bottom: 214px; right: 14px; }
+.chattop { direction: ltr; }
+.chattop .chattitle { direction: rtl; }

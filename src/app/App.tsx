@@ -2010,15 +2010,15 @@ export function App() {
         )}
 
         <header className="top chattop">
-            <button type="button" className="icon-btn" onClick={() => setSideOpen(true)} aria-label="رجوع للمحادثات">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true"><path d="M15 5l-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <button type="button" className="icon-btn" onClick={() => { const last = msgs[msgs.length - 1]; if (last) shareAsImage(last.text); }} aria-label="مشاركة">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 16V4M8 8l4-4 4 4" strokeLinecap="round" strokeLinejoin="round" /><path d="M5 14v4.4A1.6 1.6 0 0 0 6.6 20h10.8A1.6 1.6 0 0 0 19 18.4V14" strokeLinecap="round" /></svg>
             </button>
             <button type="button" className="chattitle" onClick={() => setTab('hist')} aria-label="اسم المحادثة">
                 <span className="chattitle-txt">{iso((convs.find((c) => c.id === currentId) || { title: 'محادثة جديدة' }).title || 'محادثة جديدة')}</span>
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
-            <button type="button" className="icon-btn" onClick={() => { const last = msgs[msgs.length - 1]; if (last) shareAsImage(last.text); }} aria-label="مشاركة">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 16V4M8 8l4-4 4 4" strokeLinecap="round" strokeLinejoin="round" /><path d="M5 14v4.4A1.6 1.6 0 0 0 6.6 20h10.8A1.6 1.6 0 0 0 19 18.4V14" strokeLinecap="round" /></svg>
+            <button type="button" className="icon-btn" onClick={() => setSideOpen(true)} aria-label="رجوع للمحادثات">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true"><path d="M15 5l-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
             <div className="top-actions" hidden>
             <button type="button" className={'icon-btn' + (musicOpen ? ' on' : '')} onClick={() => { setMusicOpen((v) => !v); setGalleryOpen(false); setTool(''); }} aria-label="أغاني">
