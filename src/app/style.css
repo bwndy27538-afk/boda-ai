@@ -1438,3 +1438,5 @@ body {
 .caprow-txt strong { font-size: 14.5px; font-weight: 600; }
 .caprow-txt small { font-size: 11.5px; color: #9a868f; line-height: 1.5; }
 .caprow-state { font-size: 11.5px; color: #8b7880; flex: none; }
+
+.txt-b { font-weight: 700; color: #fff; }

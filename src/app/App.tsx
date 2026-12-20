@@ -74,6 +74,22 @@ function renderBrand(line: string): React.ReactNode {
     return out;
 }
 
+// A section title set between two asterisks comes out as a real heading, the way the reference
+// app separates its steps. Nothing else is interpreted: the words stay the words.
+function boldParts(text: string): { t: string; bold: boolean }[] {
+    const out: { t: string; bold: boolean }[] = [];
+    const re = /\*\*([^*]+)\*\*/g;
+    let last = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+        if (m.index > last) out.push({ t: text.slice(last, m.index), bold: false });
+        out.push({ t: m[1], bold: true });
+        last = m.index + m[0].length;
+    }
+    if (last < text.length) out.push({ t: text.slice(last), bold: false });
+    return out;
+}
+
 function TextLines({ text }: { text: string }) {
     const lines = String(text || '').split('\n');
     return <>
@@ -83,7 +99,7 @@ function TextLines({ text }: { text: string }) {
             return (
                 <span className="txt" key={i} dir={d}
                     style={{ display: 'block', textAlign: d === 'ltr' ? 'left' : 'right' }}>
-                    {renderBrand(d === 'ltr' ? line : iso(line))}
+                    {boldParts(d === 'ltr' ? line : iso(line)).map((seg, k) => (seg.bold ? <strong key={k} className="txt-b">{seg.t}</strong> : <React.Fragment key={k}>{seg.t}</React.Fragment>))}
                 </span>
             );
         })}
