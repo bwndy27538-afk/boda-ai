@@ -22,20 +22,24 @@ self.onmessage = function (e) {
     'window','document','localStorage','sessionStorage','navigator','postMessage','open'];
   var A = [c, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none];
   var mk = function (body) { return Function.apply(null, P.concat(['"use strict";' + body])); };
+  var NL = String.fromCharCode(10);
   var code = String(e.data.code || '');
   var isExpr = false;
   var expr = null;
   try { expr = mk('return (' + code + ');'); isExpr = true; } catch (_) { expr = null; isExpr = false; }
-  // A value worth showing: an expression's result, or the value the code returns. A snippet
-  // that ends in a statement has no result, and showing an empty 'undefined' row for it would
-  // read as a bug, so nothing is posted and the console lines stand alone.
+  // A value worth showing: an expression's result, or the value the code returns. A snippet that
+  // ends in a statement has no result, and an empty 'undefined' row reads as a bug, so the console
+  // lines stand alone and no value row is posted.
+  var BANNED = ['const ','let ','var ','if ','for ','while ','do ','switch ','try ','catch ','finally ',
+    'function ','class ','return ','throw ','import ','export ','{','}'];
+  var TAIL = '{},=&|?:+-*/';
   var lastExpr = function () {
-    var lines = code.replace(/\s+$/, '').split('\n');
-    var last = String(lines[lines.length - 1] || '').trim().replace(/;\s*$/, '');
+    var lines = code.trimEnd().split(NL);
+    var last = String(lines[lines.length - 1] || '').trim().replace(/;+$/, '');
     if (!last) return undefined;
-    if (/^(const|let|var|if|for|while|do|switch|try|catch|finally|function|class|return|throw|import|export|\}|\{)/.test(last)) return undefined;
-    if (/[{(,=&|?:+\-*/]$/.test(last)) return undefined;
-    try { return mk(lines.slice(0, -1).join('\n') + '\nreturn (' + last + ');').apply(null, A); } catch (_) { return undefined; }
+    for (var i = 0; i < BANNED.length; i += 1) { if (last.indexOf(BANNED[i]) === 0) return undefined; }
+    if (TAIL.indexOf(last.charAt(last.length - 1)) >= 0) return undefined;
+    try { return mk(lines.slice(0, -1).join(NL) + NL + 'return (' + last + ');').apply(null, A); } catch (_) { return undefined; }
   };
   try {
     var out = isExpr ? expr.apply(null, A) : mk(code).apply(null, A);
