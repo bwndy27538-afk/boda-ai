@@ -322,6 +322,10 @@ export function App() {
     const [convQuery, setConvQuery] = React.useState('');
     const [projFilter, setProjFilter] = React.useState('');
     const [newProj, setNewProj] = React.useState('');
+    const [projects, setProjects] = React.useState<string[]>(() => {
+        try { const raw = localStorage.getItem('boda_projects_v1'); const l = raw ? JSON.parse(raw) : []; return Array.isArray(l) ? l.filter((x: any) => typeof x === 'string') : []; } catch (e) { return []; }
+    });
+    const saveProjects = (l: string[]) => { setProjects(l); try { localStorage.setItem('boda_projects_v1', JSON.stringify(l)); } catch (e) { /* storage refused */ } };
     const [renamingId, setRenamingId] = React.useState('');
     const [menuFor, setMenuFor] = React.useState('');
     const [renameText, setRenameText] = React.useState('');
@@ -2246,13 +2250,13 @@ export function App() {
                     <div className="side-tools" style={{ flexWrap: 'wrap' }}>
                         <button type="button" className={'seg-b' + (projFilter === '' ? ' on' : '')} onClick={() => setProjFilter('')}>كل المشاريع</button>
                         {(() => {
-                            const names = Array.from(new Set(convs.map((c) => c.project).filter(Boolean))) as string[];
+                            const names = Array.from(new Set(projects.concat(convs.map((c) => c.project).filter(Boolean) as string[])));
                             return names.map((n) => (
                                 <button key={n} type="button" className={'seg-b' + (projFilter === n ? ' on' : '')} onClick={() => setProjFilter(projFilter === n ? '' : n)}>{iso(n)}</button>
                             ));
                         })()}
                         <input value={newProj} onChange={(e) => setNewProj(e.target.value)}
-                            onKeyDown={(e) => { if (e.key === 'Enter' && newProj.trim()) { setProjFilter(newProj.trim()); setNewProj(''); } }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') { const n = newProj.trim(); if (!n) return; if (projects.indexOf(n) === -1) saveProjects(projects.concat([n])); setNewProj(''); } }}
                             placeholder="+ مشروع جديد" aria-label="اسم مشروع جديد"
                             style={{ minWidth: 110, padding: '6px 8px', borderRadius: 10 }} />
                     </div>
