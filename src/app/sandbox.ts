@@ -18,21 +18,27 @@ self.onmessage = function (e) {
   var err = function () { post('err', Array.prototype.map.call(arguments, fmt).join(' ')); };
   var c = { log: log, info: log, debug: log, warn: warn, error: err, table: log };
   var none = undefined;
-  try {
-    var fn = new Function(
-      'console','fetch','XMLHttpRequest','importScripts','WebSocket','indexedDB','caches','self','globalThis',
-      'window','document','localStorage','sessionStorage','navigator','postMessage','open',
-      '"use strict";' + e.data.code
-    );
-    var r = fn(c, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none);
+  var P = ['console','fetch','XMLHttpRequest','importScripts','WebSocket','indexedDB','caches','self','globalThis',
+    'window','document','localStorage','sessionStorage','navigator','postMessage','open'];
+  var A = [c, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none];
+  var mk = function (body) { return new Function.apply(null, P.concat(['"use strict";' + body])); };
+  var code = String(e.data.code || '');
+  var done = function (r) {
     if (r && typeof r.then === 'function') {
       r.then(function (v) { post('ret', fmt(v)); }, function (x) { post('err', String((x && x.message) || x)); });
     } else {
       post('ret', r === undefined ? 'undefined' : fmt(r));
     }
-  } catch (x) {
-    post('err', String((x && x.name ? x.name + ': ' : '') + ((x && x.message) || x)));
-  }
+  };
+  var fail = function (x) { post('err', String((x && x.name ? x.name + ': ' : '') + ((x && x.message) || x))); };
+  // A bare expression is what most people type, so it is tried as one first: the value it
+  // evaluates to becomes the result. Anything that is not an expression runs as statements.
+  var expr = null;
+  try { expr = mk('return (' + code + ');'); } catch (_) { expr = null; }
+  try {
+    if (expr) { done(expr.apply(null, A)); return; }
+    done(mk(code).apply(null, A));
+  } catch (x) { fail(x); }
 };
 `;
 
