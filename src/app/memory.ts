@@ -178,7 +178,7 @@ export function loadConvs(): Conv[] {
         if (!Array.isArray(parsed)) return [];
         return parsed
             .filter((c: any) => c && typeof c.id === 'string' && Array.isArray(c.msgs))
-            .map((c: any) => ({ id: c.id, title: String(c.title || 'محادثة'), at: Number(c.at) || 0, msgs: c.msgs }))
+            .map((c: any) => ({ id: c.id, title: String(c.title || 'محادثة'), at: Number(c.at) || 0, msgs: c.msgs, pinned: !!c.pinned, archived: !!c.archived, project: typeof c.project === 'string' ? c.project : '' }))
             .slice(0, MAX_CONVS);
     } catch (e) {
         return [];
@@ -193,6 +193,9 @@ export function saveConvs(list: Conv[]): void {
             id: c.id,
             title: c.title,
             at: c.at,
+            pinned: !!c.pinned,
+            archived: !!c.archived,
+            project: c.project || '',
             msgs: c.msgs.slice(-MAX_TURNS).map((m) => ({ role: m.role, text: (m.image ? '[صورة] ' : '') + (m.video ? '[فيديو] ' : '') + String(m.text || '').replace(/^\[(صورة|فيديو)\]\s*/, ''), vid: m.vid, imgId: m.imgId, mid: m.mid })),
         }));
         s.setItem(CKEY, JSON.stringify(plain));
