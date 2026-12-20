@@ -475,35 +475,37 @@ export async function askStream(
     const lang = (opts && opts.lang) || 'ar';
     const started = Date.now();
     const errors: string[] = [];
-    // The route that actually streams goes first. Walking the chain in its old order meant a
-    // slow refusal from a route ahead of it was paid before a single character could appear.
+    // The free routes differ wildly in how long they take to say the first word, so the first
+    // words are raced: whichever route starts talking first wins and the rest are dropped. What
+    // is left of that answer is then read to the end on the same connection.
     const chain = order(opts && opts.preferred).slice().sort((a, b) => rank(a) - rank(b));
-    for (const p of chain) {
-        if (p.kind === 'boda') continue; // our Worker answers in one piece
+    const cands = chain.filter((p) => p.kind !== 'boda').slice(0, 3);
+    const ctrls = new Map<string, AbortController>();
+    const payloadFor = (p: Provider) => ({
+        model: p.model,
+        messages: [{ role: 'system', content: DIRECT_SYSTEM + fileRule(messages) + (EXTRA ? '\n' + EXTRA : '') + (lang === 'ar' ? '\nاكتب الرد كله بالعربي.' : lang === 'en' ? '\nاكتب الرد كله بالإنجليزي.' : '') }]
+            .concat(wireMessages(messages)),
+        max_tokens: p.maxTokens,
+        temperature: 0.25,
+        stream: true,
+    });
+    type Opened = { p: Provider; reader: ReadableStreamDefaultReader<Uint8Array>; dec: TextDecoder; buf: string; text: string };
+    const open = (p: Provider): Promise<Opened> => new Promise((res, rej) => {
         const ctrl = new AbortController();
+        ctrls.set(p.id, ctrl);
         const timer = window.setTimeout(() => ctrl.abort(), p.timeoutMs);
-        try {
-            const payload = {
-                model: p.model,
-                messages: [{ role: 'system', content: DIRECT_SYSTEM + fileRule(messages) + (EXTRA ? '\n' + EXTRA : '') + (lang === 'ar' ? '\nاكتب الرد كله بالعربي.' : lang === 'en' ? '\nاكتب الرد كله بالإنجليزي.' : '') }]
-                    .concat(wireMessages(messages)),
-                max_tokens: p.maxTokens,
-                temperature: 0.25,
-                stream: true,
-            };
-            const r = await fetch(p.url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-                signal: ctrl.signal,
-            });
+        fetch(p.url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payloadFor(p)),
+            signal: ctrl.signal,
+        }).then(async (r) => {
             if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
             const reader = r.body.getReader();
             const dec = new TextDecoder();
             let buf = '';
             let text = '';
-            let used = p.model;
-            for (;;) {
+            while (!text) {
                 const { done, value } = await reader.read();
                 if (done) break;
                 buf += dec.decode(value, { stream: true });
@@ -516,22 +518,48 @@ export async function askStream(
                     if (!data || data === '[DONE]') continue;
                     try {
                         const j = JSON.parse(data);
-                        if (j && j.model) used = String(j.model);
                         const d = (j.choices && j.choices[0] && (j.choices[0].delta || {}).content) || '';
-                        if (d) { text += d; onText(text); }
+                        if (d) text += d;
                     } catch (e) { /* a partial line, keep reading */ }
                 }
             }
-            const out = clean(text).trim();
-            if (!out || out.replace(/\s/g, '').length < 3) throw new Error('رد فاضي');
-            try { (window as any).__stream = { ok: true, chars: out.length, provider: p.label }; } catch (e2) { /* debug only */ }
-            return { text: shorten(out), provider: p.label, model: used, ms: Date.now() - started, notes: errors.slice(), sources: [], route: 'direct' };
-        } catch (e) {
-            try { (window as any).__stream = { ok: false, err: String((e as Error).message || e), provider: p.label }; } catch (e2) { /* debug only */ }
-            errors.push(p.label + ': ' + ((e as Error).message || 'فشل'));
-        } finally {
-            window.clearTimeout(timer);
+            if (!text) throw new Error('رد فاضي');
+            res({ p, reader, dec, buf, text });
+        }).catch(rej).finally(() => window.clearTimeout(timer));
+    });
+    try {
+        const win = await Promise.any(cands.map(open));
+        for (const [id, c] of ctrls) if (id !== win.p.id) c.abort();
+        let text = win.text;
+        onText(clean(text).trim() || text);
+        let used = win.p.model;
+        for (;;) {
+            const { done, value } = await win.reader.read();
+            if (done) break;
+            win.buf += win.dec.decode(value, { stream: true });
+            const lines = win.buf.split('\n');
+            win.buf = lines.pop() || '';
+            for (const line of lines) {
+                const l = line.trim();
+                if (!l.startsWith('data:')) continue;
+                const data = l.slice(5).trim();
+                if (!data || data === '[DONE]') continue;
+                try {
+                    const j = JSON.parse(data);
+                    if (j && j.model) used = String(j.model);
+                    const d = (j.choices && j.choices[0] && (j.choices[0].delta || {}).content) || '';
+                    if (d) { text += d; onText(clean(text).trim() || text); }
+                } catch (e) { /* partial line */ }
+            }
         }
+        const out = clean(text).trim();
+        if (!out || out.replace(/\s/g, '').length < 3) throw new Error('رد فاضي');
+        try { (window as any).__stream = { ok: true, chars: out.length, provider: win.p.label }; } catch (e2) { /* debug only */ }
+        return { text: shorten(out), provider: win.p.label, model: used, ms: Date.now() - started, notes: errors.slice(), sources: [], route: 'direct' };
+    } catch (e) {
+        try { (window as any).__stream = { ok: false, err: String((e as Error).message || e) }; } catch (e2) { /* debug only */ }
+        for (const c of ctrls.values()) c.abort();
+        errors.push('stream: ' + ((e as Error).message || 'فشل'));
     }
     // Nothing streamed: use the ordinary chain so the answer still arrives.
     return ask(messages, opts);
