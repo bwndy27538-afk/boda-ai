@@ -526,6 +526,24 @@ export async function askStream(
     return ask(messages, opts);
 }
 
+// One entry point for a normal question: decide whether it needs the web, then stream the
+// answer. Auto mode used to fall through to the buffered call, which is why nothing appeared on
+// screen until the whole reply was finished.
+export async function routeAsk(
+    messages: Msg[],
+    opts: AskOptions | undefined,
+    onText: (soFar: string) => void,
+): Promise<Answer> {
+    const mode = (opts && opts.mode) || 'auto';
+    const lang = (opts && opts.lang) || 'ar';
+    const question = [...messages].reverse().find((m) => m.role === 'user')?.text || '';
+    const started = Date.now();
+    try {
+        if (await shouldSearch(question, mode, opts && opts.forceLookup)) return await investigate(question, lang, started);
+    } catch (e) { /* a broken search must never cost him the answer */ }
+    return askStream(messages, opts, onText);
+}
+
 export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
     const mode = (opts && opts.mode) || 'auto';
     const lang = (opts && opts.lang) || 'ar';
