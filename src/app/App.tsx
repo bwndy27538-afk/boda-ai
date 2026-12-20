@@ -18,7 +18,7 @@ import { Highlighted, CodeArea } from './highlight';
 import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence, parseCopyBlock, plainOf, CopyBox } from './widgets';
 import { partsOf, codeBoxes, isCodeLabel, arNum, bareCodeLabel } from './markup';
 import { VoiceNote } from './voicenote';
-import { ACTION_LANG, ActionCard, parseAction, runAction, type ActionCtx } from './actions';
+import { ACTION_LANG, ActionCard, parseAction, runAction, NEEDS_CONFIRM, type ActionCtx } from './actions';
 import Gallery from './Gallery';
 import { TOOL_META, ToolScreen, type ToolId } from './tools';
 import MusicBar from './musicBar';
