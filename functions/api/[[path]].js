@@ -229,6 +229,7 @@ async function edgeSpeak(text, voice, rate, pitch) {
     const text = clean(url.searchParams.get('t'), 300);
     if (!text) return json({ error: 'empty' }, 400, h);
     const lang = /[\u0600-\u06ff]/.test(text) ? 'ar' : 'en';
+    var edgeErr = 'skipped';
     // The neural voice is the default; the older engine stays as the quiet fallback.
     if (url.searchParams.get('engine') !== 'basic') {
       const voice = url.searchParams.get('v') || (lang === 'ar' ? 'ar-EG-SalmaNeural' : 'en-US-AriaNeural');
@@ -237,16 +238,20 @@ async function edgeSpeak(text, voice, rate, pitch) {
       try {
         const audio = await edgeSpeak(text, clean(voice, 40), clean(rate, 8), clean(pitch, 8));
         return new Response(audio, { status: 200, headers: { ...h, 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Engine': 'neural' } });
-      } catch (e) { /* fall through to the basic engine */ }
+      } catch (e) {
+        // The reason is carried back in a header so a failure is diagnosable without guessing.
+        edgeErr = String((e && e.message) || e).slice(0, 120);
+      }
     }
     const q = encodeURIComponent(text);
     const upstream = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&ttsspeed=1&tl=' + lang + '&q=' + q;
+    var edgeNote = edgeErr;
     const r = await fetch(upstream, { headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36', Referer: 'https://translate.google.com/' } });
     if (!r.ok) return json({ error: 'tts unavailable' }, 502, h);
     const buf = await r.arrayBuffer();
     return new Response(buf, {
       status: 200,
-      headers: { ...h, 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=31536000, immutable' },
+      headers: { ...h, 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Engine': 'basic', 'X-Edge-Note': edgeNote },
     });
   }
   if (path.endsWith('/chat')) {
