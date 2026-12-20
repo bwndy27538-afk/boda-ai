@@ -365,6 +365,24 @@ export default function MusicSection({ onBack }: { onBack?: () => void } = {}): 
             return 0;
         };
         const all = pool.concat(itunesList);
+        // The uploader is not the singer. A re-upload of his song carries the uploader's name in
+        // the artist field, so the card reads "Mohammed Khaled" under a Sasa track. When the same
+        // title sits in the store with the real artist, or the title carries the name he typed,
+        // that name is the one shown.
+        const byTitle = new Map<string, string>();
+        for (const t of itunesList) {
+            const k = fold(t.title).replace(/[^\p{L}\p{N} ]/gu, '');
+            const a = String(t.artist || '').trim();
+            if (k && a && !byTitle.has(k)) byTitle.set(k, a);
+        }
+        const typed = String(term || '').trim();
+        for (const t of all) {
+            if (t.source !== 'audius') continue;
+            const k = fold(t.title).replace(/[^\p{L}\p{N} ]/gu, '');
+            const real = byTitle.get(k);
+            if (real && fold(real) !== fold(t.artist)) { t.artist = real; continue; }
+            if (typed && fold(t.title).includes(fold(typed)) && !fold(t.artist).includes(fold(typed))) t.artist = typed;
+        }
         all.sort((a, b) => {
             // The artist he typed comes before everything else, even before a full stream: a
             // full song by a stranger is not an answer to his search.
