@@ -1,11 +1,17 @@
 // حجر ورقة مقص: أنت والمساعد. اختيار المساعد عشوائي حقيقي، والنتيجة بتتحفظ في الجلسة.
 import React from 'react';
+import { IconRock, IconPaper, IconScissors } from './gameicons';
 
 type Move = 'rock' | 'paper' | 'scissors';
 const BEATS: Record<Move, Move> = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 const AR: Record<Move, string> = { rock: 'حجر', paper: 'ورقة', scissors: 'مقص' };
-const ICON: Record<Move, string> = { rock: '✊', paper: '✋', scissors: '✌️' };
+const ICON: Record<Move, () => React.ReactElement> = { rock: IconRock, paper: IconPaper, scissors: IconScissors };
 const ALL: Move[] = ['rock', 'paper', 'scissors'];
+
+function IconFor({ move }: { move: Move }) {
+    const I = ICON[move];
+    return <span className="gi"><I /></span>;
+}
 
 export function Rps() {
     const [score, setScore] = React.useState({ you: 0, boda: 0, draw: 0 });
@@ -27,7 +33,7 @@ export function Rps() {
             <div className="rps-row">
                 {ALL.map((m) => (
                     <button key={m} type="button" className="rps-btn" onClick={() => play(m)} aria-label={AR[m]}>
-                        <span className="rps-icon">{ICON[m]}</span>
+                        <span className="rps-icon"><IconFor move={m} /></span>
                         <span>{AR[m]}</span>
                     </button>
                 ))}
@@ -35,8 +41,8 @@ export function Rps() {
             <div className="rps-last">
                 {last ? (
                     <>
-                        <span>{'انت: ' + ICON[last.you] + ' ' + AR[last.you]}</span>
-                        <span>{'أنا: ' + ICON[last.boda] + ' ' + AR[last.boda]}</span>
+                        <span className="rps-move"><IconFor move={last.you} />{' انت: ' + AR[last.you]}</span>
+                        <span className="rps-move"><IconFor move={last.boda} />{' أنا: ' + AR[last.boda]}</span>
                     </>
                 ) : <span className="hint">الجولة الأولى لسه</span>}
             </div>

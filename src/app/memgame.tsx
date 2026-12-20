@@ -1,11 +1,12 @@
 // لعبة الذاكرة: ٨ أزواج (١٦ كارت) على شبكة ٤×٤. كل حاجة محلية: الكروت بتتقلب، والزوج الصح
 // بيفضل مكشوف، والغلط بيتقفل بعد لحظة. بتعد النقلات وتحفظ أفضل نتيجة.
 import React from 'react';
+import { MEM_ICONS } from './gameicons';
 
-const FACES = ['🌙', '⭐', '🔥', '🌊', '🍀', '🎵', '⚡', '🌸'];
+const FACES = MEM_ICONS;
 const KEY = 'boda_mem_best_v1';
 
-function deck(): { id: number; face: string }[] {
+function deck(): { id: number; face: number }[] {
     const cards = FACES.concat(FACES).map((face, id) => ({ id, face }));
     for (let i = cards.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
     return cards;
@@ -52,8 +53,8 @@ export function Memory() {
                     const shown = open.indexOf(c.id) >= 0 || done.indexOf(c.id) >= 0;
                     return (
                         <button key={c.id} type="button" className={'mem-card' + (shown ? ' on' : '') + (done.indexOf(c.id) >= 0 ? ' done' : '')}
-                            onClick={() => flip(c.id)} aria-label={shown ? 'كارت ' + c.face : 'كارت مقفول'}>
-                            {shown ? c.face : '؟'}
+                            onClick={() => flip(c.id)} aria-label={shown ? 'كارت مكشوف' : 'كارت مقفول'}>
+                            {shown ? (() => { const F = FACES[c.face] || FACES[0]; return <F />; })() : <span className="mem-q">؟</span>}
                         </button>
                     );
                 })}

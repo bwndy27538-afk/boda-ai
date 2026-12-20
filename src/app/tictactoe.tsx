@@ -1,6 +1,7 @@
 // إكس-أو: اللاعب والمساعد على نفس اللوحة. منطق اللعبة كله هنا في الصفحة، فالنقلة بتحصل فورًا
 // ورد المساعد محسوب محليًا (minimax على المستوى الصعب) من غير أي انتظار للشبكة.
 import React from 'react';
+import { IconX, IconO } from './gameicons';
 
 export type TttState = { board: string[]; difficulty: 'easy' | 'medium' | 'hard'; score: { you: number; boda: number }; over: boolean; winner: string };
 
@@ -95,7 +96,7 @@ export function TicTacToe({ difficulty: initial = 'medium' }: { difficulty?: Ttt
                 disabled={busy || over || !!mark}
                 aria-label={'مربع ' + (i + 1) + (mark ? (mark === 'X' ? ' إكس' : ' أو') : ' فاضي')}
             >
-                {mark === 'X' ? '✕' : mark === 'O' ? '◯' : ''}
+                {mark === 'X' ? <span className="ttt-mark"><IconX /></span> : mark === 'O' ? <span className="ttt-mark"><IconO /></span> : ''}
             </button>
         );
     };

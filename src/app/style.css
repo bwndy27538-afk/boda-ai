@@ -1266,3 +1266,14 @@ body {
 .copybox-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .copybox-label { font-size: 12px; color: #ffb9c2; }
 .copybox-body { padding: 12px 14px; font-size: 15px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+
+/* game glyphs are inline SVG: no emoji font, same on every phone and offline */
+.gi { display: inline-block; width: 18px; height: 18px; vertical-align: -4px; }
+.rps-icon { display: block; width: 26px; height: 26px; margin: 0 auto 2px; color: var(--ink); }
+.rps-move { display: inline-flex; align-items: center; gap: 4px; }
+.mem-card svg { width: 26px; height: 26px; margin: 0 auto; color: var(--ink); }
+.mem-card.done svg { color: #a9f0c4; }
+.mem-q { font-size: 20px; color: var(--ink-3); }
+.ttt-mark { display: block; width: 34px; height: 34px; margin: 0 auto; }
+.ttt-cell.x .ttt-mark { color: #ff8fa0; }
+.ttt-cell.o .ttt-mark { color: #8fc9ff; }
