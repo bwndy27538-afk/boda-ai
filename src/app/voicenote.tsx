@@ -90,7 +90,7 @@ export function VoiceNote({ text }: { text: string }) {
                     <span key={i} className={'vnote-bar' + (i / barsRef.length <= pct ? ' done' : '') + (playing ? ' live' : '')} style={{ height: h + '%' }} />
                 ))}
             </div>
-            <span className="vnote-time">{failed ? 'الصوت مش متاح دلوقتي' : loading ? '…' : playing ? mmss(pos) + ' / ' + mmss(dur) : mmss(dur)}</span>
+            <span className="vnote-time" dir="ltr">{failed ? 'الصوت مش متاح دلوقتي' : loading ? '…' : playing ? mmss(pos) + ' / ' + mmss(dur) : mmss(dur)}</span>
             {failed && <button type="button" className="ghost tiny" onClick={toggle}>جرّب تاني</button>}
             <p className="vnote-text">{clean}</p>
         </div>
