@@ -543,18 +543,26 @@ function formatReport(question: string, answer: { text: string; sources: Passage
 }
 
 async function deepResearch(question: string, lang: string, startingTime: number): Promise<Answer> {
+    // Boda Extra always comes through here, so the gathering has a clock on it: he judges the app
+    // on how long it takes, and a report that arrives is worth more than two more sources.
+    const extra = tier() === 'extra';
+    const deadline = startingTime + (extra ? 18000 : 32000);
+    const left = () => deadline - Date.now();
     let sources: Passage[] = [];
     try { sources = await searchWeb(question); } catch { /* keep going */ }
-    try { sources = await searchWeb(question, { deep: true, existing: sources }); } catch { /* keep what we have */ }
+    if (!extra || left() > 8000) {
+        try { sources = await searchWeb(question, { deep: true, existing: sources }); } catch { /* keep what we have */ }
+    }
     const plain = question.replace(/[؟?!]/g, ' ').replace(/\s+/g, ' ').trim();
     const angles = lang === 'en'
         ? [' analysis report data comparison', ' latest news today', ' official documentation']
         : [' تحليل تقرير أرقام مقارنة', ' آخر الأخبار النهاردة', ' مصدر رسمي'];
     for (const tail of angles) {
-        if (sources.length >= (tier() === 'extra' ? 24 : 18)) break;
+        if (sources.length >= (extra ? 24 : 18)) break;
+        if (left() < 5000) break;
         try {
             const more = await searchWeb(plain + tail);
-            if (more.length) sources = mergeSources(question, sources.concat(more)).slice(0, tier() === 'extra' ? 30 : 24);
+            if (more.length) sources = mergeSources(question, sources.concat(more)).slice(0, extra ? 30 : 24);
         } catch { /* one dead angle does not end the report */ }
     }
     const base = { provider: 'Boda', ms: Date.now() - startingTime, retried: true, route: 'search' as const };
