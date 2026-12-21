@@ -1655,3 +1655,81 @@ body {
 /* Suggestions read as a short list of prompts, one per row, not a wall of pills. */
 .welcome .sugs { flex-direction: column; align-items: stretch; width: 100%; max-width: 340px; gap: 7px; }
 .welcome .chip { width: 100%; text-align: right; padding: 11px 14px; font-size: 13.5px; }
+
+/* ---- Chat canvas: the reading rhythm of a real conversation ---- */
+.msgs { padding-bottom: 104px; }
+.row { padding: 0 2px; }
+.row + .row { margin-top: 4px; }
+
+/* Who said it, when: a small, quiet line that never competes with the answer. */
+.msg-head { gap: 7px; margin-bottom: 8px; }
+.msg-av {
+    width: 22px; height: 22px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 32% 28%, rgba(239, 43, 69, 0.28), rgba(90, 10, 22, 0.5));
+    border: 1px solid rgba(239, 43, 69, 0.32);
+    color: #ff6b7e;
+}
+.msg-name { font-size: 12.5px; font-weight: 700; color: #ffc2ca; letter-spacing: 0.01em; }
+.msg-time { font-size: 10.5px; color: var(--tx-3); font-variant-numeric: tabular-nums; }
+
+/* Day separators: a hairline with a quiet label, not a banner. */
+.daybreak { margin: 18px 0 22px; gap: 10px; }
+.daybreak::before, .daybreak::after { background: linear-gradient(90deg, transparent, var(--line), transparent); }
+.daybreak span { font-size: 11px; color: var(--tx-3); background: rgba(18, 14, 21, 0.9); border-color: var(--line); }
+
+/* Waiting for an answer: three soft dots inside a bubble that looks like the answer to come. */
+.bubble.thinking {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 12px 16px; border-radius: var(--r-lg) var(--r-lg) var(--r-lg) 8px;
+    background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line);
+}
+.bubble.thinking .dot { width: 7px; height: 7px; background: #ff5f74; opacity: 0.85; }
+.bubble.thinking .dot:nth-child(2) { animation-delay: 140ms; }
+.bubble.thinking .dot:nth-child(3) { animation-delay: 280ms; }
+
+/* Back to the newest message: a single round control above the composer. */
+.jumpnew {
+    border-radius: 50%; width: 40px; height: 40px;
+    background: rgba(26, 18, 23, 0.96);
+    border: 1px solid var(--line-2);
+    box-shadow: var(--sh-2);
+    transition: transform 150ms var(--ease);
+}
+.jumpnew:active { transform: scale(0.94); }
+
+/* ---- Sections (الأقسام): tiles with a real icon plate and a one-line promise ---- */
+.catgrid { gap: 12px; }
+.catcard {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+    padding: 14px 13px 13px;
+    min-height: 108px;
+    border-radius: var(--r-lg);
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.018));
+    border: 1px solid var(--line);
+}
+.catcard-ic {
+    width: 40px; height: 40px; border-radius: 13px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: linear-gradient(160deg, rgba(239, 43, 69, 0.22), rgba(120, 12, 28, 0.24));
+    border: 1px solid rgba(239, 43, 69, 0.26);
+    color: #ff7083;
+}
+.catcard-ic svg { width: 21px; height: 21px; }
+.catcard-lbl { font-size: 14px; font-weight: 700; color: var(--tx-1); }
+.catcard-sub { font-size: 11.5px; color: var(--tx-3); line-height: 1.55; }
+
+/* ---- Settings: section headers that read like chapter marks ---- */
+.sheet h3.label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em;
+    color: #ff9aa6; text-transform: none;
+    padding: 4px 2px 8px; margin: 20px 0 10px !important;
+    border-bottom: 1px solid var(--line);
+}
+.sheet h3.label::before {
+    content: ""; width: 3px; height: 14px; border-radius: 3px;
+    background: linear-gradient(180deg, #ef2b45, #8d0a1e);
+}
+.sheet-head { padding: 14px 16px 12px; }
+.sheet-head h2 { font-size: 18px; }
