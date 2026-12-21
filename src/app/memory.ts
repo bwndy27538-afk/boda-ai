@@ -109,6 +109,7 @@ export type Settings = {
     style: 'default' | 'short' | 'detailed' | 'friendly' | 'formal' | 'code';
     keepHistory: boolean;
     voiceNotes: boolean;
+    voiceEngine?: 'fast' | 'voice';
     memory: string;
     custom: string;
 };
@@ -117,7 +118,7 @@ export const DEFAULT_SETTINGS: Settings = {
     voice: 'ar-EG-SalmaNeural - ar-EG (Female)', voiceMode: false, model: 'extra',
     accent: 'blood', size: 'm', lang: 'ar', enterSend: true, sound: false, haptics: true,
     name: '', tone: 'slang', length: 'mid', speed: 1,
-    style: 'default', memory: '', custom: '', keepHistory: true, voiceNotes: false,
+    style: 'default', memory: '', custom: '', keepHistory: true, voiceNotes: false, voiceEngine: 'fast',
 };
 
 export function loadSettings(): Settings {
@@ -145,6 +146,7 @@ export function loadSettings(): Settings {
             size: v && ['s', 'm', 'l'].indexOf(v.size) >= 0 ? v.size : 'm',
             lang: v && ['ar', 'en', 'auto'].indexOf(v.lang) >= 0 ? v.lang : 'ar',
             voiceNotes: !!(v && v.voiceNotes),
+            voiceEngine: v && v.voiceEngine === 'voice' ? 'voice' : 'fast',
             enterSend: v && typeof v.enterSend === 'boolean' ? v.enterSend : true,
             sound: !!(v && v.sound),
             haptics: v && typeof v.haptics === 'boolean' ? v.haptics : true,
