@@ -1763,3 +1763,6 @@ body {
 .prof-bio { margin: 0; font-size: 13.5px; line-height: 1.7; color: var(--tx-2); }
 .prof .t-btn { align-self: flex-start; text-decoration: none; }
 .t-btn.ghost.on { color: #fff; background: rgba(239, 43, 69, .2); border-color: rgba(239, 43, 69, .5); }
+.prof-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.prof-tabs .t-btn { padding: 9px 4px; font-size: 12.5px; text-align: center; }
+.prof-txt { text-align: start; }
