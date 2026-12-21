@@ -520,6 +520,9 @@ export function App() {
         const put = () => {
             const box = boxRef.current;
             if (!box || done) return;
+            // An empty conversation has nothing to pin to the bottom: scrolling there would push
+            // the welcome up under the header, so it opens at the top instead.
+            if (box.querySelector('.welcome')) { box.scrollTop = 0; return; }
             box.scrollTop = target === null ? box.scrollHeight : target;
         };
         const apply = () => {
