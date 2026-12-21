@@ -154,6 +154,7 @@ export async function onRequest(context) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '');
   if (path.endsWith('/health')) return json({ ok: true }, 200, h);
+  if (path.endsWith('/profile')) return profile(url.searchParams.get('p'), url.searchParams.get('u'), h);
   if (path.endsWith('/search')) {
     if (request.method === 'POST') {
       let b = {};
@@ -450,4 +451,52 @@ async function xttsSpeak(text) {
     return chat(b, h);
   }
   return json({ error: 'not found' }, 404, h);
+}
+
+// A public profile, read from the platform's own preview card. By handle only: there is no
+// phone-number path here and there will not be one. Telegram and YouTube serve their card to
+// anyone; Instagram and TikTok answer a data-centre fetch with a login wall, and the caller is
+// told that in as many words rather than being handed an empty card.
+const BROWSE_UA = 'Mozilla/5.0 (Linux; Android 13; SM-A047F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
+
+function metaTag(html, key) {
+  const a = new RegExp('<meta[^>]+(?:property|name)=["\']' + key.replace(/[:]/g, '\\:') + '["\'][^>]*content=["\']([^"\']*)', 'i');
+  const b = new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]*(?:property|name)=["\']' + key.replace(/[:]/g, '\\:') + '["\']', 'i');
+  const m = html.match(a) || html.match(b);
+  return m ? decodeXml(m[1]) : '';
+}
+
+async function profile(platform, handle, h) {
+  const p = String(platform || '').toLowerCase();
+  const u = String(handle || '').replace(/^@/, '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 60);
+  if (!u) return json({ ok: false, error: 'no handle' }, 400, h);
+  const targets = {
+    telegram: 'https://t.me/' + u,
+    youtube: 'https://www.youtube.com/@' + u,
+    instagram: 'https://www.instagram.com/' + u + '/',
+    tiktok: 'https://www.tiktok.com/@' + u,
+  };
+  const target = targets[p];
+  if (!target) return json({ ok: false, error: 'platform' }, 400, h);
+  let html = '';
+  try {
+    const r = await fetch(target, {
+      headers: { 'user-agent': BROWSE_UA, 'accept-language': 'ar,en;q=0.8', accept: 'text/html' },
+      cf: { cacheTtl: 600, cacheEverything: true },
+    });
+    if (r.ok) html = (await r.text()).slice(0, 500000);
+  } catch (e) { html = ''; }
+  const out = {
+    ok: false, platform: p, handle: u, url: target,
+    name: '', bio: '', photo: '', count: '',
+  };
+  if (!html) return json({ ...out, error: 'blocked' }, 200, h);
+  out.name = metaTag(html, 'og:title') || metaTag(html, 'twitter:title');
+  out.bio = metaTag(html, 'og:description') || metaTag(html, 'description');
+  out.photo = metaTag(html, 'og:image') || metaTag(html, 'twitter:image');
+  const sub = html.match(/([\d][\d.,]*\s*[KM]?)\s*(subscribers|members|followers)/i);
+  if (sub) out.count = sub[1].replace(/\s+/g, ' ').trim() + ' ' + sub[2].toLowerCase();
+  out.ok = !!out.name && !/^(instagram|tiktok|log in|تسجيل الدخول)/i.test(out.name.trim());
+  if (!out.ok) out.error = 'blocked';
+  return json(out, 200, h);
 }
