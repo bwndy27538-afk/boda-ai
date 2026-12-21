@@ -17,7 +17,7 @@ import { readCsv, readPdf, readXlsx } from './files';
 import { Highlighted, CodeArea } from './highlight';
 import { WIDGET_LANG, parseWidget, WidgetBlock, widgetFence, parseCopyBlock, plainOf, CopyBox } from './widgets';
 import { partsOf, codeBoxes, isCodeLabel, arNum, bareCodeLabel } from './markup';
-import { VoiceNote } from './voicenote';
+import { VoiceNote, setVoiceEngine } from './voicenote';
 import { ACTION_LANG, ActionCard, parseAction, runAction, NEEDS_CONFIRM, type ActionCtx } from './actions';
 import Gallery from './Gallery';
 import { TOOL_META, ToolScreen, type ToolId } from './tools';
@@ -813,6 +813,7 @@ export function App() {
         bits.push(settings.length === 'short' ? 'خلي الرد قصير: أهم حاجة بس.' : settings.length === 'long' ? 'اشرح بالتفصيل، ومعاك أمثلة.' : 'رد متوسط الطول.');
         if (pins.length) bits.push('ملاحظات ثابتة من المستخدم لازم تلتزم بيها في كل رد: ' + pins.join(' | '));
         setExtra(bits.join(' '));
+        setVoiceEngine(String(settings.voiceEngine || 'fast'));
         setSpeechRate(settings.speed || 1);
     }, [pins, settings.name, settings.tone, settings.length, settings.speed]);
 
@@ -3044,6 +3045,16 @@ export function App() {
                                     onClick={() => setSettings({ ...settings, voice: v.id })}>{iso(v.label)}</button>
                             ))}
                         </div>
+                        <p className="label" style={{ marginTop: 12 }}>سرعة الصوت</p>
+                        <div className="seg">
+                            <button type="button" className={'seg-b' + (settings.voiceEngine !== 'voice' ? ' on' : '')}
+                                onClick={() => setSettings({ ...settings, voiceEngine: 'fast' })}>فوري</button>
+                            <button type="button" className={'seg-b' + (settings.voiceEngine === 'voice' ? ' on' : '')}
+                                onClick={() => setSettings({ ...settings, voiceEngine: 'voice' })}>صوتي</button>
+                        </div>
+                        <p className="hint">{iso(settings.voiceEngine === 'voice'
+                            ? 'صوتي: صوت مأخوذ من عيّنة كلامك، وبيسخّن أول مرة فبيتأخر شوية قبل ما يبدأ.'
+                            : 'فوري: بيبدأ في نص ثانية تقريبًا، وهو اللي مخلي الرد يبان سريع.')}</p>
                         <div className="seg" style={{ marginTop: 8 }}>
                             <button type="button" className={'seg-b' + (settings.voiceMode ? ' on' : '')}
                                 onClick={() => setSettings({ ...settings, voiceMode: !settings.voiceMode })}>
