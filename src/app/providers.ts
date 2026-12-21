@@ -845,6 +845,27 @@ export function cleanTitle(raw: string): string {
     return t.slice(0, 60);
 }
 
+export function convBucket(at: number): string {
+    const day = 86400000;
+    const now = Date.now();
+    const d = new Date(at);
+    if (d.toDateString() === new Date().toDateString()) return 'النهاردة';
+    if (d.toDateString() === new Date(now - day).toDateString()) return 'امبارح';
+    if (now - at < 7 * day) return 'آخر ٧ أيام';
+    if (now - at < 30 * day) return 'آخر ٣٠ يوم';
+    return 'أقدم';
+}
+
+export function convTopic(text: string): string {
+    const t = String(text || '').slice(0, 1200);
+    if (/كود|برمج|دالة|بايثون|جافا|react|css|html|api|خطأ|error/i.test(t)) return 'برمجة';
+    if (/درس|مذاكرة|امتحان|شرح|مشروع|بحث/i.test(t)) return 'دراسة';
+    if (/أخبار|سعر|الدولار|مباراة|رئيس/i.test(t)) return 'أخبار';
+    if (/أغنية|أغاني|مطرب|موسيقى|فيلم|مسلسل/i.test(t)) return 'ترفيه';
+    if (/صورة|صور|تصميم|ارسم/i.test(t)) return 'صور';
+    return 'عام';
+}
+
 export async function describeImage(image: string, question: string): Promise<Answer> {
     const errors: string[] = [];
     for (const p of VISION_PROVIDERS) {
