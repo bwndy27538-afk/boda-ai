@@ -2132,6 +2132,11 @@ export function App() {
                             <Mark size={92} />
                             <p className="welcome-p">{iso('أهلاً، أنا 𝐵𝑜𝑑𝑎. اسألني في أي حاجة، أو ابعت صورة أو ملف، وأنا أجاوبك بالمصادر. جرّب تقولي عايز تعمل إيه النهارده.')}</p>
                             <button type="button" className="welcome-go" onClick={() => { const ta = document.querySelector('.composer textarea') as HTMLTextAreaElement | null; if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }}>ابدأ محادثة</button>
+                            <div className="sugs">
+                                {['مين فاز بكأس العالم 2022؟', 'كام عدد سكان مصر؟', 'إيه الفرق بين list و tuple؟'].map((sg) => (
+                                    <button key={sg} type="button" className="chip" onClick={() => setDraft(sg)}>{iso(sg)}</button>
+                                ))}
+                            </div>
                         </div>
                     )}
                     {msgs.map((m, i) => {
@@ -2251,12 +2256,6 @@ export function App() {
                     {err && <p className="err">{iso(err)}</p>}
                 </div>
 
-                {msgs.length === 0 && <div className="sugs">
-                    {['مين فاز بكأس العالم 2022؟', 'كام عدد سكان مصر؟', 'إيه الفرق بين list و tuple؟'].map((s) => (
-                        <button key={s} type="button" className="chip" onClick={() => setDraft(s)}>{iso(s)}</button>
-                    ))}
-                </div>}
-
                 {meta && (
                     <div className="meta-wrap">
                         <p className="meta">
@@ -2346,7 +2345,7 @@ export function App() {
                             onKeyDown={onKey}
                             onCopy={onComposerCopy}
                             rows={1}
-                            placeholder="اكتب رسالتك… (Enter يرسل، Shift+Enter سطر جديد)"
+                            placeholder="اكتب رسالتك…"
                             aria-label="رسالتك"
                         />
                         <div className="composer-row">
