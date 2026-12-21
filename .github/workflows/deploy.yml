@@ -43,14 +43,12 @@ jobs:
       - name: Serve the newest design page at /design/
         run: |
           mkdir -p dist/design
-          newest=$(git log -1 --name-only --pretty=format: -- public/design | grep -E '\.html?$' | head -1 || true)
-          if [ -n "$newest" ] && [ -f "$newest" ]; then
-            cp "$newest" dist/design/index.html
-            echo "serving $newest"
-          elif [ -f public/design/index.html ]; then
-            cp public/design/index.html dist/design/index.html
-            echo "serving public/design/index.html"
-          fi
+          # Name each new build design-YYYYMMDD-x.html: the highest name wins, so a
+          # single upload commit is enough and no file has to be deleted or renamed.
+          newest=$(ls -1 public/design/design-*.html 2>/dev/null | sort | tail -1 || true)
+          if [ -z "$newest" ] || [ ! -f "$newest" ]; then newest=public/design/index.html; fi
+          cp "$newest" dist/design/index.html
+          echo "serving $newest"
 
       - uses: actions/upload-pages-artifact@v3
         with:
