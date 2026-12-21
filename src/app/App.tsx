@@ -2,7 +2,7 @@ import React from 'react';
 
 // Bumped with public/version.json on every release. A mismatch means a newer build exists.
 const BUILD_ID = '2026-12-18-2045';
-import { ask, askStream, cleanTitle, describeImage, makeTitle, routeAsk, type Msg, setExtra } from './providers';
+import { ask, askStream, cleanTitle, convBucket, convTopic, describeImage, makeTitle, routeAsk, type Msg, setExtra } from './providers';
 import { clearHistory, loadConvs, loadHistory, loadSettings, probeStorage, saveConvs, saveHistory, saveSettings, type Conv, type Settings } from './memory';
 import { ar, countLabel, dirOf, iso } from './bidi';
 import { MARK_SVG } from './logo';
@@ -2550,14 +2550,25 @@ export function App() {
                 </div>
                 <ul className="histlist">
                     {convs.length === 0 ? <li className="hint" style={{ padding: '18px 6px' }}>لسه مفيش محادثات محفوظة.</li> : null}
-                    {convs.map((c) => (
-                        <li key={c.id}>
-                            <button type="button" className={'histrow' + (c.id === currentId ? ' on' : '')} onClick={() => { openConv(c.id); setTab('chat'); }}>
-                                <span className="hist-title">{iso(cleanTitle(c.title || 'محادثة'))}</span>
-                                <span className="hist-when" dir="ltr">{c.at ? new Date(c.at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) : ''}</span>
-                            </button>
-                        </li>
-                    ))}
+                    {(() => {
+                        let lastB = '';
+                        const out: any[] = [];
+                        [...convs].sort((x, y) => y.at - x.at).forEach((c) => {
+                            const b = convBucket(c.at);
+                            if (b !== lastB) { out.push(<li key={'g-' + b} className="side-title">{iso(b)}</li>); lastB = b; }
+                            const topic = convTopic(c.msgs.map((m) => m.text || '').join(' '));
+                            out.push(
+                                <li key={c.id}>
+                                    <button type="button" className={'histrow' + (c.id === currentId ? ' on' : '')} onClick={() => { openConv(c.id); setTab('chat'); }}>
+                                        <span className="hist-title">{iso(cleanTitle(c.title || 'محادثة'))}</span>
+                                        <span className="hist-topic">{iso(topic)}</span>
+                                        <span className="hist-when" dir="ltr">{c.at ? new Date(c.at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) : ''}</span>
+                                    </button>
+                                </li>
+                            );
+                        });
+                        return out;
+                    })()}
                 </ul>
             </section>
         )}
