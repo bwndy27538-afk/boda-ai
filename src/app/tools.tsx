@@ -1078,7 +1078,7 @@ function Social() {
     return (
         <div className="tool-wrap">
             <Head title="بروفايل بالاسم" hint="بالـ يوزر نيم بس. مفيش بحث برقم تليفون، ولا هيبقى." />
-            <div className="t-row">
+            <div className="t-row prof-tabs">
                 {PLATFORMS.map((p) => (
                     <button key={p.id} type="button" className={'t-btn ghost' + (platform === p.id ? ' on' : '')} onClick={() => { setPlatform(p.id); setOut(null); }}>{p.name}</button>
                 ))}
@@ -1093,7 +1093,6 @@ function Social() {
                     {out.photo ? <img className="prof-img" src={out.photo} alt="" /> : null}
                     <div className="prof-txt">
                         <strong className="prof-name" dir="auto">{iso(out.name || '@' + out.handle)}</strong>
-                        {out.count ? <span className="prof-count">{iso(out.count)}</span> : null}
                         {out.bio ? <p className="prof-bio" dir="auto">{iso(out.bio)}</p> : null}
                         {!out.ok ? <p className="prof-bio">{iso(out.error === 'blocked' ? 'البروفايل ده مش بيسمح بالقراءة من برّه. تقدر تفتحه من اللينك تحت.' : 'مالقيتش بروفايل بالاسم ده.')}</p> : null}
                         <a className="t-btn ghost" href={out.url} target="_blank" rel="noopener noreferrer">افتح البروفايل</a>
