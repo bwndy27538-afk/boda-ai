@@ -7,8 +7,9 @@ import { runCode } from './sandbox';
 import { iso } from './bidi';
 import { CodeArea } from './highlight';
 import { ask } from './providers';
+import { CORE } from './api';
 
-export type ToolId = 'translate' | 'summary' | 'ocr' | 'tts' | 'calc' | 'qr' | 'remind' | 'weather' | 'pdf' | 'dict' | 'fetch' | 'run';
+export type ToolId = 'translate' | 'summary' | 'ocr' | 'tts' | 'calc' | 'qr' | 'remind' | 'weather' | 'pdf' | 'dict' | 'fetch' | 'run' | 'social';
 
 export type ToolMeta = { id: ToolId; name: string; short: string; hint: string; icon: React.ReactNode };
 
@@ -20,6 +21,10 @@ export const TOOL_META: ToolMeta[] = [
     {
         id: 'translate', name: 'ترجمة', short: 'ترجمة', hint: 'عربي وإنجليزي وأكتر، من غير ما تفتح حاجة تانية',
         icon: ic(<><path d="M4 6h9M8.5 4v2M11 6c0 4-3 7-7 8" /><path d="M6.5 10c1.2 2.2 3 3.6 5 4.4" /><path d="M13 20l3.6-9 3.6 9M14.4 17h4.4" /></>),
+    },
+    {
+        id: 'social', name: 'بروفايل بالاسم', short: 'بروفايل', hint: 'اكتب يوزر نيم وتشوف البروفايل العام: الصورة والاسم والبايو',
+        icon: ic(<><circle cx="12" cy="8.5" r="3.6" /><path d="M4.8 20c.7-3.6 3.6-5.6 7.2-5.6s6.5 2 7.2 5.6" /></>),
     },
     {
         id: 'summary', name: 'تلخيص', short: 'تلخيص', hint: 'حط نص طويل وطلع منه الزبدة',
@@ -1033,6 +1038,72 @@ function RunJs() {
     );
 }
 
+/* --------------------------- بروفايل بالاسم ---------------------------
+   Public profiles only, and only by handle: nothing here takes a phone number.
+   Telegram and YouTube hand back their preview card; Instagram and TikTok
+   answer a data-centre fetch with a login wall, and the card says so plainly
+   instead of pretending the profile is empty. */
+type Prof = { ok: boolean; platform: string; handle: string; url: string; name?: string; bio?: string; photo?: string; count?: string; error?: string };
+
+const PLATFORMS: { id: string; name: string }[] = [
+    { id: 'telegram', name: 'تيليجرام' },
+    { id: 'youtube', name: 'يوتيوب' },
+    { id: 'instagram', name: 'إنستجرام' },
+    { id: 'tiktok', name: 'تيك توك' },
+];
+
+function Social() {
+    const base = load('social', { platform: 'telegram', handle: '', out: null as any });
+    const [platform, setPlatform] = React.useState(base.platform || 'telegram');
+    const [handle, setHandle] = React.useState(base.handle || '');
+    const [out, setOut] = React.useState<Prof | null>(base.out || null);
+    const [busy, setBusy] = React.useState(false);
+    const [note, setNote] = React.useState('');
+
+    const run = async () => {
+        const u = handle.trim().replace(/^@/, '').replace(/^https?:\/\/[^/]+\//, '').replace(/\/.*$/, '');
+        if (!u) { setNote('اكتب اسم المستخدم من غير @'); return; }
+        setBusy(true); setNote('');
+        try {
+            const r = await fetch(CORE + '/api/profile?p=' + encodeURIComponent(platform) + '&u=' + encodeURIComponent(u), { signal: AbortSignal.timeout(14000) });
+            const d = await r.json();
+            setOut(d);
+            save('social', { platform, handle, out: d });
+        } catch (e) {
+            setNote('مش قادر أوصل دلوقتي. جرّب تاني.');
+        }
+        setBusy(false);
+    };
+
+    return (
+        <div className="tool-wrap">
+            <Head title="بروفايل بالاسم" hint="بالـ يوزر نيم بس. مفيش بحث برقم تليفون، ولا هيبقى." />
+            <div className="t-row">
+                {PLATFORMS.map((p) => (
+                    <button key={p.id} type="button" className={'t-btn ghost' + (platform === p.id ? ' on' : '')} onClick={() => { setPlatform(p.id); setOut(null); }}>{p.name}</button>
+                ))}
+            </div>
+            <div className="t-row">
+                <input className="t-sel" style={{ flex: '1 1 140px' }} value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="durov" aria-label="اسم المستخدم" dir="ltr" />
+                <button type="button" className="t-btn" onClick={run} disabled={busy}>{busy ? '…' : 'هات البروفايل'}</button>
+            </div>
+            {note ? <p className="g-note">{note}</p> : null}
+            {out ? (
+                <div className="prof">
+                    {out.photo ? <img className="prof-img" src={out.photo} alt="" /> : null}
+                    <div className="prof-txt">
+                        <strong className="prof-name" dir="auto">{iso(out.name || '@' + out.handle)}</strong>
+                        {out.count ? <span className="prof-count">{iso(out.count)}</span> : null}
+                        {out.bio ? <p className="prof-bio" dir="auto">{iso(out.bio)}</p> : null}
+                        {!out.ok ? <p className="prof-bio">{iso(out.error === 'blocked' ? 'البروفايل ده مش بيسمح بالقراءة من برّه. تقدر تفتحه من اللينك تحت.' : 'مالقيتش بروفايل بالاسم ده.')}</p> : null}
+                        <a className="t-btn ghost" href={out.url} target="_blank" rel="noopener noreferrer">افتح البروفايل</a>
+                    </div>
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
 /* --------------------------------- الغلاف --------------------------------- */
 export function ToolScreen({ id, onBack }: { id: ToolId; onBack: () => void }) {
     if (id === 'translate') return <Translate />;
@@ -1047,5 +1118,6 @@ export function ToolScreen({ id, onBack }: { id: ToolId; onBack: () => void }) {
     if (id === 'dict') return <Dict />;
     if (id === 'fetch') return <FetchFile />;
     if (id === 'run') return <RunJs />;
+    if (id === 'social') return <Social />;
     return <div className="tool-wrap"><Head title="قسم" hint="" onBack={onBack} /></div>;
 }
