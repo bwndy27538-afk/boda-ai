@@ -1733,3 +1733,15 @@ body {
 }
 .sheet-head { padding: 14px 16px 12px; }
 .sheet-head h2 { font-size: 18px; }
+
+/* v3.1 — welcome clears the sticky header so the mark is never clipped */
+.msgs:has(.welcome) { padding-top: 58px; }
+.welcome > .logo, .welcome > svg:first-child, .welcome > img:first-child { margin-top: 4px; }
+@media (max-height: 700px) { .msgs:has(.welcome) { padding-top: 40px; } }
+
+/* v3.2 — safe centring: never clip the welcome when it is taller than the pane */
+.msgs:has(.welcome) { justify-content: safe center; }
+
+/* v3.3 — centre the welcome with auto margins: overflow never clips the top */
+.msgs:has(.welcome) { justify-content: flex-start; }
+.msgs:has(.welcome) > .welcome { margin-block: auto; }
