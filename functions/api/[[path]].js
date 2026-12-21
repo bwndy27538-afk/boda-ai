@@ -416,6 +416,33 @@ async function xttsSpeak(text) {
       headers: { ...h, 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Engine': 'basic', 'X-Edge-Note': edgeNote, 'X-Fallback': xttsErr },
     });
   }
+  // Download counts for every mirror that reports them. GitHub is the honest number: it counts
+  // the asset itself. The CDN mirror serves the same file and does not report per-file hits.
+  if (path.endsWith('/downloads')) {
+    const cacheKey = new Request('https://boda-ai.pages.dev/api/downloads-cache', { method: 'GET' });
+    try {
+      const hit = await caches.default.match(cacheKey);
+      if (hit) return hit;
+    } catch (e) { /* no cache available, fall through */ }
+    let count = -1, tag = '', size = 0, updated = '';
+    try {
+      const r = await fetch('https://api.github.com/repos/bwndy27538-afk/boda-ai/releases/tags/v1.0.0', { headers: { 'User-Agent': 'boda-app', Accept: 'application/vnd.github+json' } });
+      if (r.ok) {
+        const j = await r.json();
+        const a = (j.assets || [])[0];
+        if (a) { count = a.download_count; size = a.size; tag = j.tag_name || ''; updated = a.updated_at || ''; }
+      }
+    } catch (e) { /* leave unknown */ }
+    const body = JSON.stringify({
+      github: { count, size, tag, updated, url: 'https://github.com/bwndy27538-afk/boda-ai/releases/download/v1.0.0/boda-ai.apk', page: 'https://github.com/bwndy27538-afk/boda-ai/releases/tag/v1.0.0' },
+      cdn: { url: 'https://cdn.jsdelivr.net/gh/bwndy27538-afk/boda-ai@main/public/boda-ai.apk', counts: false },
+      site: { url: 'https://bwndy27538-afk.github.io/boda-ai/boda-ai.apk', counts: false },
+    });
+    const res = new Response(body, { status: 200, headers: { ...h, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+    try { await caches.default.put(cacheKey, res.clone()); } catch (e) { /* ignore */ }
+    return res;
+  }
+
   if (path.endsWith('/chat')) {
     if (request.method !== 'POST') return json({ error: 'not found' }, 404, h);
     let b = {};
