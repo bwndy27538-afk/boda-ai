@@ -494,8 +494,6 @@ async function profile(platform, handle, h) {
   out.name = metaTag(html, 'og:title') || metaTag(html, 'twitter:title');
   out.bio = metaTag(html, 'og:description') || metaTag(html, 'description');
   out.photo = metaTag(html, 'og:image') || metaTag(html, 'twitter:image');
-  const sub = html.match(/([\d][\d.,]*\s*[KM]?)\s*(subscribers|members|followers)/i);
-  if (sub) out.count = sub[1].replace(/\s+/g, ' ').trim() + ' ' + sub[2].toLowerCase();
   out.ok = !!out.name && !/^(instagram|tiktok|log in|تسجيل الدخول)/i.test(out.name.trim());
   if (!out.ok) out.error = 'blocked';
   return json(out, 200, h);
