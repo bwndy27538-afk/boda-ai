@@ -38,6 +38,20 @@ jobs:
 
       - run: npm run build
 
+      # The design page is uploaded as a new file each time (GitHub's upload widget
+      # renames a file whose name already exists), so serve the newest one at /design/.
+      - name: Serve the newest design page at /design/
+        run: |
+          mkdir -p dist/design
+          newest=$(git log -1 --name-only --pretty=format: -- public/design | grep -E '\.html?$' | head -1 || true)
+          if [ -n "$newest" ] && [ -f "$newest" ]; then
+            cp "$newest" dist/design/index.html
+            echo "serving $newest"
+          elif [ -f public/design/index.html ]; then
+            cp public/design/index.html dist/design/index.html
+            echo "serving public/design/index.html"
+          fi
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
