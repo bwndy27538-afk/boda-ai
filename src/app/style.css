@@ -1766,3 +1766,9 @@ body {
 .prof-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .prof-tabs .t-btn { padding: 9px 4px; font-size: 12.5px; text-align: center; }
 .prof-txt { text-align: start; }
+
+/* v3.5 — the footer is one quiet line, not a paragraph: the conversation gets the room */
+.foot { font-size: 10.5px; padding: 0 12px 4px; gap: 2px 10px; line-height: 1.5; }
+.foot-contact { font-size: 10.5px; }
+.foot { margin-bottom: 12px; }
+.foot { margin-bottom: 78px; }
