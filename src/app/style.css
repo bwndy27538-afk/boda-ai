@@ -1633,3 +1633,25 @@ body {
 .welcome-go { max-width: 320px; width: 100%; }
 
 
+
+/* Empty state: logo, one line, one action and the suggestions read as a single block,
+   centred in the canvas. Messages keep filling from the top as before. */
+.msgs { display: flex; flex-direction: column; }
+.msgs > * { flex: 0 0 auto; }
+.msgs:has(.welcome) { justify-content: center; padding-bottom: 28px; }
+.welcome .sugs { justify-content: center; margin-top: 18px; }
+.welcome .chip {
+    border-radius: 999px; padding: 10px 15px; font-size: 13.5px;
+    background: rgba(255, 255, 255, 0.045); border: 1px solid var(--line); color: var(--tx-2);
+    transition: transform 150ms var(--ease), background 150ms var(--ease), color 150ms var(--ease);
+}
+.welcome .chip:hover { background: rgba(255, 255, 255, 0.08); color: var(--tx-1); transform: translateY(-1px); }
+
+/* Suggestions wrap as pills instead of stacking one per line. */
+.welcome .sugs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 420px; margin-inline: auto; }
+.welcome .chip { width: auto; flex: 0 0 auto; }
+.welcome .sugs { width: 100%; }
+
+/* Suggestions read as a short list of prompts, one per row, not a wall of pills. */
+.welcome .sugs { flex-direction: column; align-items: stretch; width: 100%; max-width: 340px; gap: 7px; }
+.welcome .chip { width: 100%; text-align: right; padding: 11px 14px; font-size: 13.5px; }
