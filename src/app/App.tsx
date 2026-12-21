@@ -2896,45 +2896,75 @@ export function App() {
                                 : 'كل رسالة هتبحث في الويب وترجع بمصادر.'}</p>
                     </div>
 
+                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>المظهر</h3>
                     <div className="field">
-                        <p className="label">الصوت</p>
+                        <p className="label">درجة اللون</p>
                         <div className="seg">
-                            {VOICES.map((v) => (
-                                <button key={v.id} type="button" className={'seg-b' + (settings.voice === v.id ? ' on' : '')}
-                                    onClick={() => setSettings({ ...settings, voice: v.id })}>{iso(v.label)}</button>
+                            {([['blood', 'دمائي'], ['deep', 'نبيتي غامق'], ['fire', 'ناري'], ['crimson', 'قرمزي']] as const).map(([id, name]) => (
+                                <button key={id} type="button" className={'seg-b' + (settings.accent === id ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, accent: id })}>{iso(name)}</button>
                             ))}
                         </div>
-                        <div className="seg" style={{ marginTop: 8 }}>
-                            <button type="button" className={'seg-b' + (settings.voiceMode ? ' on' : '')}
-                                onClick={() => setSettings({ ...settings, voiceMode: !settings.voiceMode })}>
-                                {settings.voiceMode ? 'ينطق الردود في الشات' : 'الشات ساكت (صوت بس في وضع الصوت)'}
-                            </button>
+                        <p className="label" style={{ marginTop: 12 }}>حجم الخط</p>
+                        <div className="seg">
+                            {([['s', 'صغير'], ['m', 'عادي'], ['l', 'كبير']] as const).map(([id, name]) => (
+                                <button key={id} type="button" className={'seg-b' + (settings.size === id ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, size: id })}>{iso(name)}</button>
+                            ))}
                         </div>
-                        <div className="btns" style={{ marginTop: 8 }}>
-                            <button type="button" className="ghost" onClick={openVoice}>افتح وضع الصوت</button>
-                            <p className="label" style={{ marginTop: 12 }}>فويس نوت في الشات</p>
-                            <div className="seg">
-                                <button type="button" className={'seg-b' + (settings.voiceNotes ? ' on' : '')}
-                                    onClick={() => setSettings({ ...settings, voiceNotes: true })}>ابعت فويس دايماً</button>
-                                <button type="button" className={'seg-b' + (!settings.voiceNotes ? ' on' : '')}
-                                    onClick={() => setSettings({ ...settings, voiceNotes: false })}>اكتب</button>
-                            </div>
-                            <p className="hint">{iso('لما يكون مفتوح، كل رد بيوصله فويس نوت في الشات جنب النص، ويفضل مفتوح لحد ما تقفله.')}</p>
-                            <button type="button" className="ghost" onClick={testMic}>جرّب المايك</button>
-                        </div>
-                        <p className="hint">{!speechInSupported()
-                            ? 'المتصفح ده مش بيدعم تحويل الكلام. افتح اللينك في كروم على أندرويد.'
-                            : !speechOutSupported()
-                                ? 'المتصفح بيدعم الكلام، بس مش بيدعم تشغيل الصوت.'
-                                : '«إملاء» بيحول كلامك لكتابة في خانة الرسالة، وانت تعدّلها قبل ما تبعتها. «وضع الصوت» شاشة كاملة بتسمعك وترد عليك بصوت وتفضل تسمعك لوحدها.'}</p>
-                        <p className="hint">{iso(micWhere === 'granted'
-                            ? 'صلاحية المايك مفتوحة للموقع ده.'
-                            : micWhere === 'denied'
-                                ? 'صلاحية المايك مقفولة للموقع ده. ' + 'دوس على علامة القفل جنب اللينك ← الأذونات ← الميكروفون ← سماح.'
-                                : 'صلاحية المايك لسه مش مطلوبة. أول ما تدوس «إملاء» أو «وضع الصوت» المتصفح هيسألك.')}</p>
-                        {micNote ? <p className="hint">{iso(micNote)}</p> : null}
+                        <p className="hint">{iso('الدرجة بتغيّر لون الزراير والدواير والنور في الصفحة كلها، والحجم بيكبّر كلام المحادثة وخانة الكتابة.')}</p>
                     </div>
 
+                    <div className="field">
+                        <p className="label">المظهر</p>
+                        <div className="seg">
+                            <button type="button" className={'seg-b' + (settings.look === 'blood' ? ' on' : '')}
+                                onClick={() => setSettings({ ...settings, look: 'blood' })}>دمائي كامل</button>
+                            <button type="button" className={'seg-b' + (settings.look === 'calm' ? ' on' : '')}
+                                onClick={() => setSettings({ ...settings, look: 'calm' })}>أهدى (من غير نقط دم)</button>
+                        </div>
+                        <p className="hint">{settings.look === 'blood'
+                            ? 'الخلفية الدمائية ونقط الدم اللي بتنزل شغالة.'
+                            : 'نفس التصميم من غير الحركة اللي في الخلفية، لو الحركة بتشتتك.'}</p>
+                    </div>
+
+                    <div className="field">
+                        <p className="label">لغة الرد</p>
+                        <div className="seg">
+                            {([['ar', 'عربي'], ['en', 'إنجليزي'], ['auto', 'زي ما السؤال']] as const).map(([id, name]) => (
+                                <button key={id} type="button" className={'seg-b' + (settings.lang === id ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, lang: id })}>{iso(name)}</button>
+                            ))}
+                        </div>
+                        <p className="hint">{iso('الإجابة بتتكتب باللغة اللي تختارها، مهما كانت لغة سؤالك.')}</p>
+                    </div>
+
+                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>الإشعارات</h3>
+                    <div className="field">
+                        <p className="label">الإرسال والتنبيه</p>
+                        <div className="seg">
+                            <button type="button" className={'seg-b' + (settings.enterSend ? ' on' : '')}
+                                onClick={() => setSettings({ ...settings, enterSend: !settings.enterSend })}>
+                                {settings.enterSend ? 'Enter يرسل' : 'Ctrl+Enter يرسل'}
+                            </button>
+                            <button type="button" className={'seg-b' + (settings.sound ? ' on' : '')}
+                                onClick={() => { const v = !settings.sound; setSettings({ ...settings, sound: v }); if (v) chime(); }}>
+                                {settings.sound ? 'نغمة الرد مفتوحة' : 'نغمة الرد مقفولة'}
+                            </button>
+                            <button type="button" className={'seg-b' + (settings.haptics ? ' on' : '')}
+                                onClick={() => { const v = !settings.haptics; setSettings({ ...settings, haptics: v }); if (v) buzz(20); }}>
+                                {settings.haptics ? 'الاهتزاز مفتوح' : 'الاهتزاز مقفول'}
+                            </button>
+                        </div>
+                        <p className="hint">{iso('لو قفلت Enter، الإرسال بيبقى بـ Ctrl+Enter عشان تكتب براحتك. النغمة والاهتزاز بيشتغلوا لما الرد يوصل.')}</p>
+                    </div>
+
+                    <div className="field">
+                        <p className="label">إشعارات النسخة الجديدة</p>
+                        <p className="hint">{iso('مفيش إشعارات دفع من بره التطبيق: مفيش حساب ولا سيرفر يبعتلك وانت قافل الصفحة. اللي موجود إن الصفحة بتتحدّث لوحدها أول ما تنزل نسخة جديدة، وزرار التحميل بيعلّمك إن فيه تحديث. النغمة والاهتزاز تحت بيشتغلوا وانت جوه التطبيق بس.')}</p>
+                    </div>
+
+                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>التخصيص</h3>
                     <div className="field">
                         <p className="label">اسمك وطريقة الكلام</p>
                         <input className="side-search" value={settings.name} placeholder="اسمك (اختياري)"
@@ -2979,34 +3009,59 @@ export function App() {
                         <p className="hint">{iso('الأسلوب والذاكرة والتعليمات بيتحفظوا على جهازك، وبيتبعتوا مع كل سؤال، ومش بيروحوا لأي مكان تاني.')}</p>
                     </div>
 
-                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>التخصيص</h3>
                     <div className="field">
-                        <p className="label">درجة اللون</p>
+                        <p className="label">الزرارين بيفتحوا على إيه</p>
                         <div className="seg">
-                            {([['blood', 'دمائي'], ['deep', 'نبيتي غامق'], ['fire', 'ناري'], ['crimson', 'قرمزي']] as const).map(([id, name]) => (
-                                <button key={id} type="button" className={'seg-b' + (settings.accent === id ? ' on' : '')}
-                                    onClick={() => setSettings({ ...settings, accent: id })}>{iso(name)}</button>
-                            ))}
+                            <button type="button" className={'seg-b' + (settings.think ? ' on' : '')}
+                                onClick={() => { const v = !settings.think; setSettings({ ...settings, think: v }); setThink(v); }}>
+                                {settings.think ? 'التفكير مفتوح' : 'التفكير مقفول'}
+                            </button>
+                            <button type="button" className={'seg-b' + (settings.search ? ' on' : '')}
+                                onClick={() => { const v = !settings.search; setSettings({ ...settings, search: v }); setForceSearch(v); }}>
+                                {settings.search ? 'البحث مفتوح' : 'البحث مقفول'}
+                            </button>
                         </div>
-                        <p className="label" style={{ marginTop: 12 }}>حجم الخط</p>
-                        <div className="seg">
-                            {([['s', 'صغير'], ['m', 'عادي'], ['l', 'كبير']] as const).map(([id, name]) => (
-                                <button key={id} type="button" className={'seg-b' + (settings.size === id ? ' on' : '')}
-                                    onClick={() => setSettings({ ...settings, size: id })}>{iso(name)}</button>
-                            ))}
-                        </div>
-                        <p className="hint">{iso('الدرجة بتغيّر لون الزراير والدواير والنور في الصفحة كلها، والحجم بيكبّر كلام المحادثة وخانة الكتابة.')}</p>
+                        <p className="hint">ده الوضع اللي الصفحة بتفتح بيه كل مرة. وتقدر تغيّرهم من تحت خالص في أي وقت.</p>
                     </div>
 
+                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>الصوت</h3>
                     <div className="field">
-                        <p className="label">لغة الرد</p>
+                        <p className="label">الصوت</p>
                         <div className="seg">
-                            {([['ar', 'عربي'], ['en', 'إنجليزي'], ['auto', 'زي ما السؤال']] as const).map(([id, name]) => (
-                                <button key={id} type="button" className={'seg-b' + (settings.lang === id ? ' on' : '')}
-                                    onClick={() => setSettings({ ...settings, lang: id })}>{iso(name)}</button>
+                            {VOICES.map((v) => (
+                                <button key={v.id} type="button" className={'seg-b' + (settings.voice === v.id ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, voice: v.id })}>{iso(v.label)}</button>
                             ))}
                         </div>
-                        <p className="hint">{iso('الإجابة بتتكتب باللغة اللي تختارها، مهما كانت لغة سؤالك.')}</p>
+                        <div className="seg" style={{ marginTop: 8 }}>
+                            <button type="button" className={'seg-b' + (settings.voiceMode ? ' on' : '')}
+                                onClick={() => setSettings({ ...settings, voiceMode: !settings.voiceMode })}>
+                                {settings.voiceMode ? 'ينطق الردود في الشات' : 'الشات ساكت (صوت بس في وضع الصوت)'}
+                            </button>
+                        </div>
+                        <div className="btns" style={{ marginTop: 8 }}>
+                            <button type="button" className="ghost" onClick={openVoice}>افتح وضع الصوت</button>
+                            <p className="label" style={{ marginTop: 12 }}>فويس نوت في الشات</p>
+                            <div className="seg">
+                                <button type="button" className={'seg-b' + (settings.voiceNotes ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, voiceNotes: true })}>ابعت فويس دايماً</button>
+                                <button type="button" className={'seg-b' + (!settings.voiceNotes ? ' on' : '')}
+                                    onClick={() => setSettings({ ...settings, voiceNotes: false })}>اكتب</button>
+                            </div>
+                            <p className="hint">{iso('لما يكون مفتوح، كل رد بيوصله فويس نوت في الشات جنب النص، ويفضل مفتوح لحد ما تقفله.')}</p>
+                            <button type="button" className="ghost" onClick={testMic}>جرّب المايك</button>
+                        </div>
+                        <p className="hint">{!speechInSupported()
+                            ? 'المتصفح ده مش بيدعم تحويل الكلام. افتح اللينك في كروم على أندرويد.'
+                            : !speechOutSupported()
+                                ? 'المتصفح بيدعم الكلام، بس مش بيدعم تشغيل الصوت.'
+                                : '«إملاء» بيحول كلامك لكتابة في خانة الرسالة، وانت تعدّلها قبل ما تبعتها. «وضع الصوت» شاشة كاملة بتسمعك وترد عليك بصوت وتفضل تسمعك لوحدها.'}</p>
+                        <p className="hint">{iso(micWhere === 'granted'
+                            ? 'صلاحية المايك مفتوحة للموقع ده.'
+                            : micWhere === 'denied'
+                                ? 'صلاحية المايك مقفولة للموقع ده. ' + 'دوس على علامة القفل جنب اللينك ← الأذونات ← الميكروفون ← سماح.'
+                                : 'صلاحية المايك لسه مش مطلوبة. أول ما تدوس «إملاء» أو «وضع الصوت» المتصفح هيسألك.')}</p>
+                        {micNote ? <p className="hint">{iso(micNote)}</p> : null}
                     </div>
 
                     <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>التحكم في البيانات</h3>
@@ -3024,80 +3079,6 @@ export function App() {
                                 onClick={() => { setSettings({ ...settings, keepHistory: false }); setConvs([]); saveConvs([]); setFlash('مش هحفظ محادثات بعد كده'); }}>متحفظهاش</button>
                         </div>
                         <p className="hint">{iso('كل حاجة على جهازك: مفيش حساب ومفيش نسخة عند حد. لو مسحت المحادثات مش هترجع.')}</p>
-                    </div>
-
-                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>الأمان</h3>
-                    <div className="field">
-                        <p className="label">الجلسات</p>
-                        <p className="hint">{iso('مفيش جلسات على أي جهاز تاني، لأن مفيش حساب أصلًا. اللي بيفتح التطبيق على جهازك بيلاقي محادثاتك، وغيره لأ.')}</p>
-                        <button type="button" className="ghost wide" onClick={() => { try { localStorage.clear(); } catch (e) { /* refused */ } location.reload(); }}>امسح كل حاجة من الجهاز ده</button>
-                    </div>
-
-                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>عن التطبيق</h3>
-                    <div className="field">
-                        <p className="label">الإصدار</p>
-                        <p className="hint">{iso('𝐵𝑜𝑑𝑎 — النسخة اللي على جهازك بتتحدّث لوحدها.')}</p>
-                        <div className="seg" style={{ marginTop: 8 }}>
-                            <button type="button" className="seg-b" onClick={() => setFlash('الصفحة بتتحدّث لوحدها لما يكون فيه جديد')}>الشروط</button>
-                            <button type="button" className="seg-b" onClick={() => setFlash('محادثاتك على جهازك، ومفيش حساب ومفيش تتبّع')}>الخصوصية</button>
-                        </div>
-                    </div>
-
-                    <div className="field">
-                        <p className="label">الإرسال والتنبيه</p>
-                        <div className="seg">
-                            <button type="button" className={'seg-b' + (settings.enterSend ? ' on' : '')}
-                                onClick={() => setSettings({ ...settings, enterSend: !settings.enterSend })}>
-                                {settings.enterSend ? 'Enter يرسل' : 'Ctrl+Enter يرسل'}
-                            </button>
-                            <button type="button" className={'seg-b' + (settings.sound ? ' on' : '')}
-                                onClick={() => { const v = !settings.sound; setSettings({ ...settings, sound: v }); if (v) chime(); }}>
-                                {settings.sound ? 'نغمة الرد مفتوحة' : 'نغمة الرد مقفولة'}
-                            </button>
-                            <button type="button" className={'seg-b' + (settings.haptics ? ' on' : '')}
-                                onClick={() => { const v = !settings.haptics; setSettings({ ...settings, haptics: v }); if (v) buzz(20); }}>
-                                {settings.haptics ? 'الاهتزاز مفتوح' : 'الاهتزاز مقفول'}
-                            </button>
-                        </div>
-                        <p className="hint">{iso('لو قفلت Enter، الإرسال بيبقى بـ Ctrl+Enter عشان تكتب براحتك. النغمة والاهتزاز بيشتغلوا لما الرد يوصل.')}</p>
-                    </div>
-
-                    <div className="field">
-                        <p className="label">المظهر</p>
-                        <div className="seg">
-                            <button type="button" className={'seg-b' + (settings.look === 'blood' ? ' on' : '')}
-                                onClick={() => setSettings({ ...settings, look: 'blood' })}>دمائي كامل</button>
-                            <button type="button" className={'seg-b' + (settings.look === 'calm' ? ' on' : '')}
-                                onClick={() => setSettings({ ...settings, look: 'calm' })}>أهدى (من غير نقط دم)</button>
-                        </div>
-                        <p className="hint">{settings.look === 'blood'
-                            ? 'الخلفية الدمائية ونقط الدم اللي بتنزل شغالة.'
-                            : 'نفس التصميم من غير الحركة اللي في الخلفية، لو الحركة بتشتتك.'}</p>
-                    </div>
-
-                    <div className="field">
-                        <p className="label">الزرارين بيفتحوا على إيه</p>
-                        <div className="seg">
-                            <button type="button" className={'seg-b' + (settings.think ? ' on' : '')}
-                                onClick={() => { const v = !settings.think; setSettings({ ...settings, think: v }); setThink(v); }}>
-                                {settings.think ? 'التفكير مفتوح' : 'التفكير مقفول'}
-                            </button>
-                            <button type="button" className={'seg-b' + (settings.search ? ' on' : '')}
-                                onClick={() => { const v = !settings.search; setSettings({ ...settings, search: v }); setForceSearch(v); }}>
-                                {settings.search ? 'البحث مفتوح' : 'البحث مقفول'}
-                            </button>
-                        </div>
-                        <p className="hint">ده الوضع اللي الصفحة بتفتح بيه كل مرة. وتقدر تغيّرهم من تحت خالص في أي وقت.</p>
-                    </div>
-
-                    <div className="field">
-                        <p className="label">المحادثة</p>
-                        <div className="btns">
-                            <button type="button" className="ghost" onClick={() => doCopy(transcript, 'المحادثة')} disabled={!msgs.length}>نسخ المحادثة</button>
-                            <button type="button" className="ghost" onClick={exportChat} disabled={!msgs.length}>نزّل المحادثة كملف</button>
-                            <button type="button" className="danger" onClick={() => { clearHistory(); setMsgs([]); setMeta(null); setErr(''); setPanel(false); }} disabled={!msgs.length}>امسح المحادثة</button>
-                        </div>
-                        <p className="hint">{iso('الذاكرة: ' + countLabel(asked) + '. ' + store.where + '.')}</p>
                     </div>
 
                     <div className="field">
@@ -3125,6 +3106,39 @@ export function App() {
                             <button type="button" className="ghost" onClick={exportJson}>نزّل كل المحادثات JSON</button>
                         </div>
                         <p className="hint">{iso('المسح بيمسح الملفات من الجهاز بس؛ الكلام نفسه بيفضل في المحادثة.')}</p>
+                    </div>
+
+                    <div className="field">
+                        <p className="label">المحادثة</p>
+                        <div className="btns">
+                            <button type="button" className="ghost" onClick={() => doCopy(transcript, 'المحادثة')} disabled={!msgs.length}>نسخ المحادثة</button>
+                            <button type="button" className="ghost" onClick={exportChat} disabled={!msgs.length}>نزّل المحادثة كملف</button>
+                            <button type="button" className="danger" onClick={() => { clearHistory(); setMsgs([]); setMeta(null); setErr(''); setPanel(false); }} disabled={!msgs.length}>امسح المحادثة</button>
+                        </div>
+                        <p className="hint">{iso('الذاكرة: ' + countLabel(asked) + '. ' + store.where + '.')}</p>
+                    </div>
+
+                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>الأمان وتسجيل الدخول</h3>
+                    <div className="field">
+                        <p className="label">الجلسات</p>
+                        <p className="hint">{iso('مفيش جلسات على أي جهاز تاني، لأن مفيش حساب أصلًا. اللي بيفتح التطبيق على جهازك بيلاقي محادثاتك، وغيره لأ.')}</p>
+                        <button type="button" className="ghost wide" onClick={() => { try { localStorage.clear(); } catch (e) { /* refused */ } location.reload(); }}>امسح كل حاجة من الجهاز ده</button>
+                    </div>
+
+                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>الحساب</h3>
+                    <div className="field">
+                        <p className="label">الحساب</p>
+                        <p className="hint">{iso('مفيش حساب ومفيش تسجيل دخول: لا إيميل ولا رقم ولا كلمة سر. التطبيق بيفتح على طول، ومحادثاتك محفوظة على جهازك انت. يعني لو مسحت بيانات المتصفح أو غيّرت الموبايل، المحادثات مش بتروح معاك — صدّرها من «التحكم في البيانات» لو عايز تحتفظ بيها.')}</p>
+                    </div>
+
+                    <h3 className="label" style={{ margin: '18px 0 10px', fontSize: 15 }}>عن التطبيق</h3>
+                    <div className="field">
+                        <p className="label">الإصدار</p>
+                        <p className="hint">{iso('𝐵𝑜𝑑𝑎 — النسخة اللي على جهازك بتتحدّث لوحدها.')}</p>
+                        <div className="seg" style={{ marginTop: 8 }}>
+                            <button type="button" className="seg-b" onClick={() => setFlash('الصفحة بتتحدّث لوحدها لما يكون فيه جديد')}>الشروط</button>
+                            <button type="button" className="seg-b" onClick={() => setFlash('محادثاتك على جهازك، ومفيش حساب ومفيش تتبّع')}>الخصوصية</button>
+                        </div>
                     </div>
 
                     <div className="field">
