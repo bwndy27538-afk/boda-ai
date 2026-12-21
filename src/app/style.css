@@ -1745,3 +1745,11 @@ body {
 /* v3.3 — centre the welcome with auto margins: overflow never clips the top */
 .msgs:has(.welcome) { justify-content: flex-start; }
 .msgs:has(.welcome) > .welcome { margin-block: auto; }
+
+/* v3.4 — the welcome is sized to fit one phone screen above the composer */
+.msgs:has(.welcome) { padding-top: 14px; }
+.msgs:has(.welcome) .welcome { gap: 11px; padding: 10px 4px 6px; }
+.msgs:has(.welcome) .welcome-p { font-size: 15px; line-height: 1.75; margin: 0 auto 8px; }
+.msgs:has(.welcome) .welcome-go { padding: 12px 22px; }
+.msgs:has(.welcome) .sugs { gap: 6px; margin-top: 10px; }
+.msgs:has(.welcome) .chip { padding: 9px 12px; }
