@@ -334,6 +334,28 @@ export function App() {
     const [panel, setPanel] = React.useState(false);
     const [tab, setTab] = React.useState<'chat' | 'cat' | 'hist' | 'set'>('chat');
     const [capsOpen, setCapsOpen] = React.useState(false);
+    const [dlOpen, setDlOpen] = React.useState(false);
+    const [dl, setDl] = React.useState<{ count: number; size: number; tag: string } | null>(null);
+    React.useEffect(() => {
+        if (!dlOpen || dl) return;
+        // The count comes from GitHub itself: each visitor asks with their own quota, so the
+        // number is real instead of a shared-IP guess. The server route is the fallback.
+        const fromGitHub = async () => {
+            const r = await fetch('https://api.github.com/repos/bwndy27538-afk/boda-ai/releases/tags/v1.0.0', { headers: { Accept: 'application/vnd.github+json' } });
+            if (!r.ok) throw new Error('gh ' + r.status);
+            const j = await r.json();
+            const a = (j.assets || [])[0] || {};
+            return { count: Number(a.download_count), size: Number(a.size), tag: String(j.tag_name || '') };
+        };
+        const fromServer = async () => {
+            const r = await fetch('https://boda-ai.pages.dev/api/downloads');
+            if (!r.ok) throw new Error('srv ' + r.status);
+            const j = await r.json();
+            if (!j || !j.github) throw new Error('shape');
+            return { count: Number(j.github.count), size: Number(j.github.size), tag: String(j.github.tag || '') };
+        };
+        fromGitHub().catch(() => fromServer()).then((v) => setDl(v)).catch(() => setDl({ count: -1, size: 0, tag: '' }));
+    }, [dlOpen, dl]);
     const [installEvt, setInstallEvt] = React.useState<any>(null);
     const [installNote, setInstallNote] = React.useState('');
     // A newer build on the server covers the screen until he updates. If the version file cannot
@@ -2418,6 +2440,31 @@ export function App() {
         </footer>
         )}
 
+        {dlOpen && (
+            <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label="تحميل التطبيق" onClick={() => setDlOpen(false)}>
+                <div className="sheet" onClick={(e) => e.stopPropagation()}>
+                    <div className="sheet-head">
+                        <h2>تحميل 𝐵𝑜𝑑𝑎</h2>
+                        <button type="button" className="icon-btn" onClick={() => setDlOpen(false)} aria-label="اقفل">✕</button>
+                    </div>
+                    <p className="hint">{iso('التطبيق ملف واحد، من غير حساب ومن غير دفع.')}</p>
+                    <a className="dlrow" href="https://github.com/bwndy27538-afk/boda-ai/releases/download/v1.0.0/boda-ai.apk" target="_blank" rel="noreferrer">
+                        <span className="dlrow-txt"><strong>GitHub</strong><small>{dl === null ? 'بيحسب…' : dl.count >= 0 ? ar(dl.count) + ' تحميل' : 'العدد مش متاح دلوقتي'}</small></span>
+                        <span className="dlrow-go">نزّل</span>
+                    </a>
+                    <a className="dlrow" href="https://cdn.jsdelivr.net/gh/bwndy27538-afk/boda-ai@main/public/boda-ai.apk" target="_blank" rel="noreferrer">
+                        <span className="dlrow-txt"><strong>CDN</strong><small>مرآة تانية، أسرع في بعض البلدان</small></span>
+                        <span className="dlrow-go">نزّل</span>
+                    </a>
+                    <a className="dlrow" href="https://bwndy27538-afk.github.io/boda-ai/boda-ai.apk" target="_blank" rel="noreferrer">
+                        <span className="dlrow-txt"><strong>الموقع</strong><small>نفس الملف من موقعنا</small></span>
+                        <span className="dlrow-go">نزّل</span>
+                    </a>
+                    <p className="hint" style={{ marginTop: 10 }}>{iso('العدد اللي فوق هو عدد مرات تحميل الملف من GitHub، وهو الرقم الوحيد اللي بنقدر نقيسه بدقة.')}</p>
+                </div>
+            </div>
+        )}
+
         {capsOpen && (
             <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label="قدرات 𝐵𝑜𝑑𝑎" onClick={() => setCapsOpen(false)}>
                 <div className="sheet caps-sheet" onClick={(e) => e.stopPropagation()}>
@@ -2454,6 +2501,11 @@ export function App() {
                         <span className="caprow-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg></span>
                         <span className="caprow-txt"><strong>محادثة جديدة</strong><small>ابدأ من صفحة بيضا</small></span>
                         <span className="caprow-state">ابدأ</span>
+                    </button>
+                    <button type="button" className="caprow" onClick={() => { setCapsOpen(false); setDlOpen(true); }}>
+                        <span className="caprow-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4" strokeLinecap="round" strokeLinejoin="round" /><path d="M5 18h14" strokeLinecap="round" /></svg></span>
+                        <span className="caprow-txt"><strong>تحميل التطبيق</strong><small>ملف واحد، ومن غير حساب</small></span>
+                        <span className="caprow-state">نزّل</span>
                     </button>
                     <button type="button" className="caprow" onClick={() => { setCapsOpen(false); setPanel(true); }}>
                         <span className="caprow-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 3.4v2.2M12 18.4v2.2M3.4 12h2.2M18.4 12h2.2" strokeLinecap="round" /></svg></span>
