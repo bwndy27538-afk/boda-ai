@@ -8,8 +8,15 @@ const CORE = 'https://boda-ai.pages.dev';
 // الصوت بيتجاب مرة واحدة لكل نص ويتخزن في الصفحة، فإعادة التشغيل مش بتولّد الصوت تاني.
 const cache = new Map<string, string>();
 
+// Which engine speaks: 'fast' answers in about a fifth of a second, 'voice' is the cloned
+// Egyptian voice and takes seconds to warm up. Speed is the default because a voice note that
+// arrives late is worse than one that sounds slightly less like him.
+let ENGINE: 'fast' | 'voice' = 'fast';
+export function setVoiceEngine(v: string) { ENGINE = v === 'voice' ? 'voice' : 'fast'; }
+
 export function ttsUrl(text: string): string {
-    return CORE + '/api/tts?t=' + encodeURIComponent(String(text || '').slice(0, 300));
+    const base = CORE + '/api/tts?t=' + encodeURIComponent(String(text || '').slice(0, 300));
+    return ENGINE === 'voice' ? base : base + '&engine=basic';
 }
 
 // أعمدة الموجة مش عشوائية: بتتشتق من النص، فالفكرة نفسها بتبان بنفس الشكل كل مرة.
