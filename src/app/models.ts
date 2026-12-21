@@ -3,7 +3,7 @@
 // glass. They are different routes and models behind one interface, and the trained one
 // (Boda-0) is small and still learning, so it does not answer yet.
 
-export type ModelId = 'pro' | 'extra' | 'flash' | 'search' | 'vision' | 'boda0';
+export type ModelId = 'pro' | 'extra' | 'gpt' | 'flash' | 'search' | 'vision' | 'boda0';
 
 export type ModelEntry = {
     id: ModelId;
@@ -17,13 +17,19 @@ export const MODELS: ModelEntry[] = [
         id: 'pro',
         name: 'Boda Pro',
         tagline: 'أقوى رد عندنا',
-        detail: 'بيبدأ بأقوى طريق عندنا، فبيفهم الأسئلة الطويلة واللي فيها أكتر من خطوة أحسن من Extra، وبيرد في وقت أطول شوية. لو الطريق ده مش متاح بيرجع لوحده لـ Extra.',
+        detail: 'بيبدأ بأقوى طريق عندنا، فبيفهم الأسئلة الطويلة واللي فيها أكتر من خطوة أحسن من Boda Extra، وبيرد في وقت أطول شوية. لو الطريق ده مش متاح بيرجع لوحده لـ Boda Extra.',
     },
     {
         id: 'extra',
-        name: 'Extra',
-        tagline: 'أقوى طريق عندنا',
-        detail: 'أقوى طريق للرد: بيجاوب على طول، ولو حصلت مشكلة بيكمّل لوحده من غير ما تحس.',
+        name: 'Boda Extra',
+        tagline: 'بيدوّر في ٣٠ مصدر',
+        detail: 'بيدوّر من كذا زاوية، ويجمع لحد ٣٠ مصدر حقيقي، ويرتّبهم ويرقّمهم في الإجابة. بياخد وقت أطول من العادي، وممكن ياخد نص دقيقة في الأسئلة الكبيرة.',
+    },
+    {
+        id: 'gpt',
+        name: 'Boda Gpt',
+        tagline: 'أسلوب حر',
+        detail: 'نفس الطرق اللي تحت، بس بيكتب بأسلوب حر قريب من الكلام العادي من غير قيود الشكل. حدوده: بيشتغل على نفس الطرق المجانية، فممكن يبطأ أو يستسلم في وقت الزحمة، ومش بيقرا الصور — للصور استخدم Vision.',
     },
     {
         id: 'flash',
@@ -51,7 +57,7 @@ export const MODELS: ModelEntry[] = [
     },
 ];
 
-export const MODEL_NOTE = 'ست طرق للرد في مكان واحد: Boda Pro أقواهم، Extra أسرع، وBoda-0 لسه بيتدرب ومش بيرد.';
+export const MODEL_NOTE = 'سبع طرق للرد في مكان واحد: Boda Pro وBoda Extra أقواهم، Boda Gpt بيكتب بأسلوب حر، وBoda-0 لسه بيتدرب ومش بيرد.';
 
 export const BODA0_LINE = 'Boda-0 لسه بيتدرب. بيكتب عربي سليم، بس لسه معندوش معلومات يرد بيها على سؤال. لما يبقى جاهز هيتحط هنا بدل باقي الطرق.';
 
