@@ -1336,6 +1336,47 @@ html[lang="ar"] .model-chip span,html[lang="ar"] .model-mini span{font-size:12px
   background:rgba(255,45,70,.18);border:1px solid rgba(255,45,70,.3);color:#FFD9DC}
 html[lang="en"] .is-soon::after{content:'soon'}
 
+/* welcome state */
+.welcome{max-width:560px;margin:14vh auto 0;text-align:center;padding:0 18px}
+.welcome h2{font-size:23px;font-weight:600;color:#F6EEF0;letter-spacing:-.01em;margin:0 0 8px}
+.welcome p{font-size:14px;line-height:1.85;color:var(--txt-2);margin:0 0 20px}
+.wchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.wchip{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border-radius:999px;cursor:pointer;
+  border:1px solid rgba(255,45,70,.28);background:rgba(255,45,70,.08);color:#F3DFE2;font:inherit;font-size:12.5px}
+.wchip .ic{width:14px;height:14px;color:#FF7A3D}
+.wchip:hover{background:rgba(255,45,70,.16);border-color:rgba(255,45,70,.45)}
+.thread .welcome{transition:opacity .3s}
+.has-turns .welcome{display:none}
+@media (max-height:700px){.welcome{margin-top:8vh}}
+
+/* copy button: never white, matches the blood theme in both languages */
+.copy-btn,.chip-btn,.icon-btn.tiny{
+  background:rgba(255,45,70,.10)!important;border:1px solid rgba(255,45,70,.28)!important;
+  color:#FFE3E6!important;box-shadow:none!important}
+.copy-btn:hover,.chip-btn:hover{background:rgba(255,45,70,.2)!important;color:#fff!important;border-color:rgba(255,45,70,.5)!important}
+.copy-btn.done{background:rgba(255,122,61,.22)!important;color:#fff!important;border-color:rgba(255,122,61,.6)!important}
+.copy-btn svg,.chip-btn svg,.icon-btn.tiny svg{color:#FF7A3D!important;fill:none;stroke:currentColor}
+
+</style>
+
+<style id="editFileCss">
+/* edited-file cards */
+.file-out{display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px 12px;border-radius:14px;
+  border:1px solid rgba(255,45,70,.34);background:linear-gradient(135deg,rgba(255,45,70,.14),rgba(255,122,61,.06))}
+.fo-ico{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:rgba(255,45,70,.18);border:1px solid rgba(255,45,70,.3);color:#FF7A3D;flex:0 0 auto}
+.fo-ico .ic{width:15px;height:15px}
+.fo-main{display:flex;flex-direction:column;min-width:0;flex:1}
+.fo-main b{font-size:13px;color:#FFE7E9;direction:ltr;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fo-main em{font-size:10.5px;font-style:normal;color:#C79AA0}
+.fo-dl{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;text-decoration:none;
+  border:1px solid rgba(255,45,70,.45);background:rgba(255,45,70,.2);color:#FFE7E9;font-size:12px;font-weight:700;flex:0 0 auto}
+.fo-dl .ic{width:13px;height:13px;color:#FF7A3D}
+.edit-note{font-size:13px;color:#C79AA0;padding:8px 0}
+.edit-stats{font-size:11px;color:var(--txt-3);margin:2px 0 10px}
+/* keep the sidebar's download block clear of the composer on a 390 screen */
+.rail{padding-bottom:104px}
+.rail-scroll{padding-bottom:6px}
+@media (min-width:900px){.rail{padding-bottom:12px}}
 </style>
 </head>
 <body data-view="chat" data-voice="off" data-rail="closed" data-tools="closed" data-settings="closed">
@@ -1492,7 +1533,7 @@ html[lang="en"] .is-soon::after{content:'soon'}
     </nav>
 
     <div class="rail-foot">
-      <a class="dl-btn" href="https://bwndy27538-afk.github.io/boda-ai/boda-design.apk" download>
+      <a class="dl-btn" href="https://bwndy27538-afk.github.io/boda-ai/boda-app-v2%20(2).apk" download>
         <span class="dl-ico"><svg class="ic"><use href="#i-download"/></svg></span>
         <span class="dl-txt"><b data-en="Download the app">حمّل التطبيق</b><em data-en="APK · 3.4 MB">APK · ٣٫٤ ميجا</em></span>
       </a>
@@ -1525,7 +1566,7 @@ html[lang="en"] .is-soon::after{content:'soon'}
           <svg class="ic sm"><use href="#i-down"/></svg>
         </button>
         <button class="lang-chip" id="langQuick" aria-label="تغيير اللغة"><svg class="ic"><use href="#i-translate"/></svg><b>EN</b></button>
-        <a class="dl-chip" href="https://bwndy27538-afk.github.io/boda-ai/boda-design.apk" download aria-label="تحميل التطبيق"><svg class="ic"><use href="#i-download"/></svg><span data-en="Download">تحميل</span></a>
+        <a class="dl-chip" href="https://bwndy27538-afk.github.io/boda-ai/boda-app-v2%20(2).apk" download aria-label="تحميل التطبيق"><svg class="ic"><use href="#i-download"/></svg><span data-en="Download">تحميل</span></a>
         <button class="icon-btn only-desktop" aria-label="Search"><svg><use href="#i-search"/></svg></button>
         <button class="icon-btn only-desktop" aria-label="Share"><svg><use href="#i-share"/></svg></button>
         <button class="icon-btn" id="openSettings2" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
@@ -1536,210 +1577,28 @@ html[lang="en"] .is-soon::after{content:'soon'}
 
       <!-- ---------- ENGLISH THREAD ---------- -->
       <div class="thread-en" id="threadEn" hidden>
-        <div class="day-sep"><span>Today · 9:41 PM</span></div>
-
-        <article class="turn user">
-          <div class="bubble">
-            <p>Audit the auth service for security issues, and fix the critical one. I attached the repo export.</p>
-            <div class="attach-chip">
-              <svg class="ic"><use href="#i-file"/></svg>
-              <span>auth-service.zip</span><em>2.4 MB</em>
-            </div>
+        <div class="welcome">
+          <h2>What are we building?</h2>
+          <p>Ask anything, drop a file, or say what you want changed. Everything here runs for real.</p>
+          <div class="wchips">
+            <button class="wchip" data-ask="Explain how session ids are rotated at sign-in, with a small python example."><svg class="ic"><use href="#i-code"/></svg>Explain with code</button>
+            <button class="wchip" data-ask="Draw a dark starry scene with a red planet"><svg class="ic"><use href="#i-image"/></svg>Draw a picture</button>
+            <button class="wchip" data-ask="Summarise this file and tell me what to fix"><svg class="ic"><use href="#i-file"/></svg>Read my file</button>
           </div>
-          <span class="avatar me">BA</span>
-        </article>
-
-        <article class="turn ai">
-          <span class="avatar ai"><svg viewBox="0 0 32 32"><path d="M16 4.5l8.6 4.9v9.8L16 24.1 7.4 19.2V9.4z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="14.2" r="3" fill="currentColor"/></svg></span>
-          <div class="ai-body">
-
-            <details class="think" open id="thinkEn">
-              <summary>
-                <span class="think-ico"><svg class="ic"><use href="#i-spark"/></svg></span>
-                <span class="think-title">Thinking</span>
-                <span class="think-time">3.7s</span>
-                <span class="think-count">4 steps</span>
-                <svg class="ic chev"><use href="#i-down"/></svg>
-              </summary>
-              <div class="log">
-                <div class="log-line"><span class="lt">+0.00</span><span class="lk">read</span><span class="lv">repo tree · <b>412 files</b></span></div>
-                <div class="log-line"><span class="lt">+0.42</span><span class="lk">scan</span><span class="lv">advisories · <b>2 matches</b></span></div>
-                <div class="log-line"><span class="lt">+1.61</span><span class="lk">trace</span><span class="lv">input → <code class="inline-code">session_id</code> · <b>1 path</b></span></div>
-                <div class="log-line run"><span class="lt">+3.20</span><span class="lk">patch</span><span class="lv">writing fix · 118 tests<i class="caret"></i></span></div>
-              </div>
-            </details>
-
-            <div class="tool-call">
-              <span class="tool-ico"><svg class="ic"><use href="#i-globe"/></svg></span>
-              <span class="tool-name">web.search</span>
-              <span class="tool-q">"fastapi session fixation"</span>
-              <span class="tool-src">3 sources</span>
-              <svg class="ic chev"><use href="#i-chev"/></svg>
-            </div>
-
-            <div class="prose">
-              <p>Found one critical issue and two smaller ones. The critical one is a session fixation path: the session identifier is issued before the credential check, so a caller can keep the same identifier across a privilege change.</p>
-              <p>The fix rotates the identifier at the moment of authentication, keeps the old record alive only long enough to flush it, and drops any client-supplied value:</p>
-            </div>
-
-            <figure class="code" id="codeEn">
-              <figcaption class="code-head">
-                <span class="code-file"><svg class="ic"><use href="#i-code"/></svg>app/auth/session.py</span>
-                <span class="code-lang">python</span>
-                <button type="button" class="copy-btn" data-copy><svg class="ic"><use href="#i-copy"/></svg><span>Copy</span></button>
-              </figcaption>
-              <div class="code-body"><pre><code><span class="cl"><span class="no">42</span><span class="ct"><span class="tok-k">def</span> <span class="tok-f">authenticate</span>(<span class="tok-v">request</span>, <span class="tok-v">form</span>):</span></span><span class="cl"><span class="no">43</span><span class="ct">    <span class="tok-v">user</span> = <span class="tok-f">verify_credentials</span>(</span></span><span class="cl"><span class="no">44</span><span class="ct">        <span class="tok-v">form</span>.email, <span class="tok-v">form</span>.password)</span></span><span class="cl"><span class="no">45</span><span class="ct">    <span class="tok-k">if</span> <span class="tok-v">user</span> <span class="tok-k">is</span> <span class="tok-k">None</span>:</span></span><span class="cl"><span class="no">46</span><span class="ct">        audit_log.<span class="tok-f">write</span>(<span class="tok-s">&quot;auth.fail&quot;</span>)</span></span><span class="cl"><span class="no">47</span><span class="ct">        <span class="tok-k">raise</span> <span class="tok-f">HTTPException</span>(<span class="tok-n">401</span>)</span></span><span class="cl"><span class="no">48</span><span class="ct"> </span></span><span class="cl"><span class="no">49</span><span class="ct">    <span class="tok-c"># rotate before trusting the session</span></span></span><span class="cl"><span class="no">50</span><span class="ct">    <span class="tok-v">session</span> = <span class="tok-f">rotate_session</span>(</span></span><span class="cl"><span class="no">51</span><span class="ct">        <span class="tok-v">request</span>.session_id)</span></span><span class="cl"><span class="no">52</span><span class="ct">    <span class="tok-v">session</span>.<span class="tok-f">bind</span>(<span class="tok-v">user</span>.id)</span></span><span class="cl"><span class="no">53</span><span class="ct">    <span class="tok-k">return</span> <span class="tok-f">issue_token</span>(<span class="tok-v">user</span>.id,</span></span><span class="cl"><span class="no">54</span><span class="ct">                       <span class="tok-v">session</span>.id)</span></span></code></pre></div>
-            </figure>
-
-            <p class="prose">Tests pass, 118 of 118. The two lower-severity findings are an unbounded login attempt counter and a missing <code class="inline-code">SameSite</code> attribute; say the word and I patch those too.</p>
-
-            <div class="msg-actions">
-              <button class="chip-btn"><svg class="ic"><use href="#i-copy"/></svg>Copy</button>
-              <button class="chip-btn"><svg class="ic"><use href="#i-retry"/></svg>Retry</button>
-              <button class="chip-btn"><svg class="ic"><use href="#i-play"/></svg>Listen</button>
-              <button class="chip-btn"><svg class="ic"><use href="#i-share"/></svg>Share</button>
-              <span class="msg-meta">1.8k tokens · 3.7s</span>
-            </div>
-          </div>
-        </article>
-
-        <article class="turn user">
-          <div class="bubble">
-            <p>Good. Now make a dark hero image for the dashboard launch.</p>
-          </div>
-          <span class="avatar me">BA</span>
-        </article>
-
-        <article class="turn ai" id="imageTurn">
-          <span class="avatar ai"><svg viewBox="0 0 32 32"><path d="M16 4.5l8.6 4.9v9.8L16 24.1 7.4 19.2V9.4z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="14.2" r="3" fill="currentColor"/></svg></span>
-          <div class="ai-body">
-            <div class="img-card">
-              <div class="img-grid">
-                <figure class="gen">
-                  <div class="art art-a"></div>
-                  <figcaption><span>1</span><button class="icon-btn tiny"><svg><use href="#i-share"/></svg></button></figcaption>
-                </figure>
-                <figure class="gen">
-                  <div class="art art-b"></div>
-                  <figcaption><span>2</span><button class="icon-btn tiny"><svg><use href="#i-share"/></svg></button></figcaption>
-                </figure>
-              </div>
-              <div class="img-foot">
-                <div class="img-prompt">
-                  <svg class="ic"><use href="#i-image"/></svg>
-                  <span>لوحة تحكم زجاجية داكنة، إضاءة حافة سماوية، ١٦:٩</span>
-                </div>
-                <div class="img-tools">
-                  <span class="img-meta">صورتان · ٦٫٢ ث</span>
-                  <button class="chip-btn"><svg class="ic"><use href="#i-retry"/></svg>بدائل</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </article>
+        </div>
       </div>
 
-      <!-- ---------- ARABIC THREAD ---------- -->
       <div class="thread-ar" id="threadAr">
-        <div class="day-sep"><span>اليوم · ٩:٤١ م</span></div>
-
-        <article class="turn user">
-          <div class="bubble">
-            <p>راجع خدمة تسجيل الدخول وابحث عن أي ثغرة، وأصلح الخطيرة منها. الملفات مرفقة.</p>
-            <div class="attach-chip">
-              <svg class="ic"><use href="#i-file"/></svg>
-              <span>auth-service.zip</span><em>٢٫٤ ميجا</em>
-            </div>
+        <div class="welcome">
+          <h2>نبدأ بإيه؟</h2>
+          <p>اسأل أي حاجة، ارفع ملف، أو قول عايز تعدّل إيه. كل حاجة هنا شغّالة بجد.</p>
+          <div class="wchips">
+            <button class="wchip" data-ask="اشرح إزاي بيتغيّر معرّف الجلسة وقت تسجيل الدخول، مع مثال بايثون صغير."><svg class="ic"><use href="#i-code"/></svg>اشرح بكود</button>
+            <button class="wchip" data-ask="اعمل صورة مشهد ليلي داكن فيه نجوم وكوكب أحمر"><svg class="ic"><use href="#i-image"/></svg>ارسم صورة</button>
+            <button class="wchip" data-ask="اقرا الملف المرفق وقولي فيه إيه محتاج يتصلّح"><svg class="ic"><use href="#i-file"/></svg>اقرا ملفي</button>
           </div>
-          <span class="avatar me">ب</span>
-        </article>
-
-        <article class="turn ai">
-          <span class="avatar ai"><svg viewBox="0 0 32 32"><path d="M16 4.5l8.6 4.9v9.8L16 24.1 7.4 19.2V9.4z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="14.2" r="3" fill="currentColor"/></svg></span>
-          <div class="ai-body">
-            <details class="think" open id="thinkAr">
-              <summary>
-                <span class="think-ico"><svg class="ic"><use href="#i-spark"/></svg></span>
-                <span class="think-title">يفكّر</span>
-                <span class="think-time">٣٫٧ ث</span>
-                <span class="think-count">٤ خطوات</span>
-                <svg class="ic chev"><use href="#i-down"/></svg>
-              </summary>
-              <div class="log">
-                <div class="log-line"><span class="lt">+0.00</span><span class="lk">قراءة</span><span class="lv">شجرة المشروع · <b>٤١٢ ملف</b></span></div>
-                <div class="log-line"><span class="lt">+0.42</span><span class="lk">فحص</span><span class="lv">التحذيرات · <b>نتيجتان</b></span></div>
-                <div class="log-line"><span class="lt">+1.61</span><span class="lk">تتبّع</span><span class="lv">المدخل → <code class="inline-code">session_id</code></span></div>
-                <div class="log-line run"><span class="lt">+3.20</span><span class="lk">تصحيح</span><span class="lv">الإصلاح · ١١٨ اختبارًا<i class="caret"></i></span></div>
-              </div>
-            </details>
-
-            <div class="tool-call">
-              <span class="tool-ico"><svg class="ic"><use href="#i-globe"/></svg></span>
-              <span class="tool-name">بحث الويب</span>
-              <span class="tool-q">"session fixation fastapi"</span>
-              <span class="tool-src">٣ مصادر</span>
-              <svg class="ic chev"><use href="#i-chev"/></svg>
-            </div>
-
-            <div class="prose">
-              <p>وجدت ثغرة واحدة خطيرة وثغرتين أصغر. الخطيرة في مسار تثبيت الجلسة: يُصدر معرّف الجلسة قبل التحقق من بيانات الدخول، فيمكن للطرف الآخر الاحتفاظ بالمعرّف نفسه أثناء تغيّر الصلاحيات.</p>
-              <p>التصحيح يستبدل المعرّف لحظة تسجيل الدخول، ويُبقي السجل القديم لحين إغلاقه فقط، ويرفض أي قيمة قادمة من العميل:</p>
-            </div>
-
-            <figure class="code" id="codeAr">
-              <figcaption class="code-head">
-                <span class="code-file"><svg class="ic"><use href="#i-code"/></svg>app/auth/session.py</span>
-                <span class="code-lang">python</span>
-                <button type="button" class="copy-btn" data-copy><svg class="ic"><use href="#i-copy"/></svg><span>نسخ</span></button>
-              </figcaption>
-              <div class="code-body"><pre><code><span class="cl"><span class="no">42</span><span class="ct"><span class="tok-k">def</span> <span class="tok-f">authenticate</span>(<span class="tok-v">request</span>, <span class="tok-v">form</span>):</span></span><span class="cl"><span class="no">43</span><span class="ct">    <span class="tok-v">user</span> = <span class="tok-f">verify_credentials</span>(</span></span><span class="cl"><span class="no">44</span><span class="ct">        <span class="tok-v">form</span>.email, <span class="tok-v">form</span>.password)</span></span><span class="cl"><span class="no">45</span><span class="ct">    <span class="tok-k">if</span> <span class="tok-v">user</span> <span class="tok-k">is</span> <span class="tok-k">None</span>:</span></span><span class="cl"><span class="no">46</span><span class="ct">        audit_log.<span class="tok-f">write</span>(<span class="tok-s">&quot;auth.fail&quot;</span>)</span></span><span class="cl"><span class="no">47</span><span class="ct">        <span class="tok-k">raise</span> <span class="tok-f">HTTPException</span>(<span class="tok-n">401</span>)</span></span><span class="cl"><span class="no">48</span><span class="ct"> </span></span><span class="cl"><span class="no">49</span><span class="ct">    <span class="tok-c"># rotate before trusting the session</span></span></span><span class="cl"><span class="no">50</span><span class="ct">    <span class="tok-v">session</span> = <span class="tok-f">rotate_session</span>(</span></span><span class="cl"><span class="no">51</span><span class="ct">        <span class="tok-v">request</span>.session_id)</span></span><span class="cl"><span class="no">52</span><span class="ct">    <span class="tok-v">session</span>.<span class="tok-f">bind</span>(<span class="tok-v">user</span>.id)</span></span><span class="cl"><span class="no">53</span><span class="ct">    <span class="tok-k">return</span> <span class="tok-f">issue_token</span>(<span class="tok-v">user</span>.id,</span></span><span class="cl"><span class="no">54</span><span class="ct">                       <span class="tok-v">session</span>.id)</span></span></code></pre></div>
-            </figure>
-
-            <p class="prose">نجحت الاختبارات، ١١٨ من ١١٨. الملاحظتان الأخفّ: عدّاد محاولات دخول بلا حد، وسمة <code class="inline-code">SameSite</code> ناقصة؛ قل الكلمة وأصلحهما.</p>
-
-            <div class="msg-actions">
-              <button class="chip-btn"><svg class="ic"><use href="#i-copy"/></svg>نسخ</button>
-              <button class="chip-btn"><svg class="ic"><use href="#i-retry"/></svg>إعادة</button>
-              <button class="chip-btn"><svg class="ic"><use href="#i-share"/></svg>مشاركة</button>
-              <span class="msg-meta">١٫٨ ألف رمز · ٣٫٧ ث</span>
-            </div>
-          </div>
-        </article>
-
-        <article class="turn user">
-          <div class="bubble">
-            <p>تمام. دلوقتي اعمل صورة رئيسية داكنة لإطلاق لوحة التحكم.</p>
-          </div>
-          <span class="avatar me">ب</span>
-        </article>
-
-        <article class="turn ai" id="imageTurn">
-          <span class="avatar ai"><svg viewBox="0 0 32 32"><path d="M16 4.5l8.6 4.9v9.8L16 24.1 7.4 19.2V9.4z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="14.2" r="3" fill="currentColor"/></svg></span>
-          <div class="ai-body">
-            <div class="img-card">
-              <div class="img-grid">
-                <figure class="gen">
-                  <div class="art art-a"></div>
-                  <figcaption><span>1</span><button class="icon-btn tiny"><svg><use href="#i-share"/></svg></button></figcaption>
-                </figure>
-                <figure class="gen">
-                  <div class="art art-b"></div>
-                  <figcaption><span>2</span><button class="icon-btn tiny"><svg><use href="#i-share"/></svg></button></figcaption>
-                </figure>
-              </div>
-              <div class="img-foot">
-                <div class="img-prompt">
-                  <svg class="ic"><use href="#i-image"/></svg>
-                  <span>لوحة تحكم زجاجية داكنة، إضاءة حافة حمرا، ١٦:٩</span>
-                </div>
-                <div class="img-tools">
-                  <span class="img-meta">صورتان · ٦٫٢ ث</span>
-                  <button class="chip-btn"><svg class="ic"><use href="#i-retry"/></svg>بدائل</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </article>
+        </div>
+      </div>
       </div>
 
           </section>
@@ -2807,16 +2666,16 @@ html[lang="en"] .is-soon::after{content:'soon'}
     {
       id: 'core',
       url: 'https://boda-ai-chat.pages.dev/chat',
-      timeout: 22000,
+      timeout: 20000,
       body: (msgs) => ({ system: SYSTEM, messages: msgs }),
       pick: (j) => (j && j.ok && j.text ? String(j.text) : ''),
     },
     {
-      id: 'wide',
-      url: 'https://text.pollinations.ai/openai',
-      timeout: 32000,
+      id: 'deep',
+      url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+      timeout: 26000,
       body: (msgs) => ({
-        model: 'openai-fast',
+        model: 'kilo-auto/free',
         messages: [{ role: 'system', content: SYSTEM }].concat(msgs),
         max_tokens: 900,
       }),
@@ -2826,11 +2685,11 @@ html[lang="en"] .is-soon::after{content:'soon'}
       },
     },
     {
-      id: 'deep',
-      url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
-      timeout: 45000,
+      id: 'wide',
+      url: 'https://text.pollinations.ai/openai',
+      timeout: 14000,
       body: (msgs) => ({
-        model: 'kilo-auto/free',
+        model: 'openai-fast',
         messages: [{ role: 'system', content: SYSTEM }].concat(msgs),
         max_tokens: 900,
       }),
@@ -2858,6 +2717,7 @@ html[lang="en"] .is-soon::after{content:'soon'}
           signal: ctrl.signal,
         });
         clearTimeout(timer);
+        console.info('[boda]', e.id, r.status, Date.now() - started + 'ms');
         if (!r.ok) {
           errors.push(e.id + ' ' + r.status);
           continue;
@@ -3193,26 +3053,153 @@ html[lang="en"] .is-soon::after{content:'soon'}
   /* ---------------- real image generation ---------------- */
   const WANT_IMAGE = /(صو[رّ]|ارسم|ارسمل|رسمة|خلفية|لوجو|شعار|بوستر|ايقون|أيقون|image|picture|draw|logo|poster|wallpaper|icon)/i;
 
+  async function toEnglishPrompt(text) {
+    if (!/[\u0600-\u06FF]/.test(text)) return text;
+    const SYS =
+      'Translate the user request into one short English image prompt describing exactly what they asked for: subject, setting, colours, style. Output only the English prompt, no quotes, no Arabic, under 40 words.';
+    const tries = [
+      {
+        url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+        body: (q) => ({ model: 'kilo-auto/free', messages: [{ role: 'system', content: SYS }, { role: 'user', content: q }], max_tokens: 120 }),
+        pick: (j) => j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content,
+      },
+      {
+        url: 'https://boda-ai-chat.pages.dev/chat',
+        body: (q) => ({ system: SYS, messages: [{ role: 'user', content: q }] }),
+        pick: (j) => j && j.text,
+      },
+    ];
+    for (const t of tries) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 12000);
+        const r = await fetch(t.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(t.body(text)), signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!r.ok) continue;
+        const j = await r.json();
+        let out = String(t.pick(j) || '').replace(/^["'`\s]+|["'`\s]+$/g, '').split('\n')[0].trim();
+        const latin = (out.match(/[A-Za-z]/g) || []).length;
+        if (out && latin > out.length / 2 && out.length < 300) return out;
+      } catch (e) {}
+    }
+    const map = [
+      ['نجوم','stars'],['سماء','sky'],['ليل','night'],['ليلي','night'],['داكن','dark'],['غامق','dark'],
+      ['كوكب','planet'],['قمر','moon'],['شمس','sun'],['غروب','sunset'],['بحر','sea'],['جبل','mountain'],
+      ['مدينة','city'],['شارع','street'],['سيارة','car'],['عربية','car'],['طفل','child'],['كرتون','cartoon'],
+      ['قطة','cat'],['كلب','dog'],['بيت','house'],['شجرة','tree'],['مطر','rain'],['ثلج','snow'],
+      ['صحراء','desert'],['نار','fire'],['ذهب','gold'],['أحمر','red'],['حمرا','red'],['أزرق','blue'],
+      ['أخضر','green'],['ورد','flowers'],['روبوت','robot'],['فضاء','space'],['مجرة','galaxy'],
+    ];
+    const hits = [];
+    for (const [ar, en] of map) if (text.indexOf(ar) !== -1 && hits.indexOf(en) === -1) hits.push(en);
+    return hits.length ? hits.join(', ') + ', cinematic, high detail' : text;
+  }
+
+  let lastImageAt = 0;
+  const queue = { chain: Promise.resolve() };
+  const GAP = 46000;
+  function slot() {
+    queue.chain = queue.chain.then(() => {
+      const wait = Math.max(0, GAP - (Date.now() - lastImageAt));
+      return new Promise((r) => setTimeout(r, wait)).then(() => { lastImageAt = Date.now(); });
+    });
+    return queue.chain;
+  }
+
+  /* the image service stamps its mark bottom-right even with nologo=true:
+     crop the bottom strip off before the picture is ever shown */
+  async function stripMark(blob) {
+    try {
+      const bmp = await createImageBitmap(blob);
+      const cut = Math.round(bmp.height * 0.085);
+      const cv = document.createElement('canvas');
+      cv.width = bmp.width;
+      cv.height = bmp.height - cut;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(bmp, 0, 0, bmp.width, bmp.height - cut, 0, 0, bmp.width, bmp.height - cut);
+      const out = await new Promise((res) => cv.toBlob((b) => res(b), 'image/jpeg', 0.92));
+      return out || blob;
+    } catch (e) {
+      return blob;
+    }
+  }
+
   function imageCard(prompt) {
-    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt.slice(0, 380)) + '?width=896&height=896&nologo=true&seed=' + Math.floor(Math.random() * 1e6);
     const wrap = document.createElement('div');
     wrap.className = 'img-card gen-live';
     wrap.innerHTML =
       '<div class="img-grid one"><figure class="gen"><div class="art-loading"><span></span></div>' +
-      '<img alt="" src="' + url + '"/>' +
+      '<img alt="" />' +
       '<figcaption><span>' + T('صورة', 'Image') + '</span>' +
-      '<a class="icon-btn tiny" download="boda-image.png" href="' + url + '" target="_blank" rel="noopener" aria-label="' + T('تحميل', 'Download') + '"><svg><use href="#i-download"/></svg></a>' +
+      '<a class="icon-btn tiny" download="boda-image.png" href="#" target="_blank" rel="noopener" aria-label="' + T('تحميل', 'Download') + '"><svg><use href="#i-download"/></svg></a>' +
       '</figcaption></figure></div>' +
       '<div class="img-foot"><div class="img-prompt"><svg class="ic"><use href="#i-image"/></svg><span></span></div>' +
       '<div class="img-tools"><span class="img-meta">' + T('٨٩٦×٨٩٦', '896×896') + '</span></div></div>';
-    wrap.querySelector('.img-prompt span').textContent = prompt.slice(0, 120);
     const img = wrap.querySelector('img');
+    const dl = wrap.querySelector('figcaption a');
+    const label = wrap.querySelector('.img-prompt span');
+    label.textContent = prompt.slice(0, 120);
     img.addEventListener('load', () => wrap.classList.add('is-ready'));
     img.addEventListener('error', () => {
       wrap.classList.add('is-failed');
       const l = wrap.querySelector('.art-loading');
       if (l) l.innerHTML = '<em>' + T('الصورة مجتش، جرّب تاني', 'Image did not arrive, try again') + '</em>';
     });
+    const loading = wrap.querySelector('.art-loading');
+    const setNote = (txt) => { if (loading) loading.innerHTML = '<em>' + txt + '</em>'; };
+    const waitNote = () => {
+      const wait = Math.max(0, GAP - (Date.now() - lastImageAt));
+      if (wait > 1500) setNote(T('بيجهّز الصورة… استنى ' + Math.ceil(wait / 1000) + ' ثانية', 'Getting the image ready… ' + Math.ceil(wait / 1000) + 's'));
+    };
+    waitNote();
+
+    const buildUrl = (english) =>
+      'https://image.pollinations.ai/prompt/' + encodeURIComponent(english.slice(0, 400)) +
+      '?width=896&height=896&nologo=true&model=flux&enhance=true&seed=' + Math.floor(Math.random() * 1e6);
+
+    const loadOnce = async (url) => {
+      const r = await fetch(url, { cache: 'no-store' });
+      const type = r.headers.get('content-type') || '';
+      if (r.ok && type.indexOf('image') === 0) {
+        const blob = await r.blob();
+        return { ok: true, blob: await stripMark(blob) };
+      }
+      let wait = 45;
+      try {
+        const j = await r.json();
+        const msg = JSON.stringify(j);
+        const m = msg.match(/(?:retry after|Retry after)\s*(\d+)\s*s/i);
+        if (m) wait = Math.min(90, +m[1] + 2);
+      } catch (e) {}
+      return { ok: false, wait };
+    };
+
+    (async () => {
+      const english = await toEnglishPrompt(prompt);
+      await slot();
+      wrap.dataset.english = english;
+      let attempt = 0;
+      while (attempt < 3) {
+        attempt += 1;
+        try {
+          const res = await loadOnce(buildUrl(english));
+          if (res.ok) {
+            const objUrl = URL.createObjectURL(res.blob);
+            img.src = objUrl;
+            dl.href = objUrl;
+            return;
+          }
+          setNote(T('بيجهّز الصورة… لحظة', 'Getting the image ready…'));
+          await new Promise((r) => setTimeout(r, (res.wait || 45) * 1000));
+          lastImageAt = Date.now();
+        } catch (e) {
+          setNote(T('بيجهّز الصورة… لحظة', 'Getting the image ready…'));
+          await new Promise((r) => setTimeout(r, 8000));
+        }
+      }
+      wrap.classList.add('is-failed');
+      setNote(T('مش قادر أطلع الصورة دلوقتي، جرّب تاني بعد شوية', 'Cannot draw it right now, try again in a moment'));
+    })();
     return wrap;
   }
 
@@ -3258,6 +3245,53 @@ html[lang="en"] .is-soon::after{content:'soon'}
   boot();
 
   /* expose for tests */
+  /* one reliable send path: our own submit handler, capture phase */
+  (function wireSubmit() {
+    const form = $('#composer');
+    const ta = $('#input');
+    if (!form || !ta) return;
+    const fire = () => {
+      const text = (ta.value || '').trim();
+      if (!text || !window.__chat) return;
+      const th = document.getElementById(isAr() ? 'threadAr' : 'threadEn');
+      if (th) th.classList.add('has-turns');
+      ta.value = '';
+      ta.style.height = '';
+      window.__chat.send(text);
+      if (WANT_IMAGE.test(text) && !/(ازاي|إزاي|كود|code|شرح|explain)/i.test(text)) {
+        setTimeout(() => {
+          const t = document.getElementById(isAr() ? 'threadAr' : 'threadEn');
+          if (!t) return;
+          const art = document.createElement('article');
+          art.className = 'turn ai';
+          art.innerHTML =
+            '<span class="avatar ai"><svg viewBox="0 0 32 32"><path d="M16 4.5l8.6 4.9v9.8L16 24.1 7.4 19.2V9.4z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="14.2" r="3" fill="currentColor"/></svg></span>' +
+            '<div class="ai-body"></div>';
+          art.querySelector('.ai-body').appendChild(imageCard(text));
+          t.appendChild(art);
+          const th2 = $('#thread');
+          th2.scrollTop = th2.scrollHeight;
+        }, 300);
+      }
+    };
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      fire();
+    }, true);
+    ta.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        fire();
+      }
+    }, true);
+    $$('.wchip').forEach((b) => b.addEventListener('click', () => {
+      ta.value = b.dataset.ask || '';
+      ta.dispatchEvent(new Event('input'));
+      fire();
+    }));
+  })();
+
   /* anything not wired yet is marked, never a dead button that looks alive */
   $$('.game-card, .track, .pl-ctl button, .mini-chip').forEach((el) => el.classList.add('is-soon'));
 
@@ -3265,5 +3299,128 @@ html[lang="en"] .is-soon::after{content:'soon'}
 })();
 
 </script>
+
+<script id="editFileScript">
+/* ---- real file editing: attach a file, describe the change, get the file back ---- */
+(function () {
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const isAr = () => document.documentElement.getAttribute('lang') === 'ar';
+  const T = (a, e) => (isAr() ? a : e);
+  const WANT_EDIT = /(عدل|عدّل|عدلي|غير|غيّر|غيرلي|صلح|صلّح|صلحلي|ضيف|ضيفلي|أضف|اضف|زود|احذف|شيل|rename|edit|change|fix|add|remove|refactor|update|append)/i;
+
+  function pickTarget() {
+    const files = (window.__power && window.__power.files) ? window.__power.files() : [];
+    const text = files.filter((f) => f.kind === 'text' || f.kind === 'zip');
+    return text[0] || null;
+  }
+
+  function extractFile(text) {
+    const blocks = [];
+    const re = /```[a-zA-Z0-9+#._-]*\n([\s\S]*?)```/g;
+    let m;
+    while ((m = re.exec(text)) !== null) blocks.push(m[1]);
+    if (blocks.length) {
+      blocks.sort((a, b) => b.length - a.length);
+      const out = blocks[0].replace(/\s+$/, '\n');
+      if (out.trim()) return out;
+    }
+    const whole = String(text || '').trim();
+    if (whole && /\n/.test(whole) && !/^(here|sure|بالطبع|أكيد|تم)/i.test(whole)) return whole + '\n';
+    return null;
+  }
+
+  function card(name, bytes, label) {
+    const wrap = document.createElement('div');
+    wrap.className = 'file-out';
+    const url = URL.createObjectURL(bytes);
+    wrap.innerHTML =
+      '<span class="fo-ico"><svg class="ic"><use href="#i-file"/></svg></span>' +
+      '<span class="fo-main"><b></b><em></em></span>' +
+      '<a class="fo-dl" download=""><svg class="ic"><use href="#i-download"/></svg><span>' + T('تنزيل', 'Download') + '</span></a>';
+    wrap.querySelector('b').textContent = name;
+    wrap.querySelector('em').textContent = label;
+    const a = wrap.querySelector('a');
+    a.href = url;
+    a.download = name;
+    return wrap;
+  }
+
+  async function editFile(file, instruction) {
+    const SYS =
+      'You edit a file the user attached. Return ONLY the complete edited file inside one fenced code block. ' +
+      'No commentary, no explanation, no partial diffs. Keep the same language, style and structure unless the instruction says otherwise.';
+    const user =
+      'FILE NAME: ' + file.name + '\n\nINSTRUCTION: ' + instruction +
+      '\n\nFILE CONTENT:\n```\n' + (file.text || '').slice(0, 120000) + '\n```';
+    const body = { system: SYS, messages: [{ role: 'user', content: user }] };
+    const r = await fetch('https://boda-ai-chat.pages.dev/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error('engine ' + r.status);
+    const j = await r.json();
+    const out = extractFile(String((j && j.text) || ''));
+    if (!out) throw new Error('no file in reply');
+    return out;
+  }
+
+  async function run(file, instruction, body) {
+    const note = document.createElement('div');
+    note.className = 'edit-note';
+    note.textContent = T('بعدّل الملف…', 'Editing the file…');
+    body.appendChild(note);
+    const th = $('#thread');
+    th.scrollTop = th.scrollHeight;
+    try {
+      const edited = await editFile(file, instruction);
+      note.remove();
+      const blob = new Blob([edited], { type: 'text/plain;charset=utf-8' });
+      body.appendChild(
+        card(file.name, blob, T('نسخة معدّلة · ', 'edited copy · ') + Math.round(blob.size / 1024) + ' KB')
+      );
+      const before = (file.text || '').split('\n').length;
+      const after = edited.split('\n').length;
+      const stats = document.createElement('div');
+      stats.className = 'edit-stats';
+      stats.textContent = T('الأسطر: ' + before + ' ← ' + after, 'lines: ' + before + ' → ' + after);
+      body.appendChild(stats);
+    } catch (e) {
+      note.textContent = T('مش قادر أعدّل الملف دلوقتي، جرّب تاني', 'Could not edit the file just now, try again');
+    }
+    th.scrollTop = th.scrollHeight;
+  }
+
+  function wire() {
+    const form = $('#composer');
+    const ta = $('#input');
+    if (!form || !ta) return;
+    form.addEventListener('submit', () => {
+      const q = (ta.value || '').trim();
+      const hasFile = (window.__power && window.__power.files) ? window.__power.files().some((f) => f.kind === 'text') : false;
+      const question = /[?؟]/.test(q);
+      if (!q) return;
+      if (!WANT_EDIT.test(q) && !(hasFile && !question)) return;
+      const file = pickTarget();
+      if (!file) return;
+      setTimeout(() => {
+        const t = document.getElementById(isAr() ? 'threadAr' : 'threadEn');
+        if (!t) return;
+        const art = document.createElement('article');
+        art.className = 'turn ai';
+        art.innerHTML =
+          '<span class="avatar ai"><svg viewBox="0 0 32 32"><path d="M16 4.5l8.6 4.9v9.8L16 24.1 7.4 19.2V9.4z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="14.2" r="3" fill="currentColor"/></svg></span>' +
+          '<div class="ai-body"></div>';
+        t.appendChild(art);
+        run(file, q, art.querySelector('.ai-body'));
+      }, 600);
+    }, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
+  else wire();
+
+  window.__edit = { run, extractFile };
+})();
+</script>
+
 </body>
 </html>
