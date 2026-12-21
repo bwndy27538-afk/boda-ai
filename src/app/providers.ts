@@ -11,11 +11,13 @@ export function setExtra(v: string) { EXTRA = String(v || ''); }
 // The picker's strongest tier ("Boda Pro"). It only changes the order of the same free routes:
 // the biggest model first, everything else still behind it, so a busy day never leaves the
 // answer empty. Read from the saved settings so the picker needs no second wiring.
-function tier(): 'auto' | 'pro' {
+function tier(): 'auto' | 'pro' | 'extra' | 'gpt' {
     try {
         const raw = window.localStorage.getItem('boda_settings_v1');
         const v = raw ? JSON.parse(raw) : null;
-        return v && v.model === 'pro' ? 'pro' : 'auto';
+        const m = v && v.model;
+        if (m === 'pro' || m === 'extra' || m === 'gpt') return m;
+        return 'auto';
     } catch (e) {
         return 'auto';
     }
@@ -198,6 +200,7 @@ function personal(): string {
         const v = raw ? JSON.parse(raw) : null;
         if (!v) return '\n' + FORMAT_CONTRACT + '\n' + ACTION_CONTRACT;
         out += '\n' + FORMAT_CONTRACT + '\n' + ACTION_CONTRACT;
+        if (v.model === 'gpt') out += '\nاكتب بأسلوب حر قريب من الكلام العادي: جمل قصيرة، من غير قوالب ولا مقدمات، وقول رأيك لو السؤال محتاجه. الشكل المنظّم زي صناديق الكود يفضل زي ما هو.';
         const style = STYLE_LINE[String(v.style || 'default')] || '';
         if (style) out += '\n' + style;
         const mem = String(v.memory || '').trim();
@@ -257,7 +260,7 @@ function wantsWork(messages: Msg[]): boolean {
 
 function order(preferred?: string, strong?: boolean): Provider[] {
     const list = PROVIDERS.slice();
-    if (strong || tier() === 'pro') {
+    if (strong || tier() !== 'auto') {
         const head = list.filter((p) => p.id === 'kilo-auto');
         const rest = list.filter((p) => p.id !== 'kilo-auto');
         list.length = 0;
@@ -548,10 +551,10 @@ async function deepResearch(question: string, lang: string, startingTime: number
         ? [' analysis report data comparison', ' latest news today', ' official documentation']
         : [' تحليل تقرير أرقام مقارنة', ' آخر الأخبار النهاردة', ' مصدر رسمي'];
     for (const tail of angles) {
-        if (sources.length >= 18) break;
+        if (sources.length >= (tier() === 'extra' ? 24 : 18)) break;
         try {
             const more = await searchWeb(plain + tail);
-            if (more.length) sources = mergeSources(question, sources.concat(more)).slice(0, 24);
+            if (more.length) sources = mergeSources(question, sources.concat(more)).slice(0, tier() === 'extra' ? 30 : 24);
         } catch { /* one dead angle does not end the report */ }
     }
     const base = { provider: 'Boda', ms: Date.now() - startingTime, retried: true, route: 'search' as const };
@@ -708,7 +711,7 @@ export async function routeAsk(
     const lang = (opts && opts.lang) || 'ar';
     const question = [...messages].reverse().find((m) => m.role === 'user')?.text || '';
     const started = Date.now();
-    if ((mode as string) === 'deep') return deepResearch(question, lang, started);
+    if ((mode as string) === 'deep' || tier() === 'extra') return deepResearch(question, lang, started);
     try {
         if (await shouldSearch(question, mode, opts && opts.forceLookup)) return await investigate(question, lang, started);
     } catch (e) { /* a broken search must never cost him the answer */ }
@@ -720,7 +723,7 @@ export async function ask(messages: Msg[], opts?: AskOptions): Promise<Answer> {
     const lang = (opts && opts.lang) || 'ar';
     const question = [...messages].reverse().find(m=>m.role==='user')?.text || '';
     const started = Date.now();
-    if ((mode as string) === 'deep') return deepResearch(question, lang, started);
+    if ((mode as string) === 'deep' || tier() === 'extra') return deepResearch(question, lang, started);
     if (await shouldSearch(question,mode,opts?.forceLookup)) return investigate(question,lang,started);
     const key = cacheKey(messages) + '#' + mode + '#' + ((opts && opts.preferred) || 'auto') + '#' + lang;
     const hit = cache.get(key);
