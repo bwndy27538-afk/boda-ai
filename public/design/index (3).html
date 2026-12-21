@@ -1349,6 +1349,34 @@ html[lang="en"] .is-soon::after{content:'soon'}
 .has-turns .welcome{display:none}
 @media (max-height:700px){.welcome{margin-top:8vh}}
 
+/* copy button: never white, matches the blood theme in both languages */
+.copy-btn,.chip-btn,.icon-btn.tiny{
+  background:rgba(255,45,70,.10)!important;border:1px solid rgba(255,45,70,.28)!important;
+  color:#FFE3E6!important;box-shadow:none!important}
+.copy-btn:hover,.chip-btn:hover{background:rgba(255,45,70,.2)!important;color:#fff!important;border-color:rgba(255,45,70,.5)!important}
+.copy-btn.done{background:rgba(255,122,61,.22)!important;color:#fff!important;border-color:rgba(255,122,61,.6)!important}
+.copy-btn svg,.chip-btn svg,.icon-btn.tiny svg{color:#FF7A3D!important;fill:none;stroke:currentColor}
+
+</style>
+
+<style id="editFileCss">
+/* edited-file cards */
+.file-out{display:flex;align-items:center;gap:10px;margin:12px 0;padding:10px 12px;border-radius:14px;
+  border:1px solid rgba(255,45,70,.34);background:linear-gradient(135deg,rgba(255,45,70,.14),rgba(255,122,61,.06))}
+.fo-ico{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:rgba(255,45,70,.18);border:1px solid rgba(255,45,70,.3);color:#FF7A3D;flex:0 0 auto}
+.fo-ico .ic{width:15px;height:15px}
+.fo-main{display:flex;flex-direction:column;min-width:0;flex:1}
+.fo-main b{font-size:13px;color:#FFE7E9;direction:ltr;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fo-main em{font-size:10.5px;font-style:normal;color:#C79AA0}
+.fo-dl{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;text-decoration:none;
+  border:1px solid rgba(255,45,70,.45);background:rgba(255,45,70,.2);color:#FFE7E9;font-size:12px;font-weight:700;flex:0 0 auto}
+.fo-dl .ic{width:13px;height:13px;color:#FF7A3D}
+.edit-note{font-size:13px;color:#C79AA0;padding:8px 0}
+.edit-stats{font-size:11px;color:var(--txt-3);margin:2px 0 10px}
+/* keep the sidebar's download block clear of the composer on a 390 screen */
+.rail{padding-bottom:104px}
+.rail-scroll{padding-bottom:6px}
+@media (min-width:900px){.rail{padding-bottom:12px}}
 </style>
 </head>
 <body data-view="chat" data-voice="off" data-rail="closed" data-tools="closed" data-settings="closed">
@@ -1505,7 +1533,7 @@ html[lang="en"] .is-soon::after{content:'soon'}
     </nav>
 
     <div class="rail-foot">
-      <a class="dl-btn" href="https://bwndy27538-afk.github.io/boda-ai/boda-design.apk" download>
+      <a class="dl-btn" href="https://bwndy27538-afk.github.io/boda-ai/boda-app-v2%20(2).apk" download>
         <span class="dl-ico"><svg class="ic"><use href="#i-download"/></svg></span>
         <span class="dl-txt"><b data-en="Download the app">حمّل التطبيق</b><em data-en="APK · 3.4 MB">APK · ٣٫٤ ميجا</em></span>
       </a>
@@ -1538,7 +1566,7 @@ html[lang="en"] .is-soon::after{content:'soon'}
           <svg class="ic sm"><use href="#i-down"/></svg>
         </button>
         <button class="lang-chip" id="langQuick" aria-label="تغيير اللغة"><svg class="ic"><use href="#i-translate"/></svg><b>EN</b></button>
-        <a class="dl-chip" href="https://bwndy27538-afk.github.io/boda-ai/boda-design.apk" download aria-label="تحميل التطبيق"><svg class="ic"><use href="#i-download"/></svg><span data-en="Download">تحميل</span></a>
+        <a class="dl-chip" href="https://bwndy27538-afk.github.io/boda-ai/boda-app-v2%20(2).apk" download aria-label="تحميل التطبيق"><svg class="ic"><use href="#i-download"/></svg><span data-en="Download">تحميل</span></a>
         <button class="icon-btn only-desktop" aria-label="Search"><svg><use href="#i-search"/></svg></button>
         <button class="icon-btn only-desktop" aria-label="Share"><svg><use href="#i-share"/></svg></button>
         <button class="icon-btn" id="openSettings2" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
@@ -3054,7 +3082,46 @@ html[lang="en"] .is-soon::after{content:'soon'}
         if (out && latin > out.length / 2 && out.length < 300) return out;
       } catch (e) {}
     }
-    return text; // Pollinations' own enhancer rewrites the Arabic prompt
+    const map = [
+      ['نجوم','stars'],['سماء','sky'],['ليل','night'],['ليلي','night'],['داكن','dark'],['غامق','dark'],
+      ['كوكب','planet'],['قمر','moon'],['شمس','sun'],['غروب','sunset'],['بحر','sea'],['جبل','mountain'],
+      ['مدينة','city'],['شارع','street'],['سيارة','car'],['عربية','car'],['طفل','child'],['كرتون','cartoon'],
+      ['قطة','cat'],['كلب','dog'],['بيت','house'],['شجرة','tree'],['مطر','rain'],['ثلج','snow'],
+      ['صحراء','desert'],['نار','fire'],['ذهب','gold'],['أحمر','red'],['حمرا','red'],['أزرق','blue'],
+      ['أخضر','green'],['ورد','flowers'],['روبوت','robot'],['فضاء','space'],['مجرة','galaxy'],
+    ];
+    const hits = [];
+    for (const [ar, en] of map) if (text.indexOf(ar) !== -1 && hits.indexOf(en) === -1) hits.push(en);
+    return hits.length ? hits.join(', ') + ', cinematic, high detail' : text;
+  }
+
+  let lastImageAt = 0;
+  const queue = { chain: Promise.resolve() };
+  const GAP = 46000;
+  function slot() {
+    queue.chain = queue.chain.then(() => {
+      const wait = Math.max(0, GAP - (Date.now() - lastImageAt));
+      return new Promise((r) => setTimeout(r, wait)).then(() => { lastImageAt = Date.now(); });
+    });
+    return queue.chain;
+  }
+
+  /* the image service stamps its mark bottom-right even with nologo=true:
+     crop the bottom strip off before the picture is ever shown */
+  async function stripMark(blob) {
+    try {
+      const bmp = await createImageBitmap(blob);
+      const cut = Math.round(bmp.height * 0.085);
+      const cv = document.createElement('canvas');
+      cv.width = bmp.width;
+      cv.height = bmp.height - cut;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(bmp, 0, 0, bmp.width, bmp.height - cut, 0, 0, bmp.width, bmp.height - cut);
+      const out = await new Promise((res) => cv.toBlob((b) => res(b), 'image/jpeg', 0.92));
+      return out || blob;
+    } catch (e) {
+      return blob;
+    }
   }
 
   function imageCard(prompt) {
@@ -3078,16 +3145,60 @@ html[lang="en"] .is-soon::after{content:'soon'}
       const l = wrap.querySelector('.art-loading');
       if (l) l.innerHTML = '<em>' + T('الصورة مجتش، جرّب تاني', 'Image did not arrive, try again') + '</em>';
     });
+    const loading = wrap.querySelector('.art-loading');
+    const setNote = (txt) => { if (loading) loading.innerHTML = '<em>' + txt + '</em>'; };
+    const waitNote = () => {
+      const wait = Math.max(0, GAP - (Date.now() - lastImageAt));
+      if (wait > 1500) setNote(T('بيجهّز الصورة… استنى ' + Math.ceil(wait / 1000) + ' ثانية', 'Getting the image ready… ' + Math.ceil(wait / 1000) + 's'));
+    };
+    waitNote();
+
+    const buildUrl = (english) =>
+      'https://image.pollinations.ai/prompt/' + encodeURIComponent(english.slice(0, 400)) +
+      '?width=896&height=896&nologo=true&model=flux&enhance=true&seed=' + Math.floor(Math.random() * 1e6);
+
+    const loadOnce = async (url) => {
+      const r = await fetch(url, { cache: 'no-store' });
+      const type = r.headers.get('content-type') || '';
+      if (r.ok && type.indexOf('image') === 0) {
+        const blob = await r.blob();
+        return { ok: true, blob: await stripMark(blob) };
+      }
+      let wait = 45;
+      try {
+        const j = await r.json();
+        const msg = JSON.stringify(j);
+        const m = msg.match(/(?:retry after|Retry after)\s*(\d+)\s*s/i);
+        if (m) wait = Math.min(90, +m[1] + 2);
+      } catch (e) {}
+      return { ok: false, wait };
+    };
+
     (async () => {
       const english = await toEnglishPrompt(prompt);
-      const url =
-        'https://image.pollinations.ai/prompt/' +
-        encodeURIComponent(english.slice(0, 400)) +
-        '?width=896&height=896&nologo=true&model=flux&enhance=true&seed=' +
-        Math.floor(Math.random() * 1e6);
+      await slot();
       wrap.dataset.english = english;
-      img.src = url;
-      dl.href = url;
+      let attempt = 0;
+      while (attempt < 3) {
+        attempt += 1;
+        try {
+          const res = await loadOnce(buildUrl(english));
+          if (res.ok) {
+            const objUrl = URL.createObjectURL(res.blob);
+            img.src = objUrl;
+            dl.href = objUrl;
+            return;
+          }
+          setNote(T('بيجهّز الصورة… لحظة', 'Getting the image ready…'));
+          await new Promise((r) => setTimeout(r, (res.wait || 45) * 1000));
+          lastImageAt = Date.now();
+        } catch (e) {
+          setNote(T('بيجهّز الصورة… لحظة', 'Getting the image ready…'));
+          await new Promise((r) => setTimeout(r, 8000));
+        }
+      }
+      wrap.classList.add('is-failed');
+      setNote(T('مش قادر أطلع الصورة دلوقتي، جرّب تاني بعد شوية', 'Cannot draw it right now, try again in a moment'));
     })();
     return wrap;
   }
@@ -3188,5 +3299,113 @@ html[lang="en"] .is-soon::after{content:'soon'}
 })();
 
 </script>
+
+<script id="editFileScript">
+/* ---- real file editing: attach a file, describe the change, get the file back ---- */
+(function () {
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const isAr = () => document.documentElement.getAttribute('lang') === 'ar';
+  const T = (a, e) => (isAr() ? a : e);
+  const WANT_EDIT = /(عد[ّ]?ل|عدلي|غيّ?ر|غيرلي|صل[ّ]?ح|صلحلي|أضف|اضف|زود|احذف|شيل|rename|edit|change|fix|add|remove|refactor|update)/i;
+
+  function pickTarget() {
+    const files = (window.__power && window.__power.files) ? window.__power.files() : [];
+    const text = files.filter((f) => f.kind === 'text' || f.kind === 'zip');
+    return text[0] || null;
+  }
+
+  function extractFile(text) {
+    const fence = text.match(/```[a-zA-Z0-9+#._-]*\n([\s\S]*?)```/);
+    if (fence) return fence[1].replace(/\s+$/, '\n');
+    return null;
+  }
+
+  function card(name, bytes, label) {
+    const wrap = document.createElement('div');
+    wrap.className = 'file-out';
+    const url = URL.createObjectURL(bytes);
+    wrap.innerHTML =
+      '<span class="fo-ico"><svg class="ic"><use href="#i-file"/></svg></span>' +
+      '<span class="fo-main"><b></b><em></em></span>' +
+      '<a class="fo-dl" download=""><svg class="ic"><use href="#i-download"/></svg><span>' + T('تنزيل', 'Download') + '</span></a>';
+    wrap.querySelector('b').textContent = name;
+    wrap.querySelector('em').textContent = label;
+    const a = wrap.querySelector('a');
+    a.href = url;
+    a.download = name;
+    return wrap;
+  }
+
+  async function editFile(file, instruction) {
+    const SYS =
+      'You edit a file the user attached. Return ONLY the complete edited file inside one fenced code block. ' +
+      'No commentary, no explanation, no partial diffs. Keep the same language, style and structure unless the instruction says otherwise.';
+    const user =
+      'FILE NAME: ' + file.name + '\n\nINSTRUCTION: ' + instruction +
+      '\n\nFILE CONTENT:\n```\n' + (file.text || '').slice(0, 120000) + '\n```';
+    const body = { system: SYS, messages: [{ role: 'user', content: user }] };
+    const r = await fetch('https://boda-ai-chat.pages.dev/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error('engine ' + r.status);
+    const j = await r.json();
+    const out = extractFile(String((j && j.text) || ''));
+    if (!out) throw new Error('no file in reply');
+    return out;
+  }
+
+  async function run(file, instruction, body) {
+    const note = document.createElement('div');
+    note.className = 'edit-note';
+    note.textContent = T('بعدّل الملف…', 'Editing the file…');
+    body.appendChild(note);
+    const th = $('#thread');
+    th.scrollTop = th.scrollHeight;
+    try {
+      const edited = await editFile(file, instruction);
+      note.remove();
+      const blob = new Blob([edited], { type: 'text/plain;charset=utf-8' });
+      body.appendChild(
+        card(file.name, blob, T('نسخة معدّلة · ', 'edited copy · ') + Math.round(blob.size / 1024) + ' KB')
+      );
+      const before = (file.text || '').split('\n').length;
+      const after = edited.split('\n').length;
+      const stats = document.createElement('div');
+      stats.className = 'edit-stats';
+      stats.textContent = T('الأسطر: ' + before + ' ← ' + after, 'lines: ' + before + ' → ' + after);
+      body.appendChild(stats);
+    } catch (e) {
+      note.textContent = T('مش قادر أعدّل الملف دلوقتي، جرّب تاني', 'Could not edit the file just now, try again');
+    }
+    th.scrollTop = th.scrollHeight;
+  }
+
+  function wire() {
+    const form = $('#composer');
+    const ta = $('#input');
+    if (!form || !ta) return;
+    form.addEventListener('submit', () => {
+      const q = (ta.value || '').trim();
+      if (!q || !WANT_EDIT.test(q)) return;
+      const file = pickTarget();
+      if (!file) return;
+      setTimeout(() => {
+        const t = document.getElementById(isAr() ? 'threadAr' : 'threadEn');
+        const arts = t ? t.querySelectorAll('.turn.ai') : [];
+        const last = arts[arts.length - 1];
+        if (!last) return;
+        const body = last.querySelector('.ai-body');
+        if (body) run(file, q, body);
+      }, 1500);
+    }, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
+  else wire();
+
+  window.__edit = { run, extractFile };
+})();
+</script>
+
 </body>
 </html>
